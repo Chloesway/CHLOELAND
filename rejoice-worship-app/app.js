@@ -4059,8 +4059,10 @@
       PUSH.busy = false;
       if (r && r.ok) {
         PUSH.lastTestOk = (Number(r.sent) || 0) > 0;
-        PUSH.lastTest = PUSH.lastTestOk ? ('테스트 알림을 보냈어요 · ' + r.sent + '건 발송') : '보낼 구독이 없어요 — 이 기기에서 알림을 먼저 켜 주세요';
-        toast(PUSH.lastTestOk ? '테스트 알림을 보냈어요 🔔' : PUSH.lastTest);
+        if (PUSH.lastTestOk) PUSH.lastTest = '테스트 알림을 보냈어요 · ' + r.sent + '건 발송';
+        else if ((Number(r.failed) || 0) > 0) PUSH.lastTest = '테스트 알림 발송 실패 · ' + r.failed + '건 (구독을 껐다가 다시 켜 주세요)';
+        else PUSH.lastTest = '보낼 구독이 없어요 — 이 기기에서 알림을 먼저 켜 주세요';
+        toast(PUSH.lastTest);
       } else {
         PUSH.lastTestOk = false;
         PUSH.lastTest = '테스트 알림 실패: ' + ((r && (r.error || r.detail)) || '오류');
