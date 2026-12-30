@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v3.5
+# REJOICE 찬양팀 2027 — v3.6
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,16 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v3.6 변경 (👁 팀원 화면 미리보기 스위치 · 실제 권한/화면 분리)
+- **실제 권한 vs 화면 미리보기 분리 (`cloud.js`)**: `realIsExec()` / `realIsLeader()` = 진짜 DB 권한(`profiles.role`, 미리보기 스위치 노출·데이터 로드에만 사용) · `isExec()` / `isLeader()` = 화면 권한(팀원 화면 미리보기 중 `false`) · `isPreview()` / `setPreview(on)` / `clearPreview()`.
+- `previewAsMember`는 `sessionStorage('rejoice.v3.previewMember')`에만 저장 — DB RLS·서버 권한은 전혀 바꾸지 않으므로 보안 무결성 그대로.
+- **스위치 2곳 (실제 팀장·임원에게만 노출)**
+  - 홈 달력 헤더 `🔒 임원 달력 | 팀원 달력` 전환 칩 — 탭 한 번으로 팀원/임원 달력 즉시 전환
+  - 운영 탭 상단 `👁 팀원 화면으로 미리보기` 스위치 카드 — 앱 전체를 팀원 시점으로 점검
+- **미리보기 중 상단 골드 띠**: 헤더 바로 아래 `👁 팀원 화면 미리보기 중 · [원래대로]` — `원래대로`를 누르면 즉시 팀장 화면 복귀.
+- 미리보기 중 화면: 홈(임원 전용 일정 · `+ 일정 추가` · 공지 입력/수정/삭제 숨김) · 콘티(편집·송리스트 카드·인쇄·메모 입력 숨김, 읽기 전용) · 기도(임원 전용 기도제목 모음 · 카톡 요약 복사 숨김) · 운영(임원 노트·식비 장부·팀원 관리·백업/링크 설정 숨김).
+- `sw.js` 캐시 `rejoice-v3.6.0` · `index.html` `?v=3.6.0` · `APP_VERSION = '3.6.0'`.
 
 ## v3.5 변경 (임원/팀원 분리 달력 · 순서·생일 실시간 연동 · 홈 달력 · 앱 풀세팅)
 
@@ -54,7 +64,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 
 - 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` · `guard_profile_role` 트리거).
 - Realtime(웹소켓): 콘티·곡·연습 체크·의견·기도제목·함께 기도·팀 공지 + **달력 일정(전용 채널)**.
-- Service Worker 캐시: `rejoice-v3.5.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
+- Service Worker 캐시: `rejoice-v3.6.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
 
 ## Supabase 스키마 (요약)
 `profiles` · `worship_contis` · `conti_songs` · `practice_checks` · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items` · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · **`calendar_events`(v3.5)**

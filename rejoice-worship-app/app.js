@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.5 (홈: 다음 일정 → 월간 달력·상세(일정/순서/생일) → 실시간 팀 공지 · 임원/팀원 분리 달력 · 구글 드라이브 순서표·생일 달력 실시간 연동 · 3단계 권한) */
+/* REJOICE 찬양팀 2027 — app.js v3.6 (v3.5 + 👁 팀원 화면 미리보기: 달력 임원/팀원 칩 · 운영 스위치 · 상단 골드 띠 · 실제 권한과 화면 분리) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.5.0';
+  var APP_VERSION = '3.6.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -37,6 +37,10 @@
   function cloudOn() { var c = RC(); return !!(c && c.isLoggedIn() && c.S && c.S.ready); }
   function isExec() { var c = RC(); return !!(c && c.isExec()); }
   function isLeader() { var c = RC(); return !!(c && c.isLeader && c.isLeader()); }
+  /* v3.6: 실제 권한(realIsExec/realIsLeader) — 미리보기 스위치 노출에만 사용 · previewOn() = 팀원 화면 미리보기 중 */
+  function realIsExec() { var c = RC(); return !!(c && (c.realIsExec ? c.realIsExec() : c.isExec())); }
+  function realIsLeader() { var c = RC(); return !!(c && (c.realIsLeader ? c.realIsLeader() : (c.isLeader && c.isLeader()))); }
+  function previewOn() { var c = RC(); return !!(c && c.isPreview && c.isPreview()); }
   function myUid() { var c = RC(); return (c && c.S && c.S.user) ? c.S.user.id : null; }
   function cloudErr() { var c = RC(); if (c && c.S && c.S.error) { toast(c.S.error); c.clearError(); } }
 
@@ -425,7 +429,9 @@
   function dbEventObjs() {
     var c = RC();
     if (!c || !loggedIn() || !cloudOn() || !c.events) return [];
-    return c.events().map(function (e) {
+    /* v3.6: 팀원 화면 미리보기 중엔 임원 전용(scope='exec') 일정은 목록에서 제외 (팀원에게 보이는 그대로) */
+    var showExec = isExec();
+    return c.events().filter(function (e) { return showExec || e.scope !== 'exec'; }).map(function (e) {
       return { id: e.id, date: e.event_date, title: e.title, sub: e.detail || '', scope: e.scope, category: e.category, db: true };
     });
   }
@@ -504,6 +510,18 @@
     if (isExec()) return isLeader() ? '임원 달력 · 팀장' : '임원 달력';
     if (loggedIn()) return '팀원 달력';
     return '팀원 달력 · 게스트';
+  }
+  /* v3.6: 실제 팀장·임원에겐 달력 헤더에 [🔒 임원 달력 | 팀원 달력] 전환 칩 — 탭 한 번으로 팀원 시점 미리보기 ON/OFF */
+  function calRoleChipHtml() {
+    if (realIsExec()) {
+      var pv = previewOn();
+      return '<div class="cal-mode" role="group" aria-label="달력 보기 전환">' +
+        '<button type="button" class="cal-mode-btn' + (pv ? '' : ' on') + '" data-act="preview-set" data-mode="exec" aria-pressed="' + (!pv) + '">' + ICON.lock + '임원 달력</button>' +
+        '<button type="button" class="cal-mode-btn' + (pv ? ' on' : '') + '" data-act="preview-set" data-mode="member" aria-pressed="' + (pv) + '">팀원 달력</button>' +
+      '</div>';
+    }
+    var isE = isExec();
+    return '<span class="cal-role' + (isE ? ' exec' : '') + '">' + (isE ? ICON.lock : '') + calRoleLabel() + '</span>';
   }
   var CAL_LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
   var CAL_CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>';
@@ -657,7 +675,7 @@
       '<div class="cal-card">' +
         '<div class="cal-top">' +
           '<button class="icon-btn cal-nav" type="button" data-act="cal-prev" aria-label="이전 달"' + (ym <= CAL_MIN ? ' disabled' : '') + '>' + CAL_CHEV_L + '</button>' +
-          '<div class="cal-ym"><b>' + y + '년 ' + m + '월</b><span class="cal-role' + (isE ? ' exec' : '') + '">' + (isE ? ICON.lock : '') + calRoleLabel() + '</span></div>' +
+          '<div class="cal-ym"><b>' + y + '년 ' + m + '월</b>' + calRoleChipHtml() + '</div>' +
           '<button class="icon-btn cal-nav" type="button" data-act="cal-next" aria-label="다음 달"' + (ym >= CAL_MAX ? ' disabled' : '') + '>' + CAL_CHEV_R + '</button>' +
         '</div>' +
         legend +
@@ -2154,6 +2172,19 @@
       '<div class="step"><span class="step-n">4</span><div class="step-b"><b>설치</b>를 누르면 홈 화면에 <b>REJOICE</b> 아이콘 생성 — 앱처럼 열려요 ✓</div></div>';
   }
 
+  /* ── 임원 관리: 팀원 화면 미리보기 스위치 카드 (v3.6 · 실제 팀장·임원에게만) ── */
+  function previewCardHtml() {
+    var pv = previewOn();
+    return '<div class="sec" id="previewCard">' +
+      '<div class="sh"><div><div class="sh-k">PREVIEW · 화면 점검</div><div class="sh-t">팀원 화면 미리보기</div></div><div class="sh-r">' + (pv ? '미리보기 중' : '임원 화면') + '</div></div>' +
+      '<div class="preview-card' + (pv ? ' on' : '') + '">' +
+        '<div class="pv-icon" aria-hidden="true">👁</div>' +
+        '<div class="pv-main"><b>팀원 화면으로 미리보기</b><span>팀원에게 보이는 그대로 홈 · 콘티 · 기도 · 운영을 확인해요. 실제 권한은 그대로라 안전해요.</span></div>' +
+        '<button class="pv-switch' + (pv ? ' on' : '') + '" type="button" role="switch" aria-checked="' + pv + '" data-act="preview-set" data-mode="' + (pv ? 'exec' : 'member') + '" aria-label="팀원 화면으로 미리보기"><i></i></button>' +
+      '</div>' +
+    '</div>';
+  }
+
   function renderOps() {
     var isE = isExec();
     var ll = loggedIn();
@@ -2282,14 +2313,16 @@
       '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
       '<div class="card" style="padding:13px">' +
         '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.5 — 홈: 다음 일정 → 월간 달력(날짜를 누르면 그날 일정 · 찬양팀 순서 · 🎂 생일) → 실시간 팀 공지 · 임원/팀원 분리 달력(임원 전용 일정은 팀장·임원만 · 서버 RLS로 차단) · 구글 드라이브 「리조이스 순서정리표(2027)」「생일 달력(2027)」 실시간 연동 · 매달 마지막 주 주일 정기모임 · 홈 화면 앱(standalone) 스플래시/아이콘 · 3단계 권한 · 기도제목 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.6 — 👁 팀원 화면 미리보기(실제 권한은 그대로 · 달력 헤더 임원/팀원 칩 · 운영 스위치 · 상단 골드 띠) · 홈: 다음 일정 → 월간 달력(날짜를 누르면 그날 일정 · 찬양팀 순서 · 🎂 생일) → 실시간 팀 공지 · 임원/팀원 분리 달력(임원 전용 일정은 팀장·임원만 · 서버 RLS로 차단) · 구글 드라이브 「리조이스 순서정리표(2027)」「생일 달력(2027)」 실시간 연동 · 매달 마지막 주 주일 정기모임 · 홈 화면 앱(standalone) 스플래시/아이콘 · 3단계 권한 · 기도제목 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실</p>' +
       '</div>' +
     '</div>';
 
     var guestSec = !ll ? '<div class="sec">' + loginNoticeHtml('로그인하면 더 많은 기능을 써요', '팀 공지 · 팀 콘티 · 기도제목이 로그인 후 열려요.') + '</div>' : '';
+    /* v3.6: 운영 탭 상단 — 실제 팀장·임원에게만 팀원 화면 미리보기 스위치 카드 (미리보기 중에도 보여서 여기서 바로 해제) */
+    var previewSec = realIsExec() ? previewCardHtml() : '';
 
     document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
-      guestSec + scheduleSec + librarySec + profileSec + execSecs + installSec + aboutSec +
+      previewSec + guestSec + scheduleSec + librarySec + profileSec + execSecs + installSec + aboutSec +
       '</div>';
   }
 
@@ -2558,6 +2591,15 @@
     } else {
       host.innerHTML = '<span class="role-badge guest">게스트</span><button class="tb-login" type="button" data-act="open-auth">' + ICON.lock + '로그인</button>';
     }
+    renderPreviewBar();
+  }
+
+  /* v3.6: 팀원 화면 미리보기 중 — 헤더 바로 아래 얇은 골드 띠 (실수로 팀원 화면인 줄 알고 헷갈리지 않게) */
+  function renderPreviewBar() {
+    var bar = document.getElementById('previewBar');
+    if (!bar) return;
+    var on = previewOn();
+    bar.hidden = !on;
   }
 
   function openAuthSheet(mode) {
@@ -2780,6 +2822,27 @@
           if (elc) elc.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 60);
         ensureSheetsLoad();
+        break;
+      }
+
+      /* ── v3.6 팀원 화면 미리보기 ── */
+      case 'preview-set': {
+        if (!realIsExec()) { toast('팀장·임원만 미리보기를 켤 수 있어요'); break; }
+        var pvc = RC();
+        if (!pvc || !pvc.setPreview) break;
+        var wantMember = el.dataset.mode === 'member';
+        pvc.setPreview(wantMember);
+        renderPreviewBar();
+        if (UI.subPage === 'schedule' && !document.getElementById('subpage').hidden) renderSchedule();
+        toast(wantMember ? '팀원 화면 미리보기 중 — 실제 권한은 그대로예요' : '임원 화면으로 돌아왔어요');
+        break;
+      }
+      case 'preview-exit': {
+        var pvc2 = RC();
+        if (pvc2 && pvc2.setPreview) pvc2.setPreview(false);
+        renderPreviewBar();
+        if (UI.subPage === 'schedule' && !document.getElementById('subpage').hidden) renderSchedule();
+        toast('임원 화면으로 돌아왔어요');
         break;
       }
 
@@ -3114,6 +3177,7 @@
   }
 
   renderAuthBar();
+  renderPreviewBar();
   renderHome();
   renderConti();
   renderPrayer();

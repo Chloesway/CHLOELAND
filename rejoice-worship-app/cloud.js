@@ -1,7 +1,9 @@
-/* REJOICE 찬양팀 2027 — cloud.js v3.5
+/* REJOICE 찬양팀 2027 — cloud.js v3.6
    Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화
    v3.3: team_notices(실시간 팀 공지 — 읽기 authenticated 전원 · 쓰기 leader/exec)
-   v3.5: calendar_events(임원/팀원 분리 달력 — member는 scope='member'만 조회 · exec/leader는 member+exec · 쓰기는 exec/leader만) */
+   v3.5: calendar_events(임원/팀원 분리 달력 — member는 scope='member'만 조회 · exec/leader는 member+exec · 쓰기는 exec/leader만)
+   v3.6: 팀원 화면 미리보기 — realIsExec/realIsLeader(실제 DB 권한) vs isExec/isLeader(화면 권한 · 미리보기 중 false)
+         previewAsMember는 sessionStorage('rejoice.v3.previewMember')에만 저장 · DB RLS·서버 권한은 전혀 바꾸지 않음 */
 (function () {
   'use strict';
 
@@ -66,8 +68,30 @@
 
   function role() { return S.role; }
   function isLoggedIn() { return !!S.user; }
-  function isLeader() { return S.role === 'leader'; }
-  function isExec() { return S.role === 'leader' || S.role === 'exec'; }   /* 팀장은 모든 임원 권한 자동 포함 */
+
+  /* ── v3.6 실제 권한 vs 화면 미리보기 ──
+     realIsExec/realIsLeader = 진짜 DB 권한(profiles.role) — 미리보기 스위치 노출·데이터 로드에만 사용.
+     isExec/isLeader = 화면 권한 — 팀원 화면 미리보기(previewAsMember) 중엔 false → UI·동작 모두 팀원 시점.
+     DB RLS·서버 권한은 건드리지 않으므로 미리보기 중에도 실제 권한·데이터 보안은 그대로다. */
+  var PREVIEW_KEY = 'rejoice.v3.previewMember';
+  var previewAsMember = false;
+  try { previewAsMember = sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch (e) {}
+  function realIsLeader() { return S.role === 'leader'; }
+  function realIsExec() { return S.role === 'leader' || S.role === 'exec'; }   /* 팀장은 모든 임원 권한 자동 포함 */
+  function isPreview() { return previewAsMember && realIsExec(); }
+  function clearPreview() {
+    previewAsMember = false;
+    try { sessionStorage.removeItem(PREVIEW_KEY); } catch (e) {}
+  }
+  function setPreview(on) {
+    if (!realIsExec()) return false;
+    previewAsMember = !!on;
+    try { if (previewAsMember) sessionStorage.setItem(PREVIEW_KEY, '1'); else sessionStorage.removeItem(PREVIEW_KEY); } catch (e) {}
+    notify();
+    return true;
+  }
+  function isLeader() { return !isPreview() && realIsLeader(); }
+  function isExec() { return !isPreview() && realIsExec(); }
   function normalizeRole(r) { return r === 'leader' ? 'leader' : (r === 'exec' ? 'exec' : 'member'); }
   function profile() { return S.profile; }
   function displayName() {
@@ -207,6 +231,7 @@
       for (var p = 0; p < profRows.length; p++) if (profRows[p].id === uid) me = profRows[p];
       if (me) { S.profile = me; S.role = normalizeRole(me.role); }
       else { S.role = 'member'; }
+      if (!realIsExec()) clearPreview();
 
       D.contis = {};
       contiRows.forEach(function (r) { D.contis[r.id] = r; });
@@ -218,7 +243,9 @@
       D.myChecks = {};
       checkRows.forEach(function (r) { if (r.user_id === uid && r.completed) D.myChecks[r.song_id] = true; });
 
-      if (isExec()) {
+      /* v3.6: 데이터 로드는 실제 권한(realIsExec) 기준 — 미리보기 중에도 임원 자료는 메모리에 유지해
+         미리보기를 끄면 즉시 원래 화면으로 돌아온다. 화면 노출은 isExec()로 막는다. */
+      if (realIsExec()) {
         var ex = await Promise.all([
           client.from('exec_notes').select('*').order('updated_at', { ascending: false }),
           client.from('budget_items').select('*').order('item_date', { ascending: false })
@@ -722,6 +749,7 @@
   async function signOut() {
     try { await client.auth.signOut(); } catch (e) {}
     S.session = null; S.user = null; S.profile = null; S.role = 'guest'; S.ready = false;
+    clearPreview();
     clearData();
     notify();
   }
@@ -821,7 +849,7 @@
       var next = S.user ? S.user.id : null;
       if (next !== prev) {
         if (!S.user) {
-          S.role = 'guest'; S.profile = null; S.ready = false; clearData();
+          S.role = 'guest'; S.profile = null; S.ready = false; clearPreview(); clearData();
           if (channel) { try { client.removeChannel(channel); } catch (e) {} channel = null; }
           if (calChannel) { try { client.removeChannel(calChannel); } catch (e) {} calChannel = null; }
           notify();
@@ -861,6 +889,7 @@
     configured: function () { return configured; },
     ready: function () { return S.ready; },
     role: role, isLoggedIn: isLoggedIn, isExec: isExec, isLeader: isLeader, profile: profile,
+    realIsExec: realIsExec, realIsLeader: realIsLeader, isPreview: isPreview, setPreview: setPreview, clearPreview: clearPreview,
     displayName: displayName, authorLabel: authorLabel,
     lastSync: lastSync, currentMonth: currentMonth,
     /* data */

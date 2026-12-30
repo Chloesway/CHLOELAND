@@ -19,7 +19,7 @@
 <link rel="apple-touch-startup-image" href="icons/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
 <link rel="preload" href="fonts/Pretendard-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=3.5.0">
+<link rel="stylesheet" href="styles.css?v=3.6.0">
 </head>
 <body>
 <div class="app" id="app">
@@ -28,6 +28,13 @@
       <img class="brand-logo" src="assets/logo-gold.svg" alt="REJOICE Worship">
       <div class="brand-year"><span>2027</span><small>WORSHIP TEAM</small></div>
       <div class="topbar-auth" id="topbarAuth"></div>
+    </div>
+    <!-- v3.6: 팀원 화면 미리보기 중 상단 골드 띠 -->
+    <div class="preview-bar" id="previewBar" hidden>
+      <div class="preview-bar-in">
+        <span class="pv-txt">👁 팀원 화면 미리보기 중</span>
+        <button class="pv-exit" type="button" data-act="preview-exit">원래대로</button>
+      </div>
     </div>
   </header>
 
@@ -114,9 +121,9 @@
 
 <script src="supabase-config.js" defer></script>
 <script src="vendor/supabase.js" defer></script>
-<script src="cloud.js?v=3.5.0" defer></script>
-<script src="sheets.js?v=3.5.0" defer></script>
-<script src="app.js?v=3.5.0" defer></script>
-<script src="practice.js?v=3.5.0" defer></script>
+<script src="cloud.js?v=3.6.0" defer></script>
+<script src="sheets.js?v=3.6.0" defer></script>
+<script src="app.js?v=3.6.0" defer></script>
+<script src="practice.js?v=3.6.0" defer></script>
 </body>
 </html>
