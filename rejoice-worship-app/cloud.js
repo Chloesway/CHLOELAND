@@ -513,7 +513,13 @@
     };
     var r = await client.from('worship_contis').insert(row);
     if (r.error) { setErr(contiErr(r.error)); return false; }
-    await loadAll(); notify();
+    await loadAll();
+    /* 실시간 이벤트로 loadAll 이 겹치면 내 로드가 버려질 수 있다 → 새 콘티가 D 에 없으면 직접 확인 */
+    if (!D.contis[date]) {
+      var rr = await client.from('worship_contis').select('*').eq('id', date).maybeSingle();
+      if (!rr.error && rr.data) D.contis[date] = rr.data;
+    }
+    notify();
     return true;
   }
   async function updateContiInfo(date, patch) {
@@ -529,6 +535,8 @@
     };
     var r = await client.from('worship_contis').update(row).eq('id', date);
     if (r.error) { setErr(contiErr(r.error)); return false; }
+    /* 로컬 D 즉시 반영(loadAll 경합과 무관하게 화면이 최신값을 보게) */
+    if (D.contis[date]) { D.contis[date].title = row.title; D.contis[date].service_tag = row.service_tag; D.contis[date].subtitle = row.subtitle; D.contis[date].emphasis = row.emphasis; }
     await loadAll(); notify();
     return true;
   }
@@ -560,7 +568,17 @@
       var r2 = await client.from('conti_songs').insert(copies);
       if (r2.error) { setErr(contiErr(r2.error)); return false; }
     }
-    await loadAll(); notify();
+    await loadAll();
+    /* 실시간 이벤트로 loadAll 이 겹칠 때를 대비해 복제본을 직접 확인 */
+    if (!D.contis[newDate]) {
+      var rr = await client.from('worship_contis').select('*').eq('id', newDate).maybeSingle();
+      if (!rr.error && rr.data) D.contis[newDate] = rr.data;
+    }
+    if (!D.songs[newDate] || !D.songs[newDate].length) {
+      var rs = await client.from('conti_songs').select('*').eq('conti_id', newDate);
+      if (!rs.error && rs.data && rs.data.length) D.songs[newDate] = groupSongs(rs.data)[newDate] || [];
+    }
+    notify();
     return true;
   }
   async function deleteConti(date) {
@@ -568,6 +586,7 @@
     if (!isExec()) { setErr('콘티는 팀장·임원만 삭제할 수 있어요'); return false; }
     var r = await client.from('worship_contis').delete().eq('id', date);
     if (r.error) { setErr(contiErr(r.error)); return false; }
+    delete D.contis[date]; delete D.songs[date]; delete D.comments[date];
     await loadAll(); notify();
     return true;
   }
