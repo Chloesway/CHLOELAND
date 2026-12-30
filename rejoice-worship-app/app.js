@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.1 (팀장 leader / 임원 exec / 팀원 member 3단계 권한 · Supabase Auth + RLS + Realtime) */
+/* REJOICE 찬양팀 2027 — app.js v3.2 (3단계 권한 · Supabase Auth + RLS + Realtime · 상시 공지 중심) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.1.0';
+  var APP_VERSION = '3.2.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -10,7 +10,6 @@
     conti: 'rejoice.v2.conti',
     parts: 'rejoice.v2.parts',
     sched: 'rejoice.v2.schedule',
-    tee: 'rejoice.v2.tee',
     checks: 'rejoice.v2.checks',
     calc: 'rejoice.v2.calc',
     iosHint: 'rejoice.v2.iosHintDismissed',
@@ -25,12 +24,11 @@
     conti: 'rejoice.v1.conti',
     parts: 'rejoice.v1.parts',
     sched: 'rejoice.v1.schedule',
-    tee: 'rejoice.v1.tee',
     checks: 'rejoice.v1.checks',
     calc: 'rejoice.v1.calc',
     iosHint: 'rejoice.v1.iosHintDismissed'
   };
-  var DATA_KEYS = ['notices', 'settings', 'conti', 'parts', 'sched', 'tee', 'checks', 'calc', 'iosHint', 'songs', 'memos'];
+  var DATA_KEYS = ['notices', 'settings', 'conti', 'parts', 'sched', 'checks', 'calc', 'iosHint', 'songs', 'memos'];
 
   /* ───────────── v3.0 클라우드(Supabase) 헬퍼 ───────────── */
   function RC() { return window.RejoiceCloud || null; }
@@ -160,21 +158,24 @@
     conti: lsGet(K.conti, {}),
     parts: lsGet(K.parts, {}),
     sched: lsGet(K.sched, null),
-    tee: lsGet(K.tee, null),
     checks: lsGet(K.checks, {}),
     calc: lsGet(K.calc, null),
     songs: lsGet(K.songs, {}),
     memos: lsGet(K.memos, {})
   };
   if (!LS.notices) LS.notices = defaultNotices();
+  /* v3.2: 예전 기기에 남아 있는 옛 공지 문구를 걷어낸다 */
+  var RETIRED_RE = /\ub9e8\ud22c\ub9e8|\ube44\uce94\ubc84\uc2a4|488,?750|\uc2e4\uce21\ud45c|S~3XL|\uc0ac\uc774\uc988 \uc218\ud569/;
+  if (Array.isArray(LS.notices)) {
+    var cleanNotices = LS.notices.filter(function (n) { return n && !RETIRED_RE.test(String(n.text || '')); });
+    if (cleanNotices.length !== LS.notices.length) { LS.notices = cleanNotices; lsSet(K.notices, cleanNotices); }
+  }
   if (!LS.settings) LS.settings = { sheetUrl: '', resources: {} };
   if (!LS.settings.resources) LS.settings.resources = {};
   if (!LS.settings.card) LS.settings.card = { theme: 'rejoice', team: 'REJOICE 찬양팀', title: '주일예배', ratio: '4:5', showKey: true, showBpm: true };
   if (!LS.sched) LS.sched = { checks: {}, custom: [] };
   if (!LS.sched.checks) LS.sched.checks = {};
   if (!LS.sched.custom) LS.sched.custom = [];
-  if (!LS.tee) LS.tee = { size: null, tally: { S: 0, M: 0, L: 0, XL: 0, '2XL': 0, '3XL': 0 } };
-  if (!LS.tee.tally) LS.tee.tally = { S: 0, M: 0, L: 0, XL: 0, '2XL': 0, '3XL': 0 };
   if (!LS.calc) LS.calc = { budget: 3600000, weeks: 43, people: 14 };
   if (!LS.conti || typeof LS.conti !== 'object') LS.conti = {};
   if (!LS.songs || typeof LS.songs !== 'object') LS.songs = {};
@@ -188,7 +189,6 @@
   function defaultNotices() {
     return [
       { id: 'n1', text: '1/3(일) 제1차 임원회의 — 같은 날 17:30 · 청년부실 리조이스 오디션', pinned: true, pinnedAt: 1, done: false },
-      { id: 'n2', text: '맨투맨 사이즈 수합 — 실측표 보고 사이즈 남기기 (1인 12,000원)', pinned: false, done: false },
       { id: 'n3', text: '금요 모임 1/15(금) 시작 · 식비 43주 확정 (회당 83,721원 · 1인 5,980원)', pinned: false, done: false }
     ];
   }
@@ -299,8 +299,8 @@
     {
       key: 'meeting', cover1: '1차', cover2: '임원회의', pages: 5,
       title: '2027. 01. 03. 제1차 임원회의 자료',
-      desc: '회의 개요와 안건 5가지 — 회비·예산·맨투맨·식비 43주, 오디션·역할, 음악교육 5회, 맨투맨 실측표.',
-      details: ['회의 개요 · 사전 확인 · 오늘 정할 안건 5', '회비 · 예산 · 맨투맨 488,750원 · 식비 360만 원 43주', '오디션 배점 100점 · 역할 분배 · 팀원 현황', '2027 음악교육 5회(3/7~4/11) · 월례회', '맨투맨 시안과 사이즈 실측표(S~3XL)']
+      desc: '회의 개요와 안건 — 회비·예산·식비 43주, 오디션·역할, 2027 음악교육 5회.',
+      details: ['회의 개요 · 사전 확인 · 오늘 정할 안건', '회비 · 예산 · 식비 360만 원 43주', '오디션 배점 100점 · 역할 분배 · 팀원 현황', '2027 음악교육 5회(3/7~4/11) · 월례회']
     }
   ];
 
@@ -332,15 +332,6 @@
     { title: '나는 예배자입니다', key: 'G', bpm: 68, form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], memo: '' },
     { title: '주님은 산 같아서', key: 'A', bpm: 72, form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], memo: '' },
     { title: '예수 열방의 소망', key: 'B', bpm: 120, form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], memo: '' }
-  ];
-
-  var TEE_SIZES = [
-    { size: 'S', len: 69, chest: 58.5, shoulder: 62, sleeve: 55 },
-    { size: 'M', len: 71, chest: 61, shoulder: 64, sleeve: 56 },
-    { size: 'L', len: 73, chest: 63.5, shoulder: 66, sleeve: 57 },
-    { size: 'XL', len: 75, chest: 66, shoulder: 68, sleeve: 58 },
-    { size: '2XL', len: 78, chest: 68.5, shoulder: 70, sleeve: 59 },
-    { size: '3XL', len: 81, chest: 71, shoulder: 72, sleeve: 60 }
   ];
 
   var SHARE_TEXT = 'REJOICE 찬양팀 2027 앱 올렸어요 🙌\n' + APP_URL + '\n폰 홈 화면에 추가하면 앱처럼 열려요.\n아이폰은 Safari 공유(□↑) → 홈 화면에 추가 / 안드로이드는 Chrome 메뉴 ⋮ → 앱 설치';
@@ -472,7 +463,7 @@
           '<button class="mini-btn" type="button" data-act="notice-del" data-id="' + n.id + '" aria-label="삭제">' + ICON.trash + '</button>' +
         '</div>' +
       '</div>';
-    }).join('') : '<div class="empty-note">공지나 체크할 일을 적어 두면 여기에 쌓여요.</div>';
+    }).join('') : '<div class="empty-note">상시 공지나 체크할 일을 적어 두면 여기에 쌓여요.</div>';
 
     var guestCard = '';
     if (!loggedIn()) {
@@ -497,10 +488,10 @@
           '</div>' +
         '</div>' +
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">NOTICE · CHECK</div><div class="sh-t">공지 · 체크</div></div><div class="sh-r">' + LS.notices.length + '개 · 완료 ' + doneN + '</div></div>' +
+          '<div class="sh"><div><div class="sh-k">ALWAYS · NOTICE</div><div class="sh-t">상시 · 최신 공지 · 체크</div></div><div class="sh-r">' + LS.notices.length + '개 · 완료 ' + doneN + '</div></div>' +
           '<div class="card" style="padding:13px">' +
             '<div class="notice-list">' + noticeHtml + '</div>' +
-            '<div class="notice-add"><input id="noticeInput" type="text" placeholder="새 공지나 체크할 일 적기" maxlength="120" enterkeyhint="done"><button class="btn sm" type="button" data-act="notice-add">추가</button></div>' +
+            '<div class="notice-add"><input id="noticeInput" type="text" placeholder="늘 공지할 일 · 새 공지 적기" maxlength="120" enterkeyhint="done"><button class="btn sm" type="button" data-act="notice-add">추가</button></div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1714,82 +1705,6 @@
       '<div class="calc-foot">1인 6,000원 × ' + num(n.p) + '명 × ' + num(n.w) + '주 = <b>' + num(total6) + '원</b> — ' + diffTxt + '</div>';
   }
 
-  function teeDetailHtml() {
-    var sel = LS.tee.size;
-    if (!sel) return '평소 잘 맞는 맨투맨을 바닥에 펼쳐 가슴단면·총길이를 비교해 보고, <b>표에서 내 사이즈를 눌러</b> 실측값을 확인해 보세요.';
-    var s = null;
-    for (var i = 0; i < TEE_SIZES.length; i++) if (TEE_SIZES[i].size === sel) s = TEE_SIZES[i];
-    if (!s) return '';
-    return '선택한 사이즈 <b>' + s.size + '</b> — 총길이 ' + s.len + 'cm · 가슴단면 ' + s.chest + 'cm · 어깨단면 ' + s.shoulder + 'cm · 소매길이 ' + s.sleeve + 'cm';
-  }
-
-  function teeSizeChips(picked) {
-    return '<div class="kchips tee-chips">' + TEE_SIZES.map(function (s) {
-      return '<button type="button" class="kchip' + (picked === s.size ? ' on' : '') + '" data-act="tee-pick" data-size="' + s.size + '">' + s.size + '</button>';
-    }).join('') + '</div>';
-  }
-  function teeSpecChips() {
-    return '<div class="spec-chips">' +
-        '<span class="spec">비캔버스 특양면 오버핏</span><span class="spec">멜란지 그레이</span>' +
-        '<span class="spec gold">네이비 #0A2C59 1도 인쇄</span><span class="spec">S ~ 3XL</span>' +
-      '</div>' +
-      '<div class="spec-chips" style="margin-top:5px"><span class="spec">앞면 가로 28cm (가슴 중앙)</span><span class="spec">뒷면 가로 9cm (목 아래 3~5cm)</span></div>' +
-      '<div class="price-row">' +
-        '<div><span>24장 주문가</span><b>488,750원</b></div>' +
-        '<div><span>1인 부담</span><b>12,000원</b></div>' +
-        '<div><span>예산 잔액</span><b>13,250원</b></div>' +
-      '</div>';
-  }
-  function teeSpecTable() {
-    var rows = TEE_SIZES.map(function (s) {
-      return '<tr><td>' + s.size + '</td><td>' + s.len + '</td><td>' + s.chest + '</td><td>' + s.shoulder + '</td><td>' + s.sleeve + '</td></tr>';
-    }).join('');
-    return '<table class="sztable"><thead><tr><th>사이즈</th><th>총길이</th><th>가슴단면</th><th>어깨단면</th><th>소매길이</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="sz-detail">' + teeDetailHtml() + '</div>';
-  }
-
-  /* 팀원: 맨투맨 실측표 · 안내 읽기 전용 (제출 폼 없음) */
-  function myTeeBoxHtml() {
-    if (!loggedIn()) {
-      return loginNoticeHtml('로그인하고 맨투맨 안내를 확인해요', '맨투맨 실측표와 안내를 볼 수 있어요. (1인 부담 12,000원)');
-    }
-    var c = RC();
-    var mine = c.myTee();
-    var status = mine && mine.size
-      ? '<div class="tee-mine"><b>내 사이즈</b> <span class="pill p-navy">' + esc(mine.size) + '</span> × ' + esc(mine.qty || 1) + ' · ' +
-        (mine.paid ? '<span class="pill p-ok">입금 확인 ✓</span>' : '<span class="pill p-gold">입금 확인 대기</span>') + '</div>'
-      : '';
-    return teeSpecChips() + teeSpecTable() + status +
-      '<div class="tiny muted" style="margin-top:10px;font-weight:600">사이즈 제출·수정은 팀장·임원이 관리해요</div>';
-  }
-
-  /* 임원: 전체 수합 · 입금 체크 */
-  function teeExecHtml() {
-    var rows = (RC().D.teeAll || []).slice().sort(function (a, b) { return String(a.member_name || '').localeCompare(String(b.member_name || '')); });
-    var counts = {}; var totalQty = 0; var paidN = 0;
-    TEE_SIZES.forEach(function (s) { counts[s.size] = 0; });
-    rows.forEach(function (r) { if (r.size) counts[r.size] = (counts[r.size] || 0) + (r.qty || 1); totalQty += (r.qty || 1); if (r.paid) paidN++; });
-    var tallyCells = TEE_SIZES.map(function (s) {
-      return '<div><span>' + s.size + '</span><b class="tally-n">' + (counts[s.size] || 0) + '</b></div>';
-    }).join('');
-    var list = rows.length ? rows.map(function (r) {
-      return '<div class="tee-row">' +
-        '<div class="tee-row-main"><b>' + esc(r.member_name || '이름 없음') + '</b>' +
-          '<span class="pill p-navy">' + esc(r.size || '—') + '</span><span class="tiny muted">× ' + esc(r.qty || 1) + '</span>' +
-          (r.note ? '<span class="tiny muted tee-note">' + esc(r.note) + '</span>' : '') + '</div>' +
-        '<div class="tee-row-acts">' +
-          '<button class="chip' + (r.paid ? ' on' : '') + '" type="button" data-act="tee-paid" data-uid="' + esc(r.user_id) + '" data-next="' + (r.paid ? '0' : '1') + '">' + (r.paid ? '✓ 입금' : '입금 확인') + '</button>' +
-          '<button class="mini-btn" type="button" data-act="tee-del" data-uid="' + esc(r.user_id) + '" aria-label="제출 삭제">' + ICON.trash + '</button>' +
-        '</div>' +
-      '</div>';
-    }).join('') : '<div class="empty-note">아직 제출한 팀원이 없어요.</div>';
-    return teeSpecChips() +
-      '<div class="row-between" style="margin-top:12px"><span class="small muted" style="font-weight:600">사이즈 수합 <b style="color:var(--navy)">' + totalQty + '벌</b> · 제출 ' + rows.length + '명 · 입금 확인 ' + paidN + '명</span></div>' +
-      '<div class="tally tally-static">' + tallyCells + '</div>' +
-      '<div class="tee-list" style="margin-top:10px">' + list + '</div>' +
-      '<details class="acc" style="margin-top:10px"><summary><span><b>실측표 S~3XL</b><em>총길이 · 가슴단면 · 어깨단면 · 소매</em></span><i></i></summary><div class="acc-body">' + teeSpecTable() + '</div></details>';
-  }
-
   /* ── 임원 관리: 임원 노트 ── */
   function execDocsHtml() {
     var docs = (RC().D.execDocs || []);
@@ -1953,11 +1868,6 @@
       '<button class="btn ghost block" type="button" data-act="open-library">' + ICON.book + '자료실 열기</button>' +
     '</div>';
 
-    var teeSec = '<div class="sec">' +
-      '<div class="sh"><div><div class="sh-k">TEAM TEE · 단체복</div><div class="sh-t">맨투맨 단체복</div></div><div class="sh-r">' + (isE ? (isLeader() ? '팀장 · 전체 수합' : '임원 · 전체 수합') : (ll ? '실측표 · 안내' : '로그인 후 확인')) + '</div></div>' +
-      '<div class="card" id="shirtBox">' + (isE ? teeExecHtml() : myTeeBoxHtml()) + '</div>' +
-    '</div>';
-
     var profileSec = (ll && cloudOn()) ? '<div class="sec">' +
       '<div class="sh"><div><div class="sh-k">MY · 내 정보</div><div class="sh-t">내 표시 이름 · 파트</div></div></div>' +
       '<div class="card">' + myProfileHtml() + '</div>' +
@@ -2055,24 +1965,20 @@
       '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
       '<div class="card" style="padding:13px">' +
         '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.1 — 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도만 등록) · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.2 — 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도만 등록) · 상시 공지 · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
       '</div>' +
     '</div>';
 
-    var guestSec = !ll ? '<div class="sec">' + loginNoticeHtml('로그인하면 더 많은 기능을 써요', '팀 콘티 · 기도제목 · 맨투맨 사이즈 제출 · 내 연습 체크가 로그인 후 열려요.') + '</div>' : '';
+    var guestSec = !ll ? '<div class="sec">' + loginNoticeHtml('로그인하면 더 많은 기능을 써요', '팀 콘티 · 기도제목 · 임원 공지 확인이 로그인 후 열려요.') + '</div>' : '';
 
     document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
-      guestSec + scheduleSec + librarySec + teeSec + profileSec + execSecs + installSec + aboutSec +
+      guestSec + scheduleSec + librarySec + profileSec + execSecs + installSec + aboutSec +
       '</div>';
   }
 
   function updateCalcOut() {
     var out = document.getElementById('calcOut');
     if (out) out.innerHTML = calcOutHtml();
-  }
-  function updateShirtBox() {
-    var box = document.getElementById('shirtBox');
-    if (box) box.innerHTML = shirtBoxHtml();
   }
 
   /* ───────────────────────── BACKUP ───────────────────────── */
@@ -2081,7 +1987,7 @@
       app: 'REJOICE 찬양팀 2027', version: APP_VERSION, exportedAt: new Date().toISOString(),
       data: {
         notices: LS.notices, settings: LS.settings, conti: LS.conti, parts: LS.parts, sched: LS.sched,
-        tee: LS.tee, checks: LS.checks, calc: LS.calc, songs: LS.songs, memos: LS.memos
+        checks: LS.checks, calc: LS.calc, songs: LS.songs, memos: LS.memos
       }
     };
   }
@@ -2126,7 +2032,6 @@
           if (!LS.settings.resources) LS.settings.resources = {};
           if (!LS.settings.card) LS.settings.card = { theme: 'rejoice', team: 'REJOICE 찬양팀', title: '주일예배', ratio: '4:5', showKey: true, showBpm: true };
           LS.conti = lsGet(K.conti, {}); LS.parts = lsGet(K.parts, {}); LS.sched = lsGet(K.sched, null) || { checks: {}, custom: [] };
-          LS.tee = lsGet(K.tee, null) || { size: null, tally: { S: 0, M: 0, L: 0, XL: 0, '2XL': 0, '3XL': 0 } };
           LS.checks = lsGet(K.checks, {}); LS.calc = lsGet(K.calc, null) || { budget: 3600000, weeks: 43, people: 14 };
           LS.songs = lsGet(K.songs, {}); LS.memos = lsGet(K.memos, {});
           closeSheet(); renderAll(); toast('백업을 불러왔어요');
@@ -2385,7 +2290,7 @@
     });
   }
 
-  /* ───────────────────────── v3 handlers (auth · prayer · tee · exec) ───────────────────────── */
+  /* ───────────────────────── v3 handlers (auth · prayer · exec) ───────────────────────── */
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
     if (!el) return;
@@ -2396,32 +2301,6 @@
       case 'open-library': openLibrary(); break;
       case 'quick-prayer': setTab('prayer'); break;
       case 'logout': if (c) c.signOut().then(function () { toast('로그아웃했어요'); }); break;
-
-      /* ── 맨투맨 단체복 ── */
-      case 'tee-pick': UI.teePick = el.dataset.size; renderOps(); break;
-      case 'tee-submit': {
-        if (!cloudOn()) break;
-        if (!isExec()) { toast('사이즈 제출·수정은 팀장·임원이 관리해요'); break; }
-        var size = UI.teePick || (c.myTee() && c.myTee().size);
-        if (!size) { toast('사이즈를 먼저 골라 주세요'); break; }
-        var nm = (document.getElementById('teeName') || {}).value || '';
-        var qty = (document.getElementById('teeQty') || {}).value || 1;
-        var note = (document.getElementById('teeNote') || {}).value || '';
-        if (!nm.trim()) { toast('이름을 적어 주세요'); break; }
-        c.saveMyTee({ size: size, member_name: nm.trim(), qty: qty, note: note.trim() }).then(function (ok) {
-          cloudErr();
-          if (ok) { LS.tee.size = size; lsSet(K.tee, LS.tee); toast('맨투맨 사이즈를 제출했어요'); }
-        });
-        break;
-      }
-      case 'tee-paid': {
-        if (cloudOn() && isExec()) c.setTeePaid(el.dataset.uid, el.dataset.next === '1').then(function (ok) { cloudErr(); if (ok) toast('입금 확인을 바꿨어요'); });
-        break;
-      }
-      case 'tee-del': {
-        if (cloudOn() && isExec()) c.deleteTee(el.dataset.uid).then(function (ok) { cloudErr(); if (ok) toast('제출을 삭제했어요'); });
-        break;
-      }
 
       /* ── 임원 노트 ── */
       case 'edoc-add': {
@@ -2756,9 +2635,6 @@
 
       /* ── ops ── */
       case 'calc-reset': LS.calc = { budget: 3600000, weeks: 43, people: 14 }; lsSet(K.calc, LS.calc); renderOps(); toast('기본값으로 돌렸어요'); break;
-      case 'tee-size': LS.tee.size = el.dataset.size; lsSet(K.tee, LS.tee); updateShirtBox(); break;
-      case 'tally': { var tk = el.dataset.key, dir = Number(el.dataset.dir); LS.tee.tally[tk] = Math.max(0, (LS.tee.tally[tk] || 0) + dir); lsSet(K.tee, LS.tee); updateShirtBox(); break; }
-      case 'tally-reset': { LS.tee.tally = { S: 0, M: 0, L: 0, XL: 0, '2XL': 0, '3XL': 0 }; lsSet(K.tee, LS.tee); updateShirtBox(); toast('수합을 비웠어요'); break; }
       case 'install': {
         if (isStandalone()) { toast('이미 앱처럼 실행 중이에요'); break; }
         if (deferredPrompt) {

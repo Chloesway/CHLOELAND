@@ -1,4 +1,4 @@
-/* REJOICE 찬양팀 2027 — cloud.js v3.1
+/* REJOICE 찬양팀 2027 — cloud.js v3.2
    Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화 */
 (function () {
   'use strict';
@@ -30,7 +30,6 @@
     allChecks: [],         /* rows (exec: 전체 / member: 본인) */
     comments: {},          /* date -> [row] (created_at asc) */
     profiles: [],          /* exec: 전체 / member: 본인만 */
-    teeAll: [],            /* rows (exec: 전체 / member: 본인) */
     execDocs: [],          /* exec_notes (exec only) */
     budget: [],            /* budget_items (exec only) */
     prayers: [],           /* 현재 prayerMonth 공개 기도제목 */
@@ -116,7 +115,7 @@
   /* ───────────── data loading ───────────── */
   function clearData() {
     D.contis = {}; D.songs = {}; D.myChecks = {}; D.allChecks = []; D.comments = {};
-    D.profiles = []; D.teeAll = []; D.execDocs = []; D.budget = [];
+    D.profiles = []; D.execDocs = []; D.budget = [];
     D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
   }
 
@@ -155,8 +154,7 @@
         client.from('worship_contis').select('*').order('service_date', { ascending: true }),
         client.from('conti_songs').select('*'),
         client.from('practice_checks').select('*'),
-        client.from('conti_comments').select('*'),
-        client.from('tee_orders').select('*')
+        client.from('conti_comments').select('*')
       ];
       var res = await Promise.all(jobs);
       for (var i = 0; i < res.length; i++) {
@@ -168,7 +166,6 @@
       var songRows = res[2].data || [];
       var checkRows = res[3].data || [];
       var commentRows = res[4].data || [];
-      var teeRows = res[5].data || [];
 
       D.profiles = profRows;
       var me = null;
@@ -183,7 +180,6 @@
       D.allChecks = checkRows;
       D.myChecks = {};
       checkRows.forEach(function (r) { if (r.user_id === uid && r.completed) D.myChecks[r.song_id] = true; });
-      D.teeAll = teeRows;
 
       if (isExec()) {
         var ex = await Promise.all([
@@ -358,46 +354,6 @@
   async function deleteComment(id) {
     if (!isExec()) { setErr('콘티 의견 삭제는 팀장·임원만 할 수 있어요'); return false; }
     var r = await client.from('conti_comments').delete().eq('id', id);
-    if (r.error) { setErr(r.error); return false; }
-    await refresh(true);
-    return true;
-  }
-
-  async function saveMyTee(order) {
-    if (!S.user) return false;
-    if (!isExec()) { setErr('맨투맨 사이즈 제출·수정은 팀장·임원이 관리해요'); return false; }
-    var row = {
-      user_id: S.user.id,
-      member_name: order.member_name || displayName(),
-      size: order.size || null,
-      qty: Math.max(1, Math.min(10, Math.round(Number(order.qty) || 1))),
-      note: order.note || ''
-    };
-    var cur = myTee();
-    if (cur) row.paid = cur.paid; /* 기존 paid 유지(일반 팀원은 어차피 트리거가 보호) */
-    var r = await client.from('tee_orders').upsert(row, { onConflict: 'user_id' });
-    if (r.error) { setErr(r.error); return false; }
-    await refresh(true);
-    return true;
-  }
-
-  function myTee() {
-    if (!S.user) return null;
-    for (var i = 0; i < D.teeAll.length; i++) if (D.teeAll[i].user_id === S.user.id) return D.teeAll[i];
-    return null;
-  }
-
-  async function setTeePaid(userId, paid) {
-    if (!isExec()) return false;
-    var r = await client.from('tee_orders').update({ paid: !!paid }).eq('user_id', userId);
-    if (r.error) { setErr(r.error); return false; }
-    await refresh(true);
-    return true;
-  }
-
-  async function deleteTee(userId) {
-    if (!isExec()) return false;
-    var r = await client.from('tee_orders').delete().eq('user_id', userId);
     if (r.error) { setErr(r.error); return false; }
     await refresh(true);
     return true;
@@ -629,7 +585,7 @@
     /* 주의: profiles · exec_notes · budget_items는 RLS 정책(security definer is_exec()) 때문에
        Realtime 구독에 함께 넣으면 그 채널의 이벤트 전체가 끊긴다 → 이 셋은 실시간 구독에서 제외하고
        로그인·새로고침·동작 시마다 조회한다. */
-    var tables = ['worship_contis', 'conti_songs', 'practice_checks', 'conti_comments', 'tee_orders',
+    var tables = ['worship_contis', 'conti_songs', 'practice_checks', 'conti_comments',
       'prayer_requests', 'prayer_amens', 'prayer_exec_notes'];
     var ch = client.channel('rejoice-v3');
     channel = ch;
@@ -712,12 +668,11 @@
     lastSync: lastSync, currentMonth: currentMonth,
     /* data */
     contiDates: contiDates, contiRow: contiRow, contiFor: contiFor, songsFor: songsFor, commentsFor: commentsFor,
-    myCheckCount: myCheckCount, myTee: myTee, myPrayer: myPrayer, myExecPrayer: myExecPrayer, amensFor: amensFor,
+    myCheckCount: myCheckCount, myPrayer: myPrayer, myExecPrayer: myExecPrayer, amensFor: amensFor,
     /* mutations */
     ensureConti: ensureConti, saveOrder: saveOrder, updateContiMeta: updateContiMeta,
     upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections,
     setCheck: setCheck, addComment: addComment, deleteComment: deleteComment,
-    saveMyTee: saveMyTee, setTeePaid: setTeePaid, deleteTee: deleteTee,
     setRole: setRole, updateMyProfile: updateMyProfile,
     saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,
     addBudgetItem: addBudgetItem, deleteBudgetItem: deleteBudgetItem,
