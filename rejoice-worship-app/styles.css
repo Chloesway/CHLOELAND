@@ -1933,3 +1933,67 @@ button,a,.btn,.tap-btn,.pad,[role="button"],.tabbtn,.icon-btn,.mini-btn,.chip,.t
 .appr-gate-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px;}
 .appr-gate-acts .btn{width:100%;}
 .appr-gate-foot{margin-top:12px;font-size:11px;color:var(--muted);font-weight:600;line-height:1.5;}
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3 · Web Push 알림 설정 · 새 버전 배너 · 당겨서 새로고침 · 회계 입력폼 겹침 수정 · 회비 접힘
+   ══════════════════════════════════════════════════════════════ */
+
+/* 새 버전 슬림 골드 띠 */
+.update-bar{position:fixed;top:0;left:0;right:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 9px) 12px 9px;background:linear-gradient(90deg,#B59457,#D4B47A 55%,#C9A76A);color:#1A1407;font-size:13px;font-weight:800;box-shadow:0 2px 12px rgba(10,44,89,.22);}
+.update-bar[hidden]{display:none;}
+.update-bar .ub-dot{width:7px;height:7px;border-radius:50%;background:#0A2C59;flex:none;}
+.update-bar .ub-txt{letter-spacing:-.2px;}
+.update-bar .ub-btn{border:0;border-radius:999px;background:#0A2C59;color:#FAF6F0;font-weight:800;font-size:12px;padding:7px 13px;white-space:nowrap;min-height:30px;touch-action:manipulation;}
+
+/* 당겨서 새로고침 */
+.ptr{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:9998;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border-radius:999px;background:#0A2C59;color:#FAF6F0;font-size:12.5px;font-weight:800;box-shadow:0 8px 20px rgba(10,44,89,.3);white-space:nowrap;transition:background .15s;pointer-events:none;}
+.ptr[hidden]{display:none;}
+.ptr .ptr-spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(250,246,240,.35);border-top-color:#C9A76A;flex:none;}
+.ptr.ready{background:#B59457;color:#1A1407;}
+.ptr.ready .ptr-spin{border-color:rgba(26,20,7,.25);border-top-color:#0A2C59;}
+.ptr.loading .ptr-spin,.ptr.done .ptr-spin{animation:ptrspin .7s linear infinite;}
+.ptr.done{background:#1F7A4D;}
+@keyframes ptrspin{to{transform:rotate(360deg);}}
+
+/* 운영 → 알림 설정 (Web Push) */
+.push-card{padding:13px;display:flex;flex-direction:column;gap:9px;}
+.push-state{display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:600;color:var(--ink-2);line-height:1.45;}
+.push-state i{width:8px;height:8px;border-radius:50%;background:#C9A76A;flex:none;margin-top:5px;}
+.push-state.on i{background:#1F7A4D;}
+.push-note.ios{background:#FFF6E2;border:1px solid #EBD5A3;color:#6B4E12;border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.5;font-weight:600;}
+.push-prefs{display:flex;flex-direction:column;gap:6px;}
+.push-pref{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#FBF8F2;text-align:left;font-family:inherit;touch-action:manipulation;}
+.push-pref .pp-t{display:flex;flex-direction:column;min-width:0;}
+.push-pref b{font-size:13.5px;font-weight:700;color:var(--navy);}
+.push-pref em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--muted);}
+.push-pref .pp-sw{width:42px;height:24px;border-radius:999px;background:#CBD2DC;position:relative;flex:none;transition:background .15s;}
+.push-pref .pp-sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.push-pref.on .pp-sw{background:#0A2C59;}
+.push-pref.on .pp-sw i{left:21px;background:#C9A76A;}
+.push-pref:disabled{opacity:.6;}
+.push-toggle{min-height:46px;}
+.push-test{min-height:42px;}
+.push-res{font-size:12.5px;font-weight:700;padding:8px 10px;border-radius:10px;line-height:1.45;}
+.push-res.ok{background:#EAF6EE;color:#1F7A4D;}
+.push-res.bad{background:#FDECEC;color:#B3261E;}
+.push-foot{font-size:11px;font-weight:600;color:var(--muted);line-height:1.45;}
+
+/* v4.3 회계 지출 입력 — 날짜(date) · 금액(number) 겹침 수정 (iOS Safari intrinsic width 대응) */
+.fin-form .two-col.fin-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end;}
+.fin-form .two-col.fin-2col > div{min-width:0;width:100%;max-width:100%;}
+.fin-form .two-col.fin-2col input.sheet-inp{display:block;min-width:0;width:100%;max-width:100%;box-sizing:border-box;min-height:44px;-webkit-appearance:none;appearance:none;}
+.fin-form .two-col.fin-2col input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;width:100%;max-width:100%;min-height:44px;line-height:1.25;text-align:left;display:block;background:#fff;}
+.fin-form .two-col.fin-2col input[type="date"]::-webkit-date-and-time-value{text-align:left;}
+.fin-form .two-col.fin-2col input[type="date"]::-webkit-calendar-picker-indicator{margin-left:auto;}
+@media (max-width:480px){
+  .fin-form .two-col.fin-2col{grid-template-columns:minmax(0,1fr);gap:10px;}
+}
+
+/* v4.3 회비 입금 현황 — 기본 접힘 → 명단 보기 · 체크 펼침 */
+.dues-head{display:flex;flex-direction:column;}
+button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:manipulation;min-height:34px;}
+.dues-pill.on{box-shadow:0 0 0 2px rgba(10,44,89,.18) inset;}
+.dues-freset{border:1px solid var(--line-2);background:#fff;color:var(--ink-2);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;min-height:34px;touch-action:manipulation;}
+.dues-openbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;margin-top:10px;border-radius:13px;border:1px solid #D9CBAE;background:#FBF6EA;color:var(--navy);font-size:13.5px;font-weight:800;font-family:inherit;touch-action:manipulation;}
+.dues-openbtn.open{background:#fff;border-color:var(--line-2);color:var(--ink-2);}
+.dues-openbtn:active{transform:translateY(1px);}

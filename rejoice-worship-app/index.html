@@ -19,9 +19,19 @@
 <link rel="apple-touch-startup-image" href="icons/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
 <link rel="preload" href="fonts/Pretendard-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=4.2.0">
+<link rel="stylesheet" href="styles.css?v=4.3.0">
 </head>
 <body>
+<!-- v4.3: 새 버전 알림 띠 · 당겨서 새로고침 인디케이터 -->
+<div class="update-bar" id="updateBar" hidden role="status" aria-live="polite">
+  <span class="ub-dot" aria-hidden="true"></span>
+  <span class="ub-txt">새 버전이 나왔어요</span>
+  <button class="ub-btn" type="button" data-act="apply-update">지금 업데이트</button>
+</div>
+<div class="ptr" id="ptr" hidden aria-hidden="true">
+  <span class="ptr-spin"></span>
+  <span class="ptr-txt">당겨서 새로고침</span>
+</div>
 <div class="app" id="app">
   <header class="topbar" id="topbar">
     <div class="topbar-in">
@@ -143,9 +153,9 @@
 
 <script src="supabase-config.js" defer></script>
 <script src="vendor/supabase.js" defer></script>
-<script src="cloud.js?v=4.2.0" defer></script>
-<script src="sheets.js?v=4.2.0" defer></script>
-<script src="app.js?v=4.2.0" defer></script>
-<script src="practice.js?v=4.2.0" defer></script>
+<script src="cloud.js?v=4.3.0" defer></script>
+<script src="sheets.js?v=4.3.0" defer></script>
+<script src="app.js?v=4.3.0" defer></script>
+<script src="practice.js?v=4.3.0" defer></script>
 </body>
 </html>

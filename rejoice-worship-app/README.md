@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.1
+# REJOICE 찬양팀 2027 — v4.3
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -6,11 +6,43 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 - 백엔드: **Supabase 독립 프로젝트 `rejoice-worship-2027`** (리전 ap-northeast-2 서울)
   - `https://iijdikrizrzmizjgrfio.supabase.co`
   - 프런트엔드에는 **Publishable(anon) 키만** 기록(`supabase-config.js`). service_role/secret 키는 어디에도 없음.
-- 구성: 하단 탭 **홈 · 콘티 · 연습실 · 기도 · 운영** (악보 자료실은 운영 메뉴에서 진입)
+- 구성: 하단 탭 **홈 · 콘티 · 연습실 · 기도 · 회계 · 운영** (팀장·임원 6탭 · 팀원·게스트는 5탭 `회계` 숨김 · 악보 자료실은 운영 메뉴에서 진입)
   - **홈**: ① *(게스트만)* 로그인 안내 1줄 ② **다음 일정(D-DAY) 카드** ③ **월간 인터랙티브 달력 + 선택 날짜 상세 패널**(일정 · 그날 찬양팀 순서 · 🎂 생일) ④ **실시간 팀 공지 · 확인 체크**.
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3 변경 (🔔 무료 Web Push 알림 · 자동/당겨서 새로고침 · 새 버전 배너 · 회계 입력폼 수정 · 회비 접힘)
+- **🔔 알림 설정 (운영 탭 → PUSH · 알림)**: `🔔 알림 켜기 / 끄기` 토글 · 세부 항목 토글(`새 팀 공지` · `새 콘티 등록` · 팀장 전용 `가입 승인 요청` · 임원·팀장 `기도제목`) · 팀장 전용 **`테스트 알림 보내기`**
+  - iPhone Safari(홈 화면 앱 아님)로 열면 *"공유 → 홈 화면에 추가한 앱에서 열어야 아이폰 알림이 와요!"* 안내 표시 (iOS 16.4+ 홈 화면 웹앱 · Android 모두 동작)
+  - 구독은 `push_subscriptions`(본인 row만 RLS) · 발송은 Supabase Edge Function **`send-push`**(VAPID ES256 + RFC 8291 aes128gcm · 외부 모듈 없음) · 발송 기록은 `push_logs`(팀장만 SELECT)
+  - 트리거: `team_notices` INSERT → 전체 승인 구독자 · `worship_contis` INSERT → 전체 · `profiles` INSERT(pending) → 팀장만 · `prayer_requests` INSERT → 기도제목 알림을 켠 구독자 (pg_net → send-push)
+  - `sw.js` `push` 핸들러(제목·본문·180×180 배지·tag) + `notificationclick`(앱 탭 포커스 / `?tab=conti&date=…`·`?tab=ops` 열기) · `?tab=` 딥링크 지원
+- **자동 재동기화**: 앱으로 돌아오면(`visibilitychange` · `pageshow` · `focus` · `online`) 10초 쿨다운 후 실시간 채널 재연결 + 핵심 데이터 백그라운드 리로드 + 서비스워커·`version.json` 체크
+- **당겨서 새로고침(Pull-to-Refresh)**: 각 탭 맨 위에서 아래로 당기면 `당겨서 새로고침` → `놓으면 새로고침` → `새로고침 중…` → `새로고침 완료` (입력칸·모달·연습실 탭 템포/드럼 패드에서는 동작 안 함)
+- **새 버전 배너**: `version.json`(no-store)·SW `updatefound`/`controllerchange` 감지 → 슬림 골드 띠 `새 버전이 나왔어요 · [지금 업데이트]` → 누르면 `SKIP_WAITING` + 즉시 리로드
+- **회계 입력폼 수정**: 지출 기록의 `날짜`(`input[type=date]`)와 `금액(원)`이 아이폰에서 겹치던 문제 해결 — 2열 grid `minmax(0,1fr)` · `min-width:0` · `-webkit-appearance:none` · 480px 이하 1열(위 날짜·아래 금액) 스택
+- **회비 입금 현황 접힘**: 기본은 월 칩 + `완납/면제/미납` 요약 숫자만 → `명단 보기 · 체크 (21명) ▾` 또는 요약 칩을 누르면 해당 필터로 명단·시트 연동 펼침 (`접기 ▴`)
+- `APP_VERSION = '4.3.0'` · `?v=4.3.0` · `sw.js CACHE = 'rejoice-v4.3.0'` · `version.json`
+- DB: `supabase/v4_3_push_and_refresh.sql` (재실행 안전) · Edge Function: `supabase/functions/send-push/index.ts`
+
+## v4.2 변경 (🧾 회계 탭 신설 · 영수증 사진 · 가입 승인 요청함 · 콘티 테마 통일 · 연습 체크 제거)
+- **콘티 탭 REJOICE 테마 통일** — 구조·배치는 100% 그대로, `.conti-studio` 색만 로열 블루 → **딥 네이비 `#0A2C59`(hover `#0D3870`) · 골드 `#B59457`/`#C9A76A` · 웜 크림 `#FAF6F0` · 웜 보더 `#E7E0D4`** (플레이어·송리스트 카드 편집기·PDF 미리보기 포함 · 송폼 칩 Intro/Verse/Pre-Chorus/Chorus/Bridge/Ending 차분한 톤)
+- **콘티 목록 우측 잘림 수정** — `.cs-page` 좌우 padding safe-area + `overflow-x:clip` + `min-width:0` 전수 점검 → 320/360/375/390px 모두 `1개` 오른쪽 16px 여백 확보 · 가로 넘침 0
+- **연습 체크 제거** — 콘티 상세 `연습 진행 N/M곡` 프로그레스 카드 · 곡 카드 완료 체크 원 · 곡 시트 `연습 완료 체크` 버튼 · `practice_checks` 읽기/쓰기 호출 전부 제거 (DB `practice_checks` 테이블은 보존)
+- **팀장·임원 전용 `회계` 탭 신설** (하단 탭 6개: 홈 · 콘티 · 연습실 · 기도 · **회계** · 운영 · 팀원·게스트는 기존 5탭 그대로 — `회계` 숨김, 팀원은 `운영 → 내 회비 납부 현황`만)
+  - **초심플 예산 요약 카드** — `예산 3,600,000원`(연필 아이콘으로 팀장·임원 수정 · `public.finance_settings`) · `총 지출` · `남은 잔액`(크게, 예산 − 총 지출 실시간) + 작은 소계 `식비 N원 · 운영비 N원`
+  - 기존 **식비 정산 계산기 · 진행 주수 · 인원 14명 · 회당 예산 · 월별 진행 주수 · 제외 8회 · 43주 · 360만 원** 문구/UI 완전 삭제
+  - **지출 장부** — 분류 칩 `식비 / 운영비 / 간식 / 장비 / 기타` · `날짜 · 내용 · 금액 · 메모` · **📷 영수증 사진 첨부**(JPG·PNG·WebP·PDF · 20MB · 비공개 Storage 버킷 **`receipts`** · `budget_items.receipt_path`) → 지출 행 **`🧾 영수증`** 버튼 → **1시간 서명 URL 전체화면 확대 보기(1×→1.6×→2.2×)**
+  - 구글 드라이브 「리조이스 식비 지출 장부(2027)」 연동 3버튼(`📥 CSV 내려받기` · `📋 시트 복붙 복사` · `↗ 드라이브 시트 열기`) + `⚡ 자동 업로드 연결 (선택)` 그대로 유지
+  - **회비 입금 현황 · 시트 연동**(v4.0 21명 1~12월 O/-/미납 체크 · CSV · 복붙 · 시트 열기 · `↻ 시트에서 불러오기` · `⚡ 자동 업로드 연결`)을 `운영`에서 `회계` 탭으로 그대로 이전 — 공개 JS에 타인 이름 0건 유지(명단은 `dues_members` DB에서만)
+- **팀장 전용 `가입 승인 요청함`** — `운영` 탭 맨 위 카드(대기 건수 레드 배지 + 하단 `운영` 탭 숫자 배지) · 각 요청 `이름 · 파트 · 이메일 · 요청 일시` + 1탭 **`팀원 승인` / `임원 승인` / `거절`**
+  - `profiles + approval_status('pending'|'approved'|'rejected' default 'approved') + email` · 신규 가입 트리거 `handle_new_user` → **pending** · 기존 계정(이승연 leader · 승연2 member) approved 유지
+  - `pending`/`rejected` 로그인 시 **전체 화면 안내**(`가입 승인 대기 중이에요 · 팀장님 승인 후 바로 사용할 수 있어요` / `가입이 승인되지 않았어요`)만 보이고 데이터 로드·실시간 구독 0 · **RLS `is_approved()`** 를 `calendar_events`·`team_notices`·`worship_contis`·`conti_songs`·`conti_comments`·`sheet_music`·`prayer_*`·`dues_*`·`budget_items`·`finance_settings`·Storage·`get_my_dues()` 전부에 반영
+  - RPC **`public.set_user_approval(target_uid, new_status, new_role)`** SECURITY DEFINER · **오직 `is_leader()`** · 팀장/본인 보호 · 승인 상태 변경은 트리거로 팀장만
+- DB 마이그레이션 `supabase/v4_2_finance_and_approval.sql` (재실행 안전)
+- 검증: RLS REST `supabase/rls_test_v42.py` **80/80** · 로컬 e2e `test_v42_local.py` **105/105** · 실배포 `verify_live_v42.py` **132/132** · v4.1 회귀 68/68 · 보드 `shots/live42_finance_approval_theme_board.png`
+- `APP_VERSION = '4.2.0'` · `?v=4.2.0` · `sw.js CACHE = 'rejoice-v4.2.0'`
 
 ## v4.1 변경 (🎹 콘티 전조 · 곡 구성 자동 나누기 · 달력 중복 정리 · 금성 겹침 정리)
 - **곡 카드(`콘티` 탭 상세) 전조 컨트롤 바 `.tp-bar`**
@@ -150,18 +182,19 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 ## 3단계 권한 (v3.1~)
 | 역할 | 권한 |
 |---|---|
-| **팀장 `leader`** (이승연 님 · chloesway@kakao.com) | 완전 총괄 — 모든 임원 권한 + 「팀원 관리」에서 유일하게 임원 승인/변경 가능. 팀장 행 보호 |
-| **임원 `exec`** | 콘티·송리스트 카드·인쇄/PDF·연습 체크·의견·식비 장부·임원 노트·임원 기도 모음·JSON 백업·링크 설정·**달력 일정 CUD(팀원 전체 + 임원 전용)** |
-| **팀원 `member`** | 기도제목(공개·임원전용·🙏)만 등록/수정/삭제 · 콘티 읽기 전용 · **달력은 팀원 일정만 읽기** · **회비는 `get_my_dues()`로 본인 1~12개월만** |
+| **팀장 `leader`** (이승연 님 · chloesway@kakao.com) | 완전 총괄 — 모든 임원 권한 + 「운영」 맨 위 **「가입 승인 요청함」(팀원 승인 / 임원 승인 / 거절 · `set_user_approval` RPC — 팀장만)** + 「팀원 관리」에서 유일하게 임원 승인/변경 가능. 팀장 행 보호 |
+| **임원 `exec`** | **`회계` 탭(예산 · 지출 장부 · 영수증 · 회비 입금 현황)** · 콘티·송리스트 카드·인쇄/PDF·의견·임원 노트·임원 기도 모음·JSON 백업·링크 설정·**달력 일정 CUD(팀원 전체 + 임원 전용)** |
+| **팀원 `member`** | 기도제목(공개·임원전용·🙏)만 등록/수정/삭제 · 콘티 읽기 전용 · **달력은 팀원 일정만 읽기** · **회비는 `get_my_dues()`로 본인 1~12개월만**(`운영 → 내 회비 납부 현황`) · **`회계` 탭 없음** |
 | **게스트** | 로그인 전 — 연습실 5종·2027 연간 일정·순서표·생일 달력 (악보 자료실은 로그인 후) |
+| **가입 승인 대기 `pending` · 거절 `rejected`** | 로그인은 되지만 안내 화면만 보이고 **모든 팀 데이터 RLS 차단(`is_approved()`)** — 데이터 로드·실시간 구독 없음 · 팀장이 승인(팀원/임원)하면 바로 이용 |
 
-- 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` · `guard_profile_role` 트리거).
+- 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` / `is_approved()` · `guard_profile_role` 트리거 — 승인 상태 변경은 팀장만).
 - Realtime(웹소켓): 콘티·곡·연습 체크·의견·기도제목·함께 기도·팀 공지 + **달력 일정(전용 채널)**.
-- Service Worker 캐시: `rejoice-v3.7.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
+- Service Worker 캐시: `rejoice-v4.2.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
 
 ## Supabase 스키마 (요약)
-`profiles` · `worship_contis` · `conti_songs` · `practice_checks` · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items` · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개) · **`dues_members` · `dues_checks`(v4.0)** + `get_my_dues()`
-- DDL/RLS/Realtime/시드: `supabase/v3_schema.sql` · `v3_prayer.sql` · `v3_prayer_v2.sql` · `v3_1_roles.sql` · `v3_3_notices.sql` · `v3_5_calendar.sql` · `v3_7_sheets.sql` · **`v4_0_dues.sql`** (+ 로컬 전용 `v4_0_dues_seed.sql`)
+`profiles`(+`approval_status`·`email` v4.2) · `worship_contis` · `conti_songs` · `practice_checks`(보존, 프런트 호출 없음) · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items`(+`receipt_path` v4.2) · `finance_settings`(v4.2 · 연 예산 싱글턴) · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개) · **`dues_members` · `dues_checks`(v4.0)** + `get_my_dues()` · **Storage 버킷 `receipts`(v4.2 · 비공개 · 영수증)** + `set_user_approval()` · `is_approved()`
+- DDL/RLS/Realtime/시드: `supabase/v3_schema.sql` · `v3_prayer.sql` · `v3_prayer_v2.sql` · `v3_1_roles.sql` · `v3_3_notices.sql` · `v3_5_calendar.sql` · `v3_7_sheets.sql` · `v4_0_dues.sql` (+ 로컬 전용 `v4_0_dues_seed.sql`) · **`v4_2_finance_and_approval.sql`**
 - 팀장 지정: SQL Editor에서 `update public.profiles set role='leader' where id='<uid>';`
 - 첫 임원 승격: `select public.promote_to_exec('가입한 이메일');`
 

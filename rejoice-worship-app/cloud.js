@@ -348,6 +348,7 @@
     D.notices = []; D.events = []; D.sheets = [];
     D.dues = { members: [], checks: [] };
     D.myDues = { loaded: false, matched: false, months: ['', '', '', '', '', '', '', '', '', '', '', ''], paid_count: 0 };
+    D.pushSubs = [];
     sheetUrlMap = {}; receiptUrlMap = {};
   }
 
@@ -440,7 +441,8 @@
       await Promise.all([
         loadPrayers(S.prayerMonth || currentMonth()),
         loadDues(),
-        loadMyDues()
+        loadMyDues(),
+        loadMyPush()
       ]);
       S.lastSyncAt = Date.now();
       S.loads = (S.loads || 0) + 1;
@@ -1420,6 +1422,75 @@
     ch.subscribe(function (status) { S.calChannelStatus = status; });
   }
 
+  /* ───────────── v4.3 Web Push 구독 (이 기기) ───────────── */
+  async function loadMyPush() {
+    if (!client || !S.user) { D.pushSubs = []; return; }
+    try {
+      var r = await client.from('push_subscriptions').select('*');
+      if (r.error) throw r.error;
+      D.pushSubs = r.data || [];
+    } catch (e) { D.pushSubs = D.pushSubs || []; }
+  }
+  async function savePushSubscription(sub) {
+    if (!client || !S.user || !isApproved()) return { ok: false, error: 'not_approved' };
+    if (!sub || !sub.endpoint || !sub.p256dh || !sub.auth) return { ok: false, error: 'bad_subscription' };
+    var row = {
+      user_id: S.user.id,
+      endpoint: sub.endpoint,
+      p256dh: sub.p256dh,
+      auth: sub.auth,
+      notify_notices: sub.notify_notices !== false,
+      notify_conti: sub.notify_conti !== false,
+      notify_approval: sub.notify_approval !== false,
+      notify_prayer: !!sub.notify_prayer
+    };
+    try {
+      var r = await client.from('push_subscriptions').upsert(row, { onConflict: 'endpoint' }).select();
+      if (r.error) return { ok: false, error: r.error.message };
+      await loadMyPush();
+      return { ok: true, data: r.data };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  async function updatePushPrefs(id, patch) {
+    if (!client || !S.user || !id) return { ok: false, error: 'bad_id' };
+    try {
+      var r = await client.from('push_subscriptions').update(patch).eq('id', id).select();
+      if (r.error) return { ok: false, error: r.error.message };
+      await loadMyPush();
+      return { ok: true, data: r.data };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  async function deletePushSubscription(id) {
+    if (!client || !S.user || !id) return { ok: false };
+    try {
+      var r = await client.from('push_subscriptions').delete().eq('id', id);
+      if (r.error) return { ok: false, error: r.error.message };
+      await loadMyPush();
+      return { ok: true };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  async function sendTestPush() {
+    var tok = (S.session && S.session.access_token) || '';
+    if (!tok) return { ok: false, error: 'not_logged_in' };
+    try {
+      var res = await fetch(cfg.url + '/functions/v1/send-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': cfg.anonKey, 'Authorization': 'Bearer ' + tok },
+        body: JSON.stringify({ event: 'test' })
+      });
+      var j = null;
+      try { j = await res.json(); } catch (e) { j = null; }
+      if (!res.ok) return { ok: false, error: (j && (j.error || j.message)) || ('HTTP ' + res.status), status: res.status };
+      return j || { ok: true };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  /* 백그라운드 복귀 시 실시간 채널이 끊겨 있으면 다시 연결 */
+  function reconnectRealtime() {
+    if (!client || !S.user || !isApproved()) return false;
+    if (S.channelStatus === 'SUBSCRIBED') return false;
+    try { subscribeRealtime(); return true; } catch (e) { return false; }
+  }
+
   /* ───────────── init ───────────── */
   async function init() {
     if (!configured) { S.ready = true; notify(); return; }
@@ -1509,6 +1580,8 @@
     setAnnualBudget: setAnnualBudget, financeBudget: financeBudget,
     uploadReceipt: uploadReceipt, deleteReceipt: deleteReceipt, receiptUrl: receiptUrl, prepareReceiptUrl: prepareReceiptUrl,
     loadDues: loadDues, loadMyDues: loadMyDues, setDuesCheck: setDuesCheck, setDuesBulk: setDuesBulk,
+    loadMyPush: loadMyPush, savePushSubscription: savePushSubscription, updatePushPrefs: updatePushPrefs,
+    deletePushSubscription: deletePushSubscription, sendTestPush: sendTestPush, reconnectRealtime: reconnectRealtime,
     loadPrayers: loadPrayers, savePrayer: savePrayer, deletePrayer: deletePrayer,
     saveExecPrayer: saveExecPrayer, deleteExecPrayer: deleteExecPrayer, toggleAmen: toggleAmen,
     getChannel: function () { return channel; },

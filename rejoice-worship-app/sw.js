@@ -1,5 +1,5 @@
-/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache) v4.2.0 */
-const CACHE = 'rejoice-v4.2.0';
+/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache + Web Push) v4.3.0 */
+const CACHE = 'rejoice-v4.3.0';
 const ASSETS = [
   './',
   './index.html',
@@ -43,11 +43,24 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+/* v4.3: 새 버전 배너의 「지금 업데이트」 → 대기 중이면 즉시 활성화 */
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  /* version.json 은 항상 네트워크에서 (새 버전 감지용 · 캐시 금지) */
+  if (url.pathname.slice(-13) === '/version.json') {
+    e.respondWith(
+      fetch(req, { cache: 'no-store' }).catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
 
   if (req.mode === 'navigate') {
     e.respondWith(
@@ -68,4 +81,45 @@ self.addEventListener('fetch', (e) => {
       });
     })
   );
+});
+
+/* ───────────────────────── v4.3 Web Push ───────────────────────── */
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) {
+    try { d = { title: 'REJOICE 찬양팀', body: e.data ? e.data.text() : '' }; } catch (e2) { d = {}; }
+  }
+  const scope = self.registration.scope;
+  const title = d.title || 'REJOICE 찬양팀 2027';
+  const opts = {
+    body: d.body || '',
+    icon: new URL(d.icon || 'icons/icon-192.png', scope).href,
+    badge: new URL(d.badge || 'icons/apple-touch-icon-180.png', scope).href,
+    tag: d.tag || 'rejoice-noti',
+    renotify: false,
+    data: { url: d.url || './?tab=home' },
+    vibrate: [80, 40, 80]
+  };
+  e.waitUntil(self.registration.showNotification(title, opts));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const rel = (e.notification && e.notification.data && e.notification.data.url) || './?tab=home';
+  const target = new URL(rel, self.registration.scope).href;
+  e.waitUntil((async function () {
+    let all = [];
+    try { all = await clients.matchAll({ type: 'window', includeUncontrolled: true }); } catch (err) { all = []; }
+    for (let i = 0; i < all.length; i++) {
+      const c = all[i];
+      if (c.url.indexOf(self.registration.scope) === 0 && 'focus' in c) {
+        try {
+          const u = new URL(target);
+          c.postMessage({ type: 'rejoice-navigate', tab: u.searchParams.get('tab') || 'home', date: u.searchParams.get('date') || '' });
+        } catch (err) { /* ignore */ }
+        return c.focus();
+      }
+    }
+    if (clients.openWindow) return clients.openWindow(target);
+  })());
 });

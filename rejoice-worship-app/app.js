@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.2.0 (v4.2: 🧾 회계 탭 신설(팀장·임원 전용 — 예산·총지출·남은잔액 + 지출 장부 식비/운영비/간식/장비/기타 + 영수증 사진 첨부·확대 보기 + 회비 입금 현황) · 가입 승인 요청함(팀장 전용) · 콘티 탭 REJOICE 테마 통일 · 연습체크 UI 제거) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.0 (v4.3: 🔔 무료 Web Push 알림 설정(운영 → 알림 설정 · iOS 홈 화면 안내 · 항목 토글 · 팀장 테스트 발송) · 백그라운드 복귀 자동 재동기화(visibilitychange/pageshow/focus/online · 10초 쿨다운) · 모바일 당겨서 새로고침 · 새 버전 감지 골드 띠 · 회계 지출 입력 날짜/금액 겹침 수정 · 회비 입금 현황 기본 접힘→탭 펼침) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.2.0';
+  var APP_VERSION = '4.3.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -208,7 +208,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finReceipt: null };
+    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finReceipt: null, duesOpen: false, duesFilter: '' };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -3488,7 +3488,7 @@
     } catch (e) { return false; }
   }
 
-  /* 팀장·임원 화면 — 운영 → 회비 입금 현황 · 시트 연동 */
+  /* 팀장·임원 화면 — 회계 → 회비 입금 현황 (v4.3: 기본 접힘 = 월 칩 + 요약 숫자만 · 탭하면 21명 명단·시트 연동 펼침) */
   function duesExecHtml() {
     var ms = duesMembers();
     var month = duesMonthSel();
@@ -3503,11 +3503,35 @@
     for (var mo = 1; mo <= 12; mo++) {
       chipsHtml += '<button class="dues-mchip' + (mo === month ? ' on' : '') + '" type="button" data-act="dues-month" data-m="' + mo + '" role="tab" aria-selected="' + (mo === month) + '">' + mo + '월</button>';
     }
-    var rows = ms.map(function (m) {
+    var open = !!UI.duesOpen;
+    var filter = UI.duesFilter || '';
+    var fl = filter === 'O' ? '완납' : (filter === '-' ? '면제' : (filter === 'un' ? '미납' : ''));
+    var sumHtml = '<div class="dues-sum" id="duesSum">' +
+        '<button class="dues-pill paid' + (filter === 'O' ? ' on' : '') + '" type="button" data-act="dues-filter" data-f="O" aria-pressed="' + (filter === 'O') + '">완납 <b>' + paid + '</b>명</button>' +
+        '<button class="dues-pill ex' + (filter === '-' ? ' on' : '') + '" type="button" data-act="dues-filter" data-f="-" aria-pressed="' + (filter === '-') + '">면제 <b>' + ex + '</b>명</button>' +
+        '<button class="dues-pill un' + (filter === 'un' ? ' on' : '') + '" type="button" data-act="dues-filter" data-f="un" aria-pressed="' + (filter === 'un') + '">미납 <b>' + un + '</b>명</button>' +
+        (open && filter ? '<button class="dues-freset" type="button" data-act="dues-filter" data-f="">전체</button>' : '') +
+      '</div>';
+    var monthBlock = '<div class="dues-months" role="tablist" aria-label="회비 월 선택">' + chipsHtml + '</div>';
+    if (!open) {
+      return '<div class="dues-head" id="duesHead">' +
+          '<div class="dues-sumline"><b>2027년 ' + month + '월</b> · 전체 ' + ms.length + '명</div>' +
+          monthBlock + sumHtml +
+        '</div>' +
+        '<button class="dues-openbtn" type="button" data-act="dues-toggle" aria-expanded="false" aria-controls="duesList">명단 보기 · 체크 (' + ms.length + '명) ▾</button>';
+    }
+    var shown = ms.filter(function (m) {
+      var st = duesStatusOf(m.id, month, map);
+      if (filter === 'O') return st === 'O';
+      if (filter === '-') return st === '-';
+      if (filter === 'un') return st === '';
+      return true;
+    });
+    var rows = shown.map(function (m) {
       var st = duesStatusOf(m.id, month, map);
       var sub = [m.gen ? m.gen + '기' : '', m.part || ''].filter(Boolean).join(' · ');
-      function stBtn(s, cls, label) {
-        return '<button class="dues-st ' + cls + (st === s ? ' on' : '') + '" type="button" data-act="dues-set" data-mid="' + esc(m.id) + '" data-m="' + month + '" data-s="' + s + '" aria-pressed="' + (st === s) + '">' + label + '</button>';
+      function stBtn(x, cls, label) {
+        return '<button class="dues-st ' + cls + (st === x ? ' on' : '') + '" type="button" data-act="dues-set" data-mid="' + esc(m.id) + '" data-m="' + month + '" data-s="' + x + '" aria-pressed="' + (st === x) + '">' + label + '</button>';
       }
       return '<div class="dues-row" data-mid="' + esc(m.id) + '" data-row="' + esc(m.sheet_row) + '">' +
         '<div class="dues-main">' +
@@ -3537,14 +3561,12 @@
           '</div>' +
         '</details>' +
       '</div>';
-    return '<div class="dues-sum" id="duesSum">' +
-        '<span class="dues-pill paid">완납 <b>' + paid + '</b>명</span>' +
-        '<span class="dues-pill ex">면제 <b>' + ex + '</b>명</span>' +
-        '<span class="dues-pill un">미납 <b>' + un + '</b>명</span>' +
+    return '<div class="dues-head" id="duesHead">' +
+        '<div class="dues-sumline"><b>2027년 ' + month + '월</b> · 전체 ' + ms.length + '명' + (filter ? ' · ' + fl + ' ' + shown.length + '명' : '') + '</div>' +
+        monthBlock + sumHtml +
       '</div>' +
-      '<div class="dues-sumline">2027년 ' + month + '월 기준 · 전체 ' + ms.length + '명</div>' +
-      '<div class="dues-months" role="tablist" aria-label="회비 월 선택">' + chipsHtml + '</div>' +
-      '<div class="dues-list" id="duesList">' + rows + '</div>' +
+      '<button class="dues-openbtn open" type="button" data-act="dues-toggle" aria-expanded="true" aria-controls="duesList">접기 ▴</button>' +
+      '<div class="dues-list" id="duesList">' + (rows || '<div class="empty-note">해당하는 팀원이 없어요.</div>') + '</div>' +
       driveBox;
   }
 
@@ -3719,7 +3741,7 @@
     var today = ymd(today0());
     var cat = UI.finCat || '식비';
     return '<div class="fin-form" id="finForm">' +
-        '<div class="two-col">' +
+        '<div class="two-col fin-2col">' +
           '<div><label class="field-lbl" for="biDate">날짜</label><input class="sheet-inp" id="biDate" type="date" value="' + today + '"></div>' +
           '<div><label class="field-lbl" for="biAmount">금액(원)</label><input class="sheet-inp" id="biAmount" type="text" inputmode="numeric" placeholder="예: 50300"></div>' +
         '</div>' +
@@ -3878,6 +3900,180 @@
     gate.hidden = false;
   }
 
+  /* ───────────────────────── v4.3 알림 설정 (Web Push) ───────────────────────── */
+  var VAPID_PUBLIC_KEY = 'BDgjUN765MYzl6dFQqiLHvRDZVkSAuTOS7UY1M8s8vgbfZpIQbzMgWKFgtsTDFwfQAAKsHKoslJKLpUZnMKZMsQ';
+  var PUSH = { busy: false, supported: null, permission: 'default', sub: null, endpoint: '', lastTest: '', lastTestOk: null };
+
+  function pushSupported() {
+    return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+  }
+  function pushPermission() {
+    try { return ('Notification' in window) ? Notification.permission : 'denied'; } catch (e) { return 'denied'; }
+  }
+  function pushMyRow() {
+    var c = RC(); var rows = (c && c.D && c.D.pushSubs) || [];
+    var ep = PUSH.endpoint || (PUSH.sub && PUSH.sub.endpoint) || '';
+    if (!ep) return null;
+    for (var i = 0; i < rows.length; i++) if (rows[i].endpoint === ep) return rows[i];
+    return null;
+  }
+  function urlB64ToU8(s) {
+    var pad = new Array(((4 - s.length % 4) % 4) + 1).join('=');
+    var b64 = (s + pad).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(b64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function refreshPushState(silent) {
+    if (!pushSupported()) { PUSH.supported = false; return Promise.resolve(); }
+    PUSH.supported = true;
+    PUSH.permission = pushPermission();
+    var regP = swReg ? Promise.resolve(swReg) : navigator.serviceWorker.ready;
+    return regP.then(function (reg) {
+      if (!reg || !reg.pushManager) return null;
+      return reg.pushManager.getSubscription();
+    }).then(function (sub) {
+      PUSH.sub = sub || null;
+      PUSH.endpoint = sub ? sub.endpoint : '';
+      if (!silent && UI.tab === 'ops') renderOps();
+    }).catch(function () {});
+  }
+  function pushCardHtml() {
+    if (!loggedIn() || !cloudOn()) return '';
+    var supported = pushSupported();
+    var perm = pushPermission();
+    var on = !!PUSH.sub && perm === 'granted';
+    var row = pushMyRow();
+    var iosHint = (isIOS() && !isStandalone()) ? '<div class="push-note ios">📲 <b>공유 → 홈 화면에 추가</b>한 앱에서 열어야 아이폰 알림이 와요!</div>' : '';
+    var status, cls;
+    if (!supported) { status = '이 브라우저는 알림을 지원하지 않아요'; cls = 'off'; }
+    else if (perm === 'denied') { status = '알림 권한이 차단돼 있어요 · 아이폰 설정 › 알림 › REJOICE에서 허용해 주세요'; cls = 'off'; }
+    else if (on && row) { status = '알림이 켜져 있어요 · 이 기기로 새 소식이 오면 알려드려요'; cls = 'on'; }
+    else if (PUSH.sub && !row) { status = '알림 권한은 허용됐어요 — 알림을 다시 켜면 이 기기에 등록돼요'; cls = 'off'; }
+    else { status = '알림이 꺼져 있어요 · 켜면 새 공지·콘티를 알려드려요'; cls = 'off'; }
+    function prefRow(key, label, sub2, val) {
+      return '<button class="push-pref' + (val ? ' on' : '') + '" type="button" role="switch" aria-checked="' + (val ? 'true' : 'false') + '" data-act="push-pref" data-key="' + key + '"' + (PUSH.busy ? ' disabled' : '') + '>' +
+        '<span class="pp-t"><b>' + label + '</b>' + (sub2 ? '<em>' + sub2 + '</em>' : '') + '</span>' +
+        '<span class="pp-sw" aria-hidden="true"><i></i></span></button>';
+    }
+    var prefs = '';
+    if (on && row) {
+      prefs = '<div class="push-prefs">' +
+        prefRow('notices', '새 팀 공지', '공지가 올라오면', !!row.notify_notices) +
+        prefRow('conti', '새 콘티 등록', '콘티가 새로 생기면', !!row.notify_conti) +
+        (isLeader() ? prefRow('approval', '가입 승인 요청', '팀장만 · 승인 대기 알림', !!row.notify_approval) : '') +
+        (isExec() ? prefRow('prayer', '기도제목', '이달의 기도제목 등록', !!row.notify_prayer) : '') +
+        '</div>';
+    }
+    var toggle = supported
+      ? '<button class="btn ' + (on ? 'ghost' : 'gold') + ' block push-toggle" type="button" data-act="push-toggle" data-on="' + (on ? '0' : '1') + '"' + (PUSH.busy ? ' disabled' : '') + '>' + (on ? '🔕 알림 끄기' : '🔔 알림 켜기') + '</button>'
+      : '';
+    var testBtn = (isLeader() && on) ? '<button class="btn ghost sm block push-test" type="button" data-act="push-test"' + (PUSH.busy ? ' disabled' : '') + '>🔔 테스트 알림 보내기</button>' : '';
+    var testOut = PUSH.lastTest ? '<div class="push-res' + (PUSH.lastTestOk ? ' ok' : ' bad') + '">' + esc(PUSH.lastTest) + '</div>' : '';
+    return '<div class="sec" id="pushSec">' +
+      '<div class="sh"><div><div class="sh-k">PUSH · 알림</div><div class="sh-t">알림 설정 (Web Push)</div></div><div class="sh-r">' + (on ? '켜짐' : '꺼짐') + '</div></div>' +
+      '<div class="card push-card" id="pushCard">' +
+        iosHint +
+        '<div class="push-state ' + cls + '"><i></i><span>' + esc(status) + '</span></div>' +
+        toggle + prefs + testBtn + testOut +
+        '<div class="push-foot">무료 Web Push · 아이폰은 iOS 16.4 이상 · 홈 화면 앱에서 동작해요</div>' +
+      '</div></div>';
+  }
+  function enablePushOn() {
+    if (PUSH.busy) return;
+    if (!pushSupported()) { toast('이 브라우저는 알림을 지원하지 않아요'); return; }
+    if (isIOS() && !isStandalone()) { toast('공유 → 홈 화면에 추가한 앱에서 열어야 아이폰 알림이 와요!'); return; }
+    if (pushPermission() === 'denied') { toast('알림 권한이 차단돼 있어요 — 설정에서 알림을 허용해 주세요'); return; }
+    PUSH.busy = true; if (UI.tab === 'ops') renderOps();
+    /* 권한 요청은 사용자 탭 직후(await 전)에 호출해야 해요 */
+    var permP = (pushPermission() === 'granted') ? Promise.resolve('granted') : Notification.requestPermission();
+    permP.then(function (perm) {
+      if (perm !== 'granted') throw new Error('permission:' + perm);
+      return navigator.serviceWorker.ready;
+    }).then(function (reg) {
+      swReg = reg;
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (sub) return sub;
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToU8(VAPID_PUBLIC_KEY) });
+      });
+    }).then(function (sub) {
+      PUSH.sub = sub; PUSH.endpoint = sub.endpoint;
+      var j = sub.toJSON();
+      var c = RC();
+      if (!c || !c.savePushSubscription) throw new Error('cloud unavailable');
+      return c.savePushSubscription({
+        endpoint: j.endpoint, p256dh: (j.keys && j.keys.p256dh) || '', auth: (j.keys && j.keys.auth) || '',
+        notify_notices: true, notify_conti: true, notify_approval: true, notify_prayer: false
+      });
+    }).then(function (res) {
+      PUSH.busy = false;
+      if (res && res.ok) toast('알림을 켰어요 🔔');
+      else toast('알림 등록에 실패했어요: ' + ((res && res.error) || '오류'));
+      if (UI.tab === 'ops') renderOps();
+    }).catch(function (e) {
+      PUSH.busy = false;
+      var m = (e && e.message) || '';
+      toast(m.indexOf('permission:') === 0 ? '알림 권한을 허용해 주세요' : ('알림을 켜지 못했어요: ' + (m || '오류')));
+      if (UI.tab === 'ops') renderOps();
+    });
+  }
+  function enablePushOff() {
+    if (PUSH.busy) return;
+    PUSH.busy = true; if (UI.tab === 'ops') renderOps();
+    var c = RC();
+    var row = pushMyRow();
+    var sub = PUSH.sub;
+    var jobs = [];
+    if (sub) jobs.push(sub.unsubscribe().catch(function () {}));
+    if (row && c && c.deletePushSubscription) jobs.push(c.deletePushSubscription(row.id).catch(function () {}));
+    Promise.all(jobs).then(function () {
+      PUSH.busy = false; PUSH.sub = null; PUSH.endpoint = '';
+      toast('알림을 껐어요');
+      return refreshPushState(true);
+    }).then(function () { if (UI.tab === 'ops') renderOps(); });
+  }
+  function togglePushPref(key) {
+    var row = pushMyRow();
+    if (!row || PUSH.busy) return;
+    var map = { notices: 'notify_notices', conti: 'notify_conti', approval: 'notify_approval', prayer: 'notify_prayer' };
+    var col = map[key];
+    if (!col) return;
+    var patch = {};
+    patch[col] = !row[col];
+    PUSH.busy = true;
+    var c = RC();
+    c.updatePushPrefs(row.id, patch).then(function (res) {
+      PUSH.busy = false;
+      if (res && res.ok) toast(patch[col] ? '알림 항목을 켰어요' : '알림 항목을 껐어요');
+      else toast('저장하지 못했어요');
+      if (UI.tab === 'ops') renderOps();
+    });
+  }
+  function sendTestPush() {
+    if (!isLeader() || PUSH.busy) return;
+    if (!PUSH.sub) { toast('먼저 🔔 알림을 켜 주세요'); return; }
+    PUSH.busy = true; PUSH.lastTest = ''; if (UI.tab === 'ops') renderOps();
+    var c = RC();
+    c.sendTestPush().then(function (r) {
+      PUSH.busy = false;
+      if (r && r.ok) {
+        PUSH.lastTestOk = (Number(r.sent) || 0) > 0;
+        PUSH.lastTest = PUSH.lastTestOk ? ('테스트 알림을 보냈어요 · ' + r.sent + '건 발송') : '보낼 구독이 없어요 — 이 기기에서 알림을 먼저 켜 주세요';
+        toast(PUSH.lastTestOk ? '테스트 알림을 보냈어요 🔔' : PUSH.lastTest);
+      } else {
+        PUSH.lastTestOk = false;
+        PUSH.lastTest = '테스트 알림 실패: ' + ((r && (r.error || r.detail)) || '오류');
+        toast(PUSH.lastTest);
+      }
+      if (UI.tab === 'ops') renderOps();
+    }).catch(function (e) {
+      PUSH.busy = false; PUSH.lastTestOk = false;
+      PUSH.lastTest = '테스트 알림 실패: ' + ((e && e.message) || '네트워크 오류');
+      if (UI.tab === 'ops') renderOps();
+    });
+  }
+
   function renderOps() {
     var isE = isExec();
     var ll = loggedIn();
@@ -3988,8 +4184,9 @@
     /* v4.2: 가입 승인 요청함 — 팀장 전용 · 운영 탭 맨 위 */
     var approvalSec = approvalSecHtml();
 
+    var pushSec = pushCardHtml();
     document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
-      approvalSec + previewSec + guestSec + scheduleSec + librarySec + profileSec + duesMemberSec + execSecs + installSec + aboutSec +
+      approvalSec + previewSec + guestSec + pushSec + scheduleSec + librarySec + profileSec + duesMemberSec + execSecs + installSec + aboutSec +
       '</div>';
   }
 
@@ -4514,6 +4711,14 @@
 
       /* ── v4.0 회비 입금 체크 ── */
       case 'dues-month': UI.duesMonth = Number(el.dataset.m) || 1; renderFinance(); break;
+      /* v4.3: 회비 입금 현황 기본 접힘 → 탭 펼침 · 요약 칩 필터 */
+      case 'dues-toggle': UI.duesOpen = !UI.duesOpen; renderFinance(); break;
+      case 'dues-filter': UI.duesFilter = el.dataset.f || ''; UI.duesOpen = true; renderFinance(); break;
+      /* v4.3: 알림 설정(Web Push) · 새 버전 업데이트 */
+      case 'push-toggle': if (el.dataset.on === '1') enablePushOn(); else enablePushOff(); break;
+      case 'push-pref': togglePushPref(el.dataset.key); break;
+      case 'push-test': sendTestPush(); break;
+      case 'apply-update': applyAppUpdate(); break;
       case 'dues-set': {
         if (!cloudOn() || !isExec()) break;
         var dmid = el.dataset.mid, dm = Number(el.dataset.m) || duesMonthSel(), ds = el.dataset.s || '';
@@ -5112,6 +5317,7 @@
       case 'os-tab': UI.os = el.dataset.os; renderOps(); break;
       case 'copy-link': copyText(APP_URL, '앱 링크를 복사했어요'); break;
       case 'check-update': {
+        checkForUpdate();
         if (swReg && swReg.update) {
           swReg.update().then(function () { toast('최신 버전을 확인했어요'); }, function () { toast('업데이트 확인에 실패했어요'); });
         } else toast('앱을 새로고침하면 최신 버전으로 열려요');
@@ -5239,9 +5445,197 @@
     toast('홈 화면에 설치됐어요');
     if (UI.tab === 'ops') renderOps();
   });
+  /* ───────────── v4.3: 새 버전 감지 배너 · 자동 재동기화 · 당겨서 새로고침 ───────────── */
+  var UPDATE_STATE = { checking: false, ready: false, version: '' };
+  var lastAutoSync = Date.now();
+  var hadSWController = ('serviceWorker' in navigator) && !!navigator.serviceWorker.controller;
+
+  function cmpVer(a, b) {
+    var pa = String(a || '0').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    var pb = String(b || '0').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var d = (pa[i] || 0) - (pb[i] || 0);
+      if (d) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+  function showUpdateBar(ver) {
+    UPDATE_STATE.ready = true;
+    if (ver) UPDATE_STATE.version = ver;
+    var bar = document.getElementById('updateBar');
+    if (!bar) return;
+    var t = bar.querySelector('.ub-txt');
+    if (t) t.textContent = '새 버전이 나왔어요' + (UPDATE_STATE.version ? ' · v' + UPDATE_STATE.version : '');
+    bar.hidden = false;
+  }
+  function checkForUpdate() {
+    if (UPDATE_STATE.checking) return;
+    UPDATE_STATE.checking = true;
+    fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
+      UPDATE_STATE.checking = false;
+      if (j && j.version && cmpVer(j.version, APP_VERSION) > 0) showUpdateBar(j.version);
+    }).catch(function () { UPDATE_STATE.checking = false; });
+  }
+  function applyAppUpdate() {
+    toast('새 버전으로 업데이트하는 중…');
+    window.__applyingUpdate = true;
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+      }
+    } catch (e) {}
+    if (swReg && swReg.waiting) { try { swReg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
+    setTimeout(function () { location.reload(); }, 500);
+  }
+
+  /* 앱으로 돌아오면(백그라운드 복귀·페이지 복원·포커스·온라인) 최소 10초 쿨다운 후 자동 재동기화 */
+  function softRefresh(reason) {
+    var now = Date.now();
+    if (now - lastAutoSync < 10000) return false;
+    lastAutoSync = now;
+    var c = RC();
+    if (c && c.isLoggedIn && c.isLoggedIn()) {
+      if (c.reconnectRealtime) { try { c.reconnectRealtime(); } catch (e) {} }
+      if (!c.isApproved || c.isApproved()) { try { c.refresh(true); } catch (e) {} }
+    }
+    checkForUpdate();
+    if (swReg && swReg.update) { try { swReg.update().catch(function () {}); } catch (e) {} }
+    return true;
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') softRefresh('visibility');
+  });
+  window.addEventListener('pageshow', function (e) { if (e && e.persisted) softRefresh('pageshow'); });
+  window.addEventListener('focus', function () { softRefresh('focus'); });
+  window.addEventListener('online', function () { softRefresh('online'); });
+
+  /* 모바일 Pull-to-Refresh — 각 탭 맨 위에서만, 입력칸·모달·연습실(탭 템포/드럼 패드)에서는 동작하지 않음 */
+  var PTR = { on: false, startY: 0, dist: 0, busy: false };
+  var PTR_THRESHOLD = 60;
+  function ptrSet(mode) {
+    var el = document.getElementById('ptr');
+    if (!el) return;
+    el.className = 'ptr' + (mode ? ' ' + mode : '');
+    el.hidden = !mode;
+    var t = el.querySelector('.ptr-txt');
+    if (t) t.textContent = mode === 'ready' ? '놓으면 새로고침' : (mode === 'loading' ? '새로고침 중…' : (mode === 'done' ? '새로고침 완료' : '당겨서 새로고침'));
+    if (mode === 'pull' || mode === 'ready') el.style.transform = 'translateY(' + Math.min(PTR.dist, 96) + 'px)';
+    else el.style.transform = '';
+  }
+  function ptrBlocked(target) {
+    if (UI.tab === 'practice') return true;
+    var pl = document.getElementById('player'); if (pl && !pl.hidden) return true;
+    var sp = document.getElementById('subpage'); if (sp && !sp.hidden) return true;
+    var sh = document.getElementById('sheet'); if (sh && !sh.hidden) return true;
+    var el = target;
+    while (el && el !== document.body) {
+      var tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) return true;
+      if (el.classList && (el.classList.contains('tap-pad') || el.classList.contains('drum-pad') || el.classList.contains('mono-key') || el.classList.contains('kchips'))) return true;
+      el = el.parentElement;
+    }
+    return false;
+  }
+  window.addEventListener('touchstart', function (e) {
+    if (PTR.busy || !e.touches || e.touches.length !== 1) return;
+    if ((window.scrollY || window.pageYOffset || 0) > 0) return;
+    if (ptrBlocked(e.target)) return;
+    PTR.on = true; PTR.startY = e.touches[0].clientY; PTR.dist = 0;
+  }, { passive: true });
+  window.addEventListener('touchmove', function (e) {
+    if (!PTR.on || PTR.busy) return;
+    if (!e.touches || e.touches.length !== 1) { PTR.on = false; ptrSet(''); return; }
+    var dy = e.touches[0].clientY - PTR.startY;
+    if (dy <= 0 || (window.scrollY || 0) > 0) { PTR.dist = 0; if (dy <= 0) return; PTR.on = false; ptrSet(''); return; }
+    PTR.dist = Math.min(Math.round(dy * 0.55), 110);
+    if (PTR.dist > 8) {
+      if (e.cancelable) e.preventDefault();
+      ptrSet(PTR.dist >= PTR_THRESHOLD ? 'ready' : 'pull');
+    }
+  }, { passive: false });
+  function ptrEnd() {
+    if (!PTR.on) return;
+    PTR.on = false;
+    var d = PTR.dist; PTR.dist = 0;
+    if (d >= PTR_THRESHOLD) ptrFire(); else ptrSet('');
+  }
+  window.addEventListener('touchend', ptrEnd, { passive: true });
+  window.addEventListener('touchcancel', function () { PTR.on = false; PTR.dist = 0; if (!PTR.busy) ptrSet(''); }, { passive: true });
+  function ptrFire() {
+    PTR.busy = true;
+    ptrSet('loading');
+    lastAutoSync = Date.now();
+    var jobs = [];
+    var c = RC();
+    if (c && c.isLoggedIn && c.isLoggedIn() && (!c.isApproved || c.isApproved())) {
+      if (c.reconnectRealtime) { try { c.reconnectRealtime(); } catch (e) {} }
+      try { jobs.push(Promise.resolve(c.refresh(true)).catch(function () {})); } catch (e) {}
+    }
+    if (swReg && swReg.update) { try { jobs.push(swReg.update().catch(function () {})); } catch (e) {} }
+    checkForUpdate();
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      PTR.busy = false;
+      ptrSet('done');
+      setTimeout(function () { ptrSet(''); }, 700);
+    }
+    Promise.all(jobs).then(finish).catch(finish);
+    setTimeout(finish, 5000);
+  }
+
+  /* 알림 탭 딥링크(?tab=conti&date=2027-01-15) · 서비스워커 알림 클릭 메시지 */
+  function applyDeepLink() {
+    try {
+      var q = new URLSearchParams(location.search);
+      var d = q.get('date');
+      if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) UI.contiDate = d;
+      var t = q.get('tab');
+      if (t && ['home', 'conti', 'practice', 'prayer', 'finance', 'ops', 'library'].indexOf(t) >= 0) {
+        if (t === 'finance' && !isExec()) t = 'home';
+        setTab(t);
+      }
+    } catch (e) {}
+  }
+  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.type === 'rejoice-navigate') {
+        var t = d.tab || 'home';
+        if (t === 'finance' && !isExec()) t = 'home';
+        if (d.date && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) UI.contiDate = d.date;
+        setTab(t);
+      }
+    });
+  }
+
   window.addEventListener('load', function () {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').then(function (reg) { swReg = reg; }).catch(function () {});
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        swReg = reg;
+        try {
+          if (reg.addEventListener) {
+            reg.addEventListener('updatefound', function () {
+              var nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener('statechange', function () {
+                if (nw.state === 'installed' && navigator.serviceWorker.controller) checkForUpdate();
+              });
+            });
+          }
+        } catch (e) {}
+        refreshPushState(true);
+        checkForUpdate();
+      }).catch(function () {});
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (window.__applyingUpdate) { location.reload(); return; }
+        if (!hadSWController) { hadSWController = true; return; }
+        checkForUpdate();
+        showUpdateBar(UPDATE_STATE.version || '');
+      });
     }
   });
 
@@ -5290,6 +5684,7 @@
   renderLibrary();
   renderOps();
   setTab('home');
+  applyDeepLink();
   if (window.RejoiceSheets) {
     window.RejoiceSheets.onChange(function () { renderCalendars(); });
     ensureSheetsLoad();
