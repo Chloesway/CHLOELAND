@@ -1,10 +1,11 @@
-/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache) */
-const CACHE = 'rejoice-v1.0.0';
+/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache) v2.0.0 */
+const CACHE = 'rejoice-v2.0.0';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './practice.js',
   './manifest.webmanifest',
   './fonts/Pretendard-Regular.woff2',
   './fonts/Pretendard-SemiBold.woff2',
@@ -27,7 +28,9 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== CACHE && k.indexOf('rejoice-') === 0).map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });
