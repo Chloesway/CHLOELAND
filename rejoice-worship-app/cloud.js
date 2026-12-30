@@ -283,6 +283,8 @@
     }
     var r = await client.from('sheet_music').delete().eq('id', id);
     if (r.error) { setErr(sheetErr(r.error)); return false; }
+    /* 행이 지워진 뒤 loadAll 이 끝나기 전에도 목록·썸네일이 남은 파일을 다시 요청하지 않도록 즉시 제거 */
+    D.sheets = (D.sheets || []).filter(function (x) { return x.id !== id; });
     await loadAll(); notify();
     return true;
   }
