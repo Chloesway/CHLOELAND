@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.1.0 (v4.1: 🎹 콘티 전조(반음 −1/+1 · 키 선택 · 복합키 G-A · 카포 추천 · 임원 DB 저장) + 곡 구성(송폼) 자동 컬러 칩 나누기 + 옛 정적 일정 중복 정리) */
+/* REJOICE 찬양팀 2027 — app.js v4.2.0 (v4.2: 🧾 회계 탭 신설(팀장·임원 전용 — 예산·총지출·남은잔액 + 지출 장부 식비/운영비/간식/장비/기타 + 영수증 사진 첨부·확대 보기 + 회비 입금 현황) · 가입 승인 요청함(팀장 전용) · 콘티 탭 REJOICE 테마 통일 · 연습 체크 제거) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.1.0';
+  var APP_VERSION = '4.2.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -208,7 +208,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '' };
+    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finReceipt: null };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -253,7 +253,6 @@
     ['12/24', '성탄전야', ''],
     ['12/31', '송구영신예배', '']
   ];
-  var MONTH_WEEKS = [3, 1, 4, 5, 4, 3, 5, 3, 3, 5, 4, 3];
 
   var PROGS = [
     { no: '01', deg: 'Ⅰ–Ⅴ–Ⅵ–Ⅳ', c: ['C', 'G', 'Am', 'F'], g: ['G', 'D', 'Em', 'C'], mood: '밝고 열림', when: '입례 · 후렴', tip: '4박을 8분 당김으로 채우고, Am은 3음(C)을 윗성에 남깁니다.' },
@@ -1139,8 +1138,6 @@
     if (!cf) { UI.contiView = 'list'; renderConti(); return; }
     var songs = c.songsFor(date);
     var isE = isExec();
-    var doneN = songs.filter(function (s) { return s.done; }).length;
-    var pct = songs.length ? Math.round(doneN / songs.length * 100) : 0;
     var title = contiDisplayTitle(date, cf);
 
     var hero = '<div class="cs-back-row"><button class="cs-back" type="button" data-act="conti-back">‹ 콘티 목록</button></div>' +
@@ -1169,12 +1166,6 @@
         '<div class="cs-em-h"><span>전체 강조사항</span>' + (isE ? '<button class="mini-btn" type="button" data-act="conti-edit" aria-label="강조사항 수정">' + ICON.edit + '</button>' : '') + '</div>' +
         '<div class="cs-em-b">' + (cf.emphasis ? esc(cf.emphasis) : '<span class="cs-ment-empty">아직 강조사항이 없어요 — 「수정」에서 예배 전체 포인트를 적어 주세요.</span>') + '</div>' +
       '</div>' : '';
-
-    var prog = '<div class="cs-card cs-prog">' +
-        '<div class="cs-prog-top"><span class="cs-prog-t"><i class="cs-prog-ic">' + ICON.check + '</i>연습 진행</span><b class="cs-prog-n">' + doneN + '/' + songs.length + '곡</b></div>' +
-        '<div class="cs-bar"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="cs-prog-note">' + (isE ? '곡을 선택해 연습을 시작하면 완료 상태가 이 콘티에 저장됩니다.' : '연습 체크는 팀장·임원이 남겨요. 곡 카드를 누르면 정보를 볼 수 있어요.') + '</div>' +
-      '</div>';
 
     var songHtml = songs.length ? songs.map(function (s, i) { return songCardHtml(s, i, songs.length); }).join('')
       : '<div class="cs-card"><div class="empty-note">' + (isE ? '아직 곡이 없어요 — 아래 「+ 곡 추가」로 이번 예배 찬양을 넣어 보세요.' : '아직 올라온 곡이 없어요.') + '</div></div>';
@@ -1209,8 +1200,8 @@
     var orderDone = orderItems.filter(function (it) { return it.done; }).length;
     var orderAcc = '<details class="acc cs-order-acc" id="orderAcc"' + (UI.orderOpen ? ' open' : '') + '><summary><span><b>예배 순서 체크리스트</b><em>' + orderDone + ' / ' + orderItems.length + ' 완료</em></span><i></i></summary><div class="acc-body">' + orderContiBodyHtml(orderItems) + '</div></details>';
 
-    host.innerHTML = '<div class="cs-page cs-detail">' + hero + acts + emCard + prog +
-      '<div class="cs-sec-head"><div><h2>곡 목록</h2><p>곡을 선택하면 상세 정보와 연습 도구를 열 수 있어요.</p></div><div class="cs-sec-r"><span class="cs-chip blue">' + songs.length + '곡</span><em>완료 ' + doneN + '/' + songs.length + '</em></div></div>' +
+    host.innerHTML = '<div class="cs-page cs-detail">' + hero + acts + emCard +
+      '<div class="cs-sec-head"><div><h2>곡 목록</h2><p>곡을 선택하면 상세 정보와 악보를 열 수 있어요.</p></div><div class="cs-sec-r"><span class="cs-chip blue">' + songs.length + '곡</span></div></div>' +
       '<div class="song-list" id="songList">' + songHtml + '</div>' +
       (isE ? '<button class="cs-btn-out cs-add-song" type="button" data-act="song-add">＋ 곡 추가</button>' : '') +
       cmCard + shareCard + orderAcc +
@@ -1288,13 +1279,10 @@
         '<button class="mini-btn" type="button" data-act="song-move" data-id="' + s.id + '" data-dir="down" aria-label="아래로"' + (i === total - 1 ? ' disabled' : '') + '>▼</button>' +
       '</div>' : '';
     return '<div class="song-block">' +
-      '<div class="song-card' + (s.done ? ' done' : '') + '" data-act="song-open" data-id="' + s.id + '">' +
+      '<div class="song-card" data-act="song-open" data-id="' + s.id + '">' +
         '<div class="cs-song-top">' +
           '<div class="cs-song-l">' +
             '<span class="cs-song-no">' + (i + 1) + '</span>' +
-            (isE
-              ? '<button class="cs-ck' + (s.done ? ' on' : '') + '" type="button" data-act="song-done" data-id="' + s.id + '" aria-label="연습 완료 체크">' + ICON.check + '</button>'
-              : '<span class="cs-ck ro' + (s.done ? ' on' : '') + '" aria-label="연습 체크 읽기 전용" title="연습 체크는 팀장·임원만 할 수 있어요">' + ICON.check + '</span>') +
           '</div>' +
           '<div class="cs-song-main">' +
             '<div class="cs-song-title">' + esc(s.title || '제목 없는 곡') + '</div>' +
@@ -1471,17 +1459,9 @@
       (yt ? '<div class="card" style="padding:12px;margin-top:10px"><div class="tiny muted" style="font-weight:700">YouTube</div><a class="link-open" href="' + esc(song.yt) + '" target="_blank" rel="noopener">유튜브에서 열기 →</a></div>' : '') +
       '<div class="sheet-acts" style="margin-top:14px">' +
         '<button class="btn ghost" type="button" data-sheet="cancel" id="svClose">닫기</button>' +
-        (cloudOn() && isExec()
-          ? '<button class="btn ' + (song.done ? 'gold' : 'soft') + '" type="button" id="svDone">' + (song.done ? '✓ 연습 완료' : '연습 완료 체크') + '</button>'
-          : (cloudOn() ? '<span class="pill ' + (song.done ? 'p-ok' : 'p-navy') + '">' + (song.done ? '✓ 연습 완료' : '연습 체크 전') + ' · 읽기 전용</span>' : '')) +
       '</div>';
     openSheet('곡 정보', html, function (body) {
       body.querySelector('#svClose').addEventListener('click', closeSheet);
-      var dbtn = body.querySelector('#svDone');
-      if (dbtn) dbtn.addEventListener('click', function () {
-        var next = !song.done;
-        RC().setCheck(song.id, next).then(function () { closeSheet(); cloudErr(); toast(next ? '연습 완료로 체크했어요' : '연습 체크를 풀었어요'); });
-      });
     });
   }
 
@@ -1529,16 +1509,13 @@
       '<select class="sheet-inp" id="sgSheet">' + sheetOpts + '</select>' +
       (sheetRows.length ? '' : '<p class="tiny muted" style="margin:6px 2px 0">악보 자료실에 악보가 아직 없어요 — 운영 → 악보 자료실에서 먼저 올려 주세요.</p>') +
       '<div class="sheet-acts" style="margin-top:12px">' +
-        '<button type="button" class="btn soft block" id="sgDone">' + (song.done ? '✓ 연습 완료' : '연습 완료 체크') + '</button>' +
-      '</div>' +
-      '<div class="sheet-acts">' +
         (isNew ? '' : '<button class="btn ghost" type="button" id="sgDel">삭제</button>') +
         '<button class="btn ghost" type="button" data-sheet="cancel" id="sgCancel">취소</button>' +
         '<button class="btn gold" type="button" id="sgSave">' + (isNew ? '추가' : '저장') + '</button>' +
       '</div>';
 
     openSheet(isNew ? '곡 추가' : '곡 상세', html, function (body) {
-      var curKey = song.key, curDone = !!song.done;
+      var curKey = song.key;
       var origKey = song.key;
       var curForm = initForm.slice();
       var titleInp = body.querySelector('#sgTitle');
@@ -1580,12 +1557,6 @@
       });
       titleInp.addEventListener('change', function () { applyAutoForm(true); });
       mentInp.addEventListener('change', function () { applyAutoForm(true); });
-      var doneBtn = body.querySelector('#sgDone');
-      if (doneBtn) doneBtn.addEventListener('click', function () {
-        curDone = !curDone;
-        doneBtn.textContent = curDone ? '✓ 연습 완료' : '연습 완료 체크';
-        doneBtn.classList.toggle('gold', curDone);
-      });
       body.querySelector('#sgCancel').addEventListener('click', closeSheet);
       var delBtn = body.querySelector('#sgDel');
       if (delBtn) delBtn.addEventListener('click', function () {
@@ -1609,14 +1580,11 @@
         song.title = title; song.key = curKey; song.bpm = bpm; song.capo = capo; song.form = forms;
         song.yt = ytRaw; song.ment = body.querySelector('#sgMent').value.trim();
         song.sheet_id = body.querySelector('#sgSheet').value || '';
-        song.done = curDone;
         if (curKey !== origKey) tpClearOffset(song.id);
         if (cloudOn()) {
           RC().upsertSong(date, song).then(function (id) {
             if (!id) { cloudErr(); return; }
-            RC().setCheck(song.id, curDone).then(function () {
-              closeSheet(); cloudErr(); toast(isNew ? '곡을 추가했어요 — 팀원 화면에도 바로 보여요' : '곡 정보를 저장했어요');
-            });
+            closeSheet(); cloudErr(); toast(isNew ? '곡을 추가했어요 — 팀원 화면에도 바로 보여요' : '곡 정보를 저장했어요');
           });
           return;
         }
@@ -3108,7 +3076,7 @@
     if (!cf) return;
     var def = nextFridayOnOrAfter(addDaysStr(date, 7));
     if (def === date) def = nextFridayOnOrAfter(addDaysStr(date, 14));
-    var html = '<p class="small" style="color:var(--ink-2);font-weight:500;line-height:1.55;margin:0 0 4px">「' + esc(contiDisplayTitle(date, cf)) + '」의 곡 목록과 콘티 정보를 새 날짜로 복사해요.<br>연습 체크 · 의견은 복사하지 않아요.</p>' +
+    var html = '<p class="small" style="color:var(--ink-2);font-weight:500;line-height:1.55;margin:0 0 4px">「' + esc(contiDisplayTitle(date, cf)) + '」의 곡 목록과 콘티 정보를 새 날짜로 복사해요.<br>의견은 복사하지 않아요.</p>' +
       '<label class="field-lbl">새 예배 날짜 <span style="font-weight:600;color:var(--muted)">· 금요일만</span></label><div class="cs-datepick" id="dupDatePick"></div>' +
       '<div class="sheet-acts"><button class="btn ghost" type="button" id="dupCancel">취소</button><button class="btn gold" type="button" id="dupGo">복제</button></div>';
     openSheet('콘티 복제', html, function (body) {
@@ -3353,31 +3321,6 @@
   }
 
   /* ───────────────────────── OPS · INSTALL ───────────────────────── */
-  function calcNums() {
-    var b = Number(LS.calc.budget) || 0, w = Number(LS.calc.weeks) || 0, p = Number(LS.calc.people) || 0;
-    return { b: b, w: w, p: p };
-  }
-  function calcOutHtml() {
-    var n = calcNums();
-    if (n.b <= 0 || n.w <= 0 || n.p <= 0) {
-      return '<div class="calc-out-k">WEEKLY BUDGET · 회당 예산</div><div class="calc-big"><div><small>회당 예산</small><b>—</b></div><div><small>1인당</small><b>—</b></div></div><div class="calc-foot">예산 · 주수 · 인원을 1 이상으로 넣어 주세요.</div>';
-    }
-    var weekly = n.b / n.w;
-    var per = weekly / n.p;
-    var total6 = 6000 * n.p * n.w;
-    var diff = total6 - n.b;
-    var diffTxt;
-    if (diff > 0) diffTxt = '예산보다 <b class="over">' + num(diff) + '원</b> 많아요';
-    else if (diff < 0) diffTxt = '예산보다 <b>' + num(-diff) + '원</b> 남아요';
-    else diffTxt = '예산에 <b>딱 맞아요</b>';
-    return '<div class="calc-out-k">WEEKLY BUDGET · 회당 예산</div>' +
-      '<div class="calc-big">' +
-        '<div><small>회당 예산</small><b>' + num(weekly) + '<em>원</em></b></div>' +
-        '<div><small>1인당 (' + num(n.p) + '명)</small><b>' + num(per) + '<em>원</em></b></div>' +
-      '</div>' +
-      '<div class="calc-foot">1인 6,000원 × ' + num(n.p) + '명 × ' + num(n.w) + '주 = <b>' + num(total6) + '원</b> — ' + diffTxt + '</div>';
-  }
-
   /* ── 임원 관리: 임원 노트 ── */
   function execDocsHtml() {
     var docs = (RC().D.execDocs || []);
@@ -3659,9 +3602,13 @@
       var isE = p.role === 'exec';
       var self = p.id === myUid();
       var pill = isL ? '<span class="pill p-gold">팀장</span>' : (isE ? '<span class="pill p-gold">임원</span>' : '<span class="pill p-navy">팀원</span>');
+      var ap = p.approval_status || 'approved';
+      var apPill = ap === 'pending' ? ' <span class="pill p-pending">승인 대기</span>' : (ap === 'rejected' ? ' <span class="pill p-rejected">거절</span>' : '');
       var acts;
       if (isL) {
         acts = '<span class="chip on" style="pointer-events:none;opacity:.92">' + ICON.lock + ' 보호</span>';
+      } else if (leader && ap !== 'approved') {
+        acts = '<span class="tiny muted">가입 승인 요청함에서 승인</span>';
       } else if (leader) {
         acts = '<button class="chip' + (isE ? ' on' : '') + '" type="button" data-act="role-toggle" data-uid="' + esc(p.id) + '" data-next="' + (isE ? 'member' : 'exec') + '">' + (isE ? '팀원으로' : '임원으로 승인') + '</button>';
       } else {
@@ -3669,7 +3616,7 @@
       }
       return '<div class="role-row">' +
         '<div class="role-main"><b>' + esc(p.display_name || '이름 없음') + '</b>' + (p.part ? '<span class="tiny muted"> · ' + esc(p.part) + '</span>' : '') + (self ? ' <span class="pill p-gold">나</span>' : '') +
-        ' ' + pill + '</div>' + acts +
+        ' ' + pill + apPill + '</div>' + acts +
       '</div>';
     }).join('');
     var note = leader
@@ -3734,10 +3681,206 @@
     '</div>';
   }
 
+  /* ───────────────────────── v4.2 회계 탭 (팀장·임원 전용) ───────────────────────── */
+  var FIN_CATS = ['식비', '운영비', '간식', '장비', '기타'];
+  function finCatClass(c) { return c === '운영비' ? ' c2' : (c === '장비' ? ' c3' : (c === '간식' ? ' c4' : (c === '식비' ? '' : ' c5'))); }
+  function finBudget() { var c = RC(); return (c && c.financeBudget) ? Number(c.financeBudget()) || 0 : 0; }
+  function finTotals() {
+    var items = ((RC() && RC().D && RC().D.budget) || []);
+    var total = 0, food = 0, ops = 0;
+    items.forEach(function (b) {
+      var amt = Math.round(Number(b.amount) || 0); total += amt;
+      var cat = String(b.category || '');
+      if (cat === '식비' || cat === '금요 식비') food += amt;
+      else if (cat === '운영비') ops += amt;
+    });
+    var budget = finBudget();
+    return { budget: budget, total: total, remain: budget - total, food: food, ops: ops, count: items.length };
+  }
+  function finSummaryHtml() {
+    var t = finTotals();
+    return '<div class="fin-hero" id="finSummary">' +
+        '<div class="fin-hero-k">REJOICE · 2027 회계</div>' +
+        '<div class="fin-row2">' +
+          '<div class="fin-cell"><div class="fin-lbl">예산<button class="fin-edit" type="button" data-act="fin-budget-edit" aria-label="예산 수정" title="예산 수정">' + ICON.edit + '</button></div><b id="finBudgetNum">' + num(t.budget) + '<em>원</em></b></div>' +
+          '<div class="fin-cell"><div class="fin-lbl">총 지출</div><b id="finTotalNum">' + num(t.total) + '<em>원</em></b></div>' +
+        '</div>' +
+        '<div class="fin-remain' + (t.remain < 0 ? ' over' : '') + '"><div class="fin-lbl">남은 잔액</div><b id="finRemainNum">' + num(t.remain) + '<em>원</em></b>' +
+          '<div class="fin-sub" id="finSubNum">식비 ' + num(t.food) + '원 · 운영비 ' + num(t.ops) + '원</div></div>' +
+      '</div>';
+  }
+  function finReceiptPreviewHtml() {
+    var r = UI.finReceipt;
+    if (!r) return '';
+    var thumb = (r.type && r.type.indexOf('image/') === 0 && r.url) ? '<img src="' + esc(r.url) + '" alt="영수증 미리보기">' : '<span>PDF</span>';
+    return '<div class="fin-picked" id="biReceiptPicked">' + thumb + '<span>' + esc(r.name || '영수증') + '</span><button type="button" data-act="bi-receipt-clear" aria-label="영수증 빼기">빼기</button></div>';
+  }
+  function finFormHtml() {
+    var today = ymd(today0());
+    var cat = UI.finCat || '식비';
+    return '<div class="fin-form" id="finForm">' +
+        '<div class="two-col">' +
+          '<div><label class="field-lbl" for="biDate">날짜</label><input class="sheet-inp" id="biDate" type="date" value="' + today + '"></div>' +
+          '<div><label class="field-lbl" for="biAmount">금액(원)</label><input class="sheet-inp" id="biAmount" type="text" inputmode="numeric" placeholder="예: 50300"></div>' +
+        '</div>' +
+        '<label class="field-lbl">분류</label>' +
+        '<div class="fin-cats" id="biCats" role="group" aria-label="지출 분류">' + FIN_CATS.map(function (c) {
+          return '<button type="button" class="fin-cat' + (cat === c ? ' on' : '') + '" data-act="bi-cat" data-c="' + c + '" aria-pressed="' + (cat === c) + '">' + c + '</button>';
+        }).join('') + '</div>' +
+        '<label class="field-lbl" for="biTitle">내용</label><input class="sheet-inp" id="biTitle" type="text" maxlength="60" placeholder="예: 1/15 새내기 MT 간식">' +
+        '<label class="field-lbl" for="biMemo">메모</label><input class="sheet-inp" id="biMemo" type="text" maxlength="60" placeholder="선택">' +
+        '<label class="field-lbl">영수증 사진</label>' +
+        '<div class="fin-receipt-row">' +
+          '<label class="fin-pick" for="biReceipt">📷 영수증 사진 첨부</label>' +
+          '<input id="biReceipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>' +
+          '<span id="biReceiptWrap">' + finReceiptPreviewHtml() + '</span>' +
+        '</div>' +
+        '<button class="btn gold block" type="button" data-act="bitem-add" style="margin-top:11px">+ 지출 기록 추가</button>' +
+      '</div>';
+  }
+  function finListHtml() {
+    var items = ((RC().D.budget) || []).slice().sort(function (a, b) {
+      var da = String(a.item_date || ''), db = String(b.item_date || '');
+      if (da !== db) return da < db ? 1 : -1;
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+    if (!items.length) return '<div class="fin-empty">아직 기록된 지출이 없어요 — 위에서 첫 지출을 기록해 보세요.</div>';
+    return items.map(function (b) {
+      var cat = String(b.category || '기타');
+      return '<div class="brow fin-row" data-id="' + esc(b.id) + '">' +
+        '<div class="brow-main">' +
+          '<span class="tiny muted">' + esc(b.item_date || '') + '</span> ' +
+          '<span class="fin-cat-badge' + finCatClass(cat) + '">' + esc(cat) + '</span> ' +
+          '<b>' + esc(b.title || '') + '</b>' +
+          (b.memo ? ' <span class="tiny muted">' + esc(b.memo) + '</span>' : '') +
+          (b.receipt_path ? '<div class="fin-row-acts"><button class="fin-rc-btn" type="button" data-act="receipt-view" data-id="' + esc(b.id) + '">🧾 영수증</button></div>' : '') +
+        '</div>' +
+        '<div class="brow-acts"><b class="bamount">' + num(b.amount || 0) + '원</b>' +
+          '<button class="mini-btn" type="button" data-act="bitem-del" data-id="' + esc(b.id) + '" aria-label="삭제">' + ICON.trash + '</button></div>' +
+      '</div>';
+    }).join('');
+  }
+  function budgetDriveHtml() {
+    var hookOn = !!budgetHookUrl();
+    return '<div class="budget-drive">' +
+        '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 리조이스 식비 지출 장부(2027)</div>' +
+        '<div class="budget-drive-acts">' +
+          '<button class="btn ghost sm" type="button" data-act="budget-csv">📥 CSV 내려받기</button>' +
+          '<button class="btn ghost sm" type="button" data-act="budget-copy">📋 시트 복붙 복사</button>' +
+          '<a class="btn gold sm block budget-drive-open" href="' + esc(BUDGET_SHEET_URL) + '" target="_blank" rel="noopener">↗ 드라이브 시트 열기</a>' +
+        '</div>' +
+        '<details class="acc budget-hook">' +
+          '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + (hookOn ? '연결됨 · 지출 등록 시 시트에 자동 추가' : 'Apps Script 웹 앱 주소') + '</em></span><i></i></summary>' +
+          '<div class="acc-body">' +
+            '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">시트 → 확장 프로그램 → Apps Script에 「식비장부_드라이브_자동연동_스크립트」 코드를 붙여넣고 웹 앱으로 배포한 뒤, 그 주소(…/exec)를 여기에 붙여넣으면 지출을 등록할 때마다 시트에 자동으로 한 줄씩 추가돼요.</div>' +
+            '<input class="sheet-inp" id="budgetHook" type="url" inputmode="url" data-setting="budgetHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetHookUrl()) + '">' +
+          '</div>' +
+        '</details>' +
+      '</div>';
+  }
+  function finBudgetCardHtml() {
+    return budgetDriveHtml() + finFormHtml() + '<div class="bd-list" id="finList">' + finListHtml() + '</div>';
+  }
+  function renderFinance() {
+    var host = document.getElementById('tab-finance');
+    if (!host) return;
+    if (!isExec()) { host.innerHTML = ''; return; }
+    if (!loggedIn() || !cloudOn()) {
+      host.innerHTML = '<div class="pad" style="padding-top:14px"><div class="card" style="padding:16px"><span class="small muted">' + (loggedIn() ? '회계 데이터를 불러오는 중…' : '로그인 후 이용할 수 있어요') + '</span></div></div>';
+      return;
+    }
+    host.innerHTML = '<div class="pad">' +
+      '<div class="sec" style="margin-top:4px"><div class="sh"><div><div class="sh-k">FINANCE · 회계</div><div class="sh-t">2027 예산 · 지출 · 회비</div></div><div class="sh-r">팀장·임원 전용</div></div>' +
+        finSummaryHtml() +
+      '</div>' +
+      '<div class="sec"><div class="sh"><div><div class="sh-k">BUDGET · 지출 장부</div><div class="sh-t">지출 기록 · 영수증</div></div><div class="sh-r">식비 · 운영비 · 간식 · 장비 · 기타</div></div>' +
+        '<div class="card" id="budgetBox">' + finBudgetCardHtml() + '</div>' +
+      '</div>' +
+      '<div class="sec"><div class="sh"><div><div class="sh-k">DUES · 회비 입금</div><div class="sh-t">회비 입금 현황 · 시트 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
+        '<div class="card" id="duesBox">' + duesExecHtml() + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* ───────────────────────── v4.2 가입 승인 (팀장 전용) ───────────────────────── */
+  function pendingProfiles() {
+    var profs = ((RC() && RC().D && RC().D.profiles) || []);
+    return profs.filter(function (p) { return (p.approval_status || 'approved') === 'pending'; })
+      .sort(function (a, b) { return String(a.created_at || '').localeCompare(String(b.created_at || '')); });
+  }
+  function pendingCount() { return pendingProfiles().length; }
+  function fmtJoined(iso) {
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function approvalHtml() {
+    var list = pendingProfiles();
+    if (!list.length) return '<div class="appr-empty">대기 중인 가입 요청이 없어요.</div>';
+    return list.map(function (p) {
+      return '<div class="appr-row" data-uid="' + esc(p.id) + '">' +
+        '<div class="appr-top"><div class="appr-who"><b>' + esc(p.display_name || '이름 없음') + '</b>' + (p.part ? '<span>' + esc(p.part) + '</span>' : '') + '</div></div>' +
+        '<div class="appr-meta">' + (p.email ? '✉ ' + esc(p.email) : '') + (p.created_at ? (p.email ? ' · ' : '') + '요청 ' + esc(fmtJoined(p.created_at)) : '') + '</div>' +
+        '<div class="appr-acts">' +
+          '<button class="appr-btn member" type="button" data-act="approval-set" data-uid="' + esc(p.id) + '" data-status="approved" data-role="member">팀원 승인</button>' +
+          '<button class="appr-btn exec" type="button" data-act="approval-set" data-uid="' + esc(p.id) + '" data-status="approved" data-role="exec">임원 승인</button>' +
+          '<button class="appr-btn reject" type="button" data-act="approval-set" data-uid="' + esc(p.id) + '" data-status="rejected" data-role="">거절</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function approvalSecHtml() {
+    if (!isLeader()) return '';
+    var n = pendingCount();
+    return '<div class="sec" id="approvalSec" style="margin-top:0">' +
+      '<div class="sh"><div><div class="sh-k">APPROVAL · 가입 승인</div><div class="sh-t">가입 승인 요청</div></div><div class="sh-r">' + (n ? '대기 ' + n + '건' : '대기 없음') + '</div></div>' +
+      '<div class="card appr-card" id="approvalBox">' +
+        '<div class="appr-head"><b>가입 승인 요청함</b><span class="appr-count' + (n ? '' : ' zero') + '" id="apprCount">' + n + '</span></div>' +
+        '<div class="appr-note">새로 가입한 팀원은 승인 전까지 앱을 사용할 수 없어요. 아래에서 바로 승인하거나 거절하세요.</div>' +
+        '<div id="apprList">' + approvalHtml() + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  /* 승인 대기 / 거절 화면 (팀장 승인 전에는 다른 탭·자료가 보이지 않음) */
+  function gateStatus() {
+    var c = RC();
+    if (!c || !c.isLoggedIn || !c.isLoggedIn()) return '';
+    if (!c.S || !c.S.profile || !c.approvalStatus) return '';
+    var st = c.approvalStatus();
+    return (st === 'pending' || st === 'rejected') ? st : '';
+  }
+  var GATE_IC_PENDING = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.6V12l3 2"/></svg>';
+  var GATE_IC_REJECT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="m9 9 6 6M15 9l-6 6"/></svg>';
+  function renderApprovalGate() {
+    var gate = document.getElementById('approvalGate');
+    var card = document.getElementById('approvalGateCard');
+    if (!gate || !card) return;
+    var st = gateStatus();
+    if (!st) { gate.hidden = true; card.innerHTML = ''; return; }
+    var c = RC();
+    var p = c.profile() || {};
+    var email = (c.S.user && c.S.user.email) || p.email || '';
+    var isPending = st === 'pending';
+    var who = [(p.display_name || ''), email].filter(Boolean).join(' · ');
+    card.innerHTML =
+      '<div class="appr-gate-ic">' + (isPending ? GATE_IC_PENDING : GATE_IC_REJECT) + '</div>' +
+      '<div class="appr-gate-k">REJOICE WORSHIP TEAM · 2027</div>' +
+      '<h1 class="appr-gate-h">' + (isPending ? '가입 승인 대기 중이에요' : '가입이 승인되지 않았어요') + '</h1>' +
+      '<p class="appr-gate-p">' + (isPending
+        ? '팀장님 승인 후 바로 사용할 수 있어요.<br>승인이 되면 아래 「승인 확인」을 눌러 주세요.'
+        : '가입이 거절됐어요.<br>팀장님에게 문의해 주세요.') + '</p>' +
+      '<span class="appr-gate-mail">' + esc(who) + '</span>' +
+      '<div class="appr-gate-acts">' +
+        (isPending ? '<button class="btn gold block" type="button" id="gateRefresh" data-act="gate-refresh">↻ 승인 확인</button>' : '') +
+        '<button class="btn ghost block" type="button" id="gateLogout" data-act="logout">로그아웃</button>' +
+      '</div>' +
+      '<div class="appr-gate-foot">' + (isPending ? '승인 전에는 콘티 · 기도 · 운영 등 팀 자료를 볼 수 없어요.' : '다시 이용하려면 팀장님께 승인을 요청해 주세요.') + '</div>';
+    gate.hidden = false;
+  }
+
   function renderOps() {
     var isE = isExec();
     var ll = loggedIn();
-    var n = calcNums();
     var standalone = isStandalone();
     var stateTxt, stateCls;
     if (standalone) { stateTxt = '지금 홈 화면 앱처럼 실행 중이에요'; stateCls = ' ok'; }
@@ -3777,41 +3920,13 @@
     if (isE) {
       execSecs = '' +
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">DUES · 회비 입금</div><div class="sh-t">회비 입금 현황 · 시트 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
-          '<div class="card" id="duesBox">' + duesExecHtml() + '</div>' +
-        '</div>' +
-
-        '<div class="sec">' +
           '<div class="sh"><div><div class="sh-k">EXEC · 임원 노트</div><div class="sh-t">임원 전용 노트 · 회의록</div></div><div class="sh-r">임원만 보임 · DB 비공개</div></div>' +
           '<div class="card" id="execDocsBox">' + execDocsHtml() + '</div>' +
         '</div>' +
 
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">BUDGET · 식비 예산</div><div class="sh-t">식비 지출 장부 · 드라이브 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
-          '<div class="card" id="budgetBox">' + budgetHtml() + '</div>' +
-        '</div>' +
-
-        '<div class="sec">' +
           '<div class="sh"><div><div class="sh-k">ROLES · 팀원 관리</div><div class="sh-t">팀원 역할 · 임원 승인 (팀장 전용)</div></div><div class="sh-r">' + ((RC().D.profiles || []).length) + '명 · ' + (isLeader() ? '승인 가능' : '보기 전용') + '</div></div>' +
           '<div class="card" id="rolesBox">' + rolesHtml() + '</div>' +
-        '</div>' +
-
-        '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">BUDGET · 금요 저녁</div><div class="sh-t">식비 정산 계산기</div></div><div class="sh-r">기본값 불러오기</div></div>' +
-          '<div class="card" id="foodCard" style="scroll-margin-top:76px">' +
-            '<div class="calc-grid">' +
-              '<div class="fld"><label for="calcBudget">연 예산</label><div class="inp"><input id="calcBudget" type="text" inputmode="numeric" autocomplete="off" value="' + (n.b ? num(n.b) : '') + '"><span class="unit">원</span></div></div>' +
-              '<div class="fld"><label for="calcWeeks">진행 주수</label><div class="inp"><input id="calcWeeks" type="number" inputmode="numeric" min="1" max="53" value="' + n.w + '"><span class="unit">주</span></div></div>' +
-              '<div class="fld"><label for="calcPeople">인원</label><div class="inp"><input id="calcPeople" type="number" inputmode="numeric" min="1" value="' + n.p + '"><span class="unit">명</span></div></div>' +
-            '</div>' +
-            '<div class="calc-out" id="calcOut">' + calcOutHtml() + '</div>' +
-            '<div class="row-between" style="margin-top:11px"><span class="tiny muted" style="line-height:1.4">360만 원 = 1년 치 순수 식비 전용<br>1/15~12/31 금요일 51회 중 8회 제외 → 43주</span><button class="btn ghost sm" type="button" data-act="calc-reset">기본값</button></div>' +
-            '<details class="acc" style="margin-top:11px"><summary><span><b>월별 진행 주수 · 제외 8회</b><em>합계 43주</em></span><i></i></summary><div class="acc-body">' +
-              '<div class="mdays">' + MONTH_WEEKS.map(function (w, i) { return '<div><b>' + w + '</b><span>' + (i + 1) + '월</span></div>'; }).join('') + '</div>' +
-              '<div class="keep-note" style="margin-top:8px">제외: 2/5 설 전날 · 2/12 2청 겨울수련회 · 2/19 1청 겨울수련회 · 6/25 리더수련회 · 8/13 청년부 수련회 · 9/10 팀소풍 · 12/24 성탄전야 · 12/31 송구영신예배</div>' +
-              '<div class="keep-note" style="margin-top:5px">포함: MT 3회(1/15 새내기 · 2/26 리더십 · 4/9 2청팀) · 3/26 성금요일</div>' +
-            '</div></details>' +
-          '</div>' +
         '</div>' +
 
         '<div class="sec">' +
@@ -3870,15 +3985,12 @@
     var guestSec = !ll ? '<div class="sec">' + loginNoticeHtml('로그인하면 더 많은 기능을 써요', '팀 공지 · 팀 콘티 · 기도제목이 로그인 후 열려요.') + '</div>' : '';
     /* v3.6: 운영 탭 상단 — 실제 팀장·임원에게만 팀원 화면 미리보기 스위치 카드 (미리보기 중에도 보여서 여기서 바로 해제) */
     var previewSec = realIsExec() ? previewCardHtml() : '';
+    /* v4.2: 가입 승인 요청함 — 팀장 전용 · 운영 탭 맨 위 */
+    var approvalSec = approvalSecHtml();
 
     document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
-      previewSec + guestSec + scheduleSec + librarySec + profileSec + duesMemberSec + execSecs + installSec + aboutSec +
+      approvalSec + previewSec + guestSec + scheduleSec + librarySec + profileSec + duesMemberSec + execSecs + installSec + aboutSec +
       '</div>';
-  }
-
-  function updateCalcOut() {
-    var out = document.getElementById('calcOut');
-    if (out) out.innerHTML = calcOutHtml();
   }
 
   /* ───────────────────────── BACKUP ───────────────────────── */
@@ -3960,18 +4072,40 @@
       if (window.RejoicePractice) window.RejoicePractice.render();
     }
     else if (name === 'prayer') renderPrayer();
+    else if (name === 'finance') renderFinance();
     else if (name === 'library') renderLibrary();
     else if (name === 'ops') renderOps();
   }
+  /* v4.2: 하단 탭바 — 팀장·임원에게만 「회계」 탭 + 팀장 「운영」 탭 가입 승인 대기 숫자 배지 */
+  function syncTabbar() {
+    var fin = isExec();
+    var fb = document.querySelector('.tabbtn[data-tab="finance"]');
+    var bar = document.getElementById('tabbar');
+    if (fb) fb.hidden = !fin;
+    if (bar) bar.classList.toggle('has-fin', fin);
+    var badge = document.getElementById('opsBadge');
+    if (badge) {
+      var n = (isLeader() && cloudOn()) ? pendingCount() : 0;
+      badge.hidden = !n;
+      badge.textContent = n > 9 ? '9+' : String(n);
+    }
+    if (!fin && UI.tab === 'finance') UI.tab = 'home';
+  }
   function renderAll() {
-    renderHome(); renderConti(); renderPrayer(); renderLibrary(); renderOps();
     renderAuthBar();
+    if (gateStatus()) { renderApprovalGate(); syncTabbar(); return; }
+    renderApprovalGate();
+    renderHome(); renderConti(); renderPrayer(); renderLibrary(); renderFinance(); renderOps();
+    syncTabbar();
     if (UI.tab === 'practice' && window.RejoicePractice) window.RejoicePractice.render();
   }
   function setTab(name) {
+    if (name === 'finance' && !isExec()) name = 'home';
+    if (gateStatus()) { renderApprovalGate(); return; }
     if (UI.tab === 'practice' && name !== 'practice' && window.RejoicePractice) window.RejoicePractice.destroy();
     if (name === 'conti' && UI.tab !== 'conti') UI.contiView = 'list';
     UI.tab = name;
+    syncTabbar();
     var appEl = document.getElementById('app');
     if (appEl) appEl.classList.toggle('on-conti', name === 'conti');
     var tabs = document.querySelectorAll('.tab');
@@ -4169,7 +4303,7 @@
       '<label class="field-lbl" for="authPw">비밀번호</label><input class="sheet-inp" id="authPw" type="password" autocomplete="current-password" placeholder="6자 이상">' +
       '<div class="auth-msg" id="authMsg"></div>' +
       '<div class="sheet-acts"><button class="btn ghost" type="button" data-sheet="cancel" id="authCancel">취소</button><button class="btn gold" type="button" id="authGo">' + (m === 'signup' ? '가입하기' : '로그인') + '</button></div>' +
-      '<p class="tiny muted" style="margin:10px 0 0;line-height:1.5">회원가입하면 <b>팀원(member)</b>으로 시작해요. 팀원은 기도제목만 등록할 수 있고, 임원 승인은 팀장이 「운영 → 팀원 관리」에서 해요.</p>' +
+      '<p class="tiny muted" style="margin:10px 0 0;line-height:1.5">회원가입하면 <b>가입 승인 대기</b>로 시작해요. <b>팀장님이 승인</b>하면 바로 사용할 수 있어요. 팀원은 기도제목만 등록할 수 있고, 임원 승인은 팀장이 「운영 → 팀원 관리」에서 해요.</p>' +
     '</div>';
     openSheet(m === 'signup' ? '회원가입' : '로그인', html, function (body) {
       var cur = m;
@@ -4197,7 +4331,7 @@
           : c.signIn(email, pw);
         pro.then(function (ok) {
           goBtn.disabled = false;
-          if (ok) { closeSheet(); toast(cur === 'signup' ? '가입 완료 — 로그인됐어요' : '로그인됐어요'); }
+          if (ok) { closeSheet(); toast(cur === 'signup' ? '가입 완료 — 팀장 승인을 기다려 주세요' : '로그인됐어요'); }
           else { msg.textContent = (c.S && c.S.error) || '로그인에 실패했어요'; c.clearError(); }
         });
       });
@@ -4238,7 +4372,40 @@
         break;
       }
 
-      /* ── 식비 지출 장부 ── */
+      /* ── v4.2 회계 탭 · 지출 장부 + 영수증 ── */
+      case 'fin-budget-edit': {
+        if (!cloudOn() || !isExec()) break;
+        var curB = finBudget();
+        fieldSheet({ title: '연 예산 수정', label: '2027 연 예산 (원)', type: 'text', value: String(curB), placeholder: '예: 3600000', required: true, saveLabel: '저장',
+          save: function (v) {
+            var nv = Number(String(v).replace(/[^0-9]/g, ''));
+            if (!nv) { toast('예산을 숫자로 넣어 주세요'); return; }
+            c.setAnnualBudget(nv).then(function (ok) { cloudErr(); if (ok) toast('예산을 ' + num(nv) + '원으로 바꿨어요'); });
+          } });
+        break;
+      }
+      case 'bi-cat': {
+        var bc = el.dataset.c || '식비';
+        if (FIN_CATS.indexOf(bc) < 0) break;
+        UI.finCat = bc;
+        var catWrap = el.closest('#biCats');
+        if (catWrap) {
+          catWrap.querySelectorAll('.fin-cat').forEach(function (b) {
+            var on = b.dataset.c === bc;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', String(on));
+          });
+        }
+        break;
+      }
+      case 'bi-receipt-clear': {
+        if (UI.finReceipt && UI.finReceipt.url) { try { URL.revokeObjectURL(UI.finReceipt.url); } catch (e) {} }
+        UI.finReceipt = null;
+        var rw = document.getElementById('biReceiptWrap');
+        if (rw) rw.innerHTML = '';
+        var rfi = document.getElementById('biReceipt'); if (rfi) rfi.value = '';
+        break;
+      }
       case 'bitem-add': {
         if (!cloudOn() || !isExec()) break;
         var bt = (document.getElementById('biTitle') || {}).value || '';
@@ -4248,14 +4415,88 @@
         if (!amt) { toast('금액을 숫자로 적어 주세요'); break; }
         var bItem = {
           item_date: (document.getElementById('biDate') || {}).value || ymd(today0()),
-          category: (document.getElementById('biCat') || {}).value || '기타',
+          category: UI.finCat || '식비',
           title: bt.trim(), amount: amt, memo: (document.getElementById('biMemo') || {}).value || ''
         };
-        c.addBudgetItem(bItem).then(function (ok) { cloudErr(); if (ok) { toast('지출을 기록했어요'); budgetAutoPush(bItem); } });
+        var rfile = (UI.finReceipt && UI.finReceipt.file) ? UI.finReceipt.file : null;
+        var addBtn = el; addBtn.disabled = true;
+        (rfile ? c.uploadReceipt(rfile) : Promise.resolve(null)).then(function (path) {
+          if (rfile && !path) { cloudErr(); addBtn.disabled = false; return; }
+          if (path) bItem.receipt_path = path;
+          c.addBudgetItem(bItem).then(function (ok) {
+            cloudErr(); addBtn.disabled = false;
+            if (!ok) { if (path && c.deleteReceipt) c.deleteReceipt(path); return; }
+            if (UI.finReceipt && UI.finReceipt.url) { try { URL.revokeObjectURL(UI.finReceipt.url); } catch (e) {} }
+            UI.finReceipt = null;
+            toast('지출을 기록했어요' + (path ? ' · 🧾 영수증 첨부' : ''));
+            budgetAutoPush(bItem);
+          });
+        });
+        break;
+      }
+      case 'receipt-view': {
+        var rcId = el.dataset.id;
+        var rlist = (RC().D.budget || []), rItem = null;
+        for (var ri = 0; ri < rlist.length; ri++) if (rlist[ri].id === rcId) rItem = rlist[ri];
+        if (!rItem || !rItem.receipt_path) { toast('영수증이 없어요'); break; }
+        var rPath = rItem.receipt_path;
+        var paintR = function () {
+          var url = RC().receiptUrl(rPath);
+          if (!url) { toast('영수증을 여는 데 실패했어요 — 잠시 뒤 다시 시도해 주세요'); return; }
+          var isPdf = /\.pdf$/i.test(rPath);
+          var rhtml;
+          if (isPdf) {
+            rhtml = '<div class="viewer-pdf"><span class="sh-thumb-ic pdf big">PDF</span>' +
+              '<div class="viewer-pdf-name">' + esc(rItem.title || '영수증') + '</div>' +
+              '<div class="viewer-pdf-acts"><a class="btn gold block" href="' + esc(url) + '" target="_blank" rel="noopener">PDF 새 탭에서 열기</a></div></div>';
+          } else {
+            rhtml = '<div class="viewer-scroll" id="viewerScroll"><img class="viewer-img" id="viewerImg" src="' + esc(url) + '" alt="영수증" data-zoom="1" style="width:100%"></div>';
+          }
+          document.getElementById('viewerTitle').textContent = '🧾 영수증';
+          document.getElementById('viewerMeta').textContent = [rItem.item_date || '', rItem.category || '', num(rItem.amount || 0) + '원', rItem.title || ''].filter(Boolean).join(' · ');
+          document.getElementById('viewerBody').innerHTML = rhtml;
+          var zb = document.getElementById('viewerZoom');
+          zb.hidden = isPdf;
+          viewZoomIdx = 0; zb.textContent = '확대';
+          document.getElementById('sheetViewer').hidden = false;
+        };
+        if (RC().receiptUrl(rPath)) paintR();
+        else {
+          toast('영수증을 불러오는 중…');
+          RC().prepareReceiptUrl(rPath).then(function (u) {
+            if (!u) { toast('영수증을 여는 데 실패했어요 — 잠시 뒤 다시 시도해 주세요'); return; }
+            paintR();
+          });
+        }
         break;
       }
       case 'bitem-del': {
         if (cloudOn() && isExec()) c.deleteBudgetItem(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('지출 기록을 삭제했어요'); });
+        break;
+      }
+
+      /* ── v4.2 가입 승인 (팀장 전용) ── */
+      case 'approval-set': {
+        if (!cloudOn() || !isLeader()) { toast('가입 승인은 팀장만 할 수 있어요'); break; }
+        var apUid = el.dataset.uid, apSt = el.dataset.status, apRole = el.dataset.role || null;
+        var apRow = el.closest('.appr-row');
+        var apNm = apRow ? ((apRow.querySelector('.appr-who b') || {}).textContent || '팀원') : '팀원';
+        el.disabled = true;
+        c.setUserApproval(apUid, apSt, apRole).then(function (ok) {
+          cloudErr(); el.disabled = false;
+          if (!ok) return;
+          toast(apSt === 'rejected' ? (apNm + ' 님 가입을 거절했어요') : (apRole === 'exec' ? (apNm + ' 님을 임원으로 승인했어요') : (apNm + ' 님을 팀원으로 승인했어요')));
+        });
+        break;
+      }
+      case 'gate-refresh': {
+        if (!cloudOn()) break;
+        el.disabled = true;
+        c.checkApproval().then(function (ok) {
+          el.disabled = false;
+          if (ok) { toast('승인됐어요 — 환영해요!'); }
+          else toast('아직 승인 대기 중이에요');
+        });
         break;
       }
       case 'budget-csv': {
@@ -4272,7 +4513,7 @@
       }
 
       /* ── v4.0 회비 입금 체크 ── */
-      case 'dues-month': UI.duesMonth = Number(el.dataset.m) || 1; renderOps(); break;
+      case 'dues-month': UI.duesMonth = Number(el.dataset.m) || 1; renderFinance(); break;
       case 'dues-set': {
         if (!cloudOn() || !isExec()) break;
         var dmid = el.dataset.mid, dm = Number(el.dataset.m) || duesMonthSel(), ds = el.dataset.s || '';
@@ -4508,7 +4749,6 @@
         setTab('practice');
         if (window.RejoicePractice) window.RejoicePractice.open('code');
         break;
-      case 'quick-food': setTab('ops'); setTimeout(function () { var el3 = document.getElementById('foodCard'); if (el3) el3.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); break;
       case 'quick-share': copyText(SHARE_TEXT, '단톡 공유 문구를 복사했어요'); break;
 
       /* ── conti date / tools ── */
@@ -4714,15 +4954,6 @@
       /* ── songs ── */
       case 'song-open': openSongSheet(getDateKey(), el.dataset.id); break;
       case 'song-add': openSongSheet(getDateKey(), null); break;
-      case 'song-done': {
-        if (!isExec()) { toast('내 연습 체크는 팀장·임원만 할 수 있어요'); break; }
-        var sg = findSong(getDateKey(), el.dataset.id); if (!sg) break;
-        if (cloudOn()) {
-          RC().setCheck(sg.id, !sg.done).then(function (ok) { cloudErr(); if (ok) toast(!sg.done ? '내 연습 완료로 체크했어요' : '연습 체크를 풀었어요'); });
-          break;
-        }
-        sg.done = !sg.done; lsSet(K.songs, LS.songs); renderConti(); break;
-      }
       case 'memo-add': addMemo(); break;
       case 'memo-del': {
         var date = getDateKey();
@@ -4862,7 +5093,6 @@
       case 'viewer-zoom': setViewerZoom(viewZoomIdx + 1 >= VIEW_ZOOMS.length ? 0 : viewZoomIdx + 1); break;
 
       /* ── ops ── */
-      case 'calc-reset': LS.calc = { budget: 3600000, weeks: 43, people: 14 }; lsSet(K.calc, LS.calc); renderOps(); toast('기본값으로 돌렸어요'); break;
       case 'install': {
         if (isStandalone()) { toast('이미 앱처럼 실행 중이에요'); break; }
         if (deferredPrompt) {
@@ -4923,14 +5153,6 @@
       if (sl) sl.innerHTML = sheetListHtml();
       return;
     }
-    if (t.id === 'calcBudget' || t.id === 'calcWeeks' || t.id === 'calcPeople') {
-      LS.calc.budget = t.id === 'calcBudget' ? Number(t.value.replace(/[^0-9]/g, '')) : LS.calc.budget;
-      LS.calc.weeks = t.id === 'calcWeeks' ? Number(t.value) : LS.calc.weeks;
-      LS.calc.people = t.id === 'calcPeople' ? Number(t.value) : LS.calc.people;
-      lsSet(K.calc, LS.calc);
-      updateCalcOut();
-      return;
-    }
     if (t.dataset && t.dataset.partmemo) {
       var k = t.dataset.partmemo;
       var st = LS.parts[k] || {};
@@ -4967,11 +5189,23 @@
       if (li) li.textContent = PL.loop ? plLoopLabel() : '저장한 송폼 시간 사이를 반복해요';
       return;
     }
-    if (t.id === 'calcBudget') { t.value = LS.calc.budget ? num(LS.calc.budget) : ''; updateCalcOut(); return; }
     if (t.id === 'contiDate' && t.value) { UI.contiDate = t.value; UI.cardPage = 0; renderConti(); return; }
     if (t.id === 'sheetUrlInput') {
       LS.settings.sheetUrl = t.value.trim(); lsSet(K.settings, LS.settings);
       var ss = document.getElementById('set_sheet'); if (ss) ss.value = t.value.trim();
+      return;
+    }
+    if (t.id === 'biReceipt') {
+      var rf = t.files && t.files[0];
+      if (!rf) return;
+      if (['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].indexOf(rf.type) < 0) {
+        toast('영수증은 사진(JPG·PNG·WebP) 또는 PDF만 올릴 수 있어요'); t.value = ''; return;
+      }
+      if (rf.size > 20 * 1024 * 1024) { toast('영수증 파일은 20MB까지 올릴 수 있어요'); t.value = ''; return; }
+      if (UI.finReceipt && UI.finReceipt.url) { try { URL.revokeObjectURL(UI.finReceipt.url); } catch (e) {} }
+      UI.finReceipt = { file: rf, name: rf.name || '영수증', type: rf.type, url: (rf.type.indexOf('image/') === 0 ? URL.createObjectURL(rf) : '') };
+      var rwrap = document.getElementById('biReceiptWrap');
+      if (rwrap) rwrap.innerHTML = finReceiptPreviewHtml();
       return;
     }
     if (t.id === 'backupFile') { importBackupFile(t.files && t.files[0]); return; }
@@ -5029,6 +5263,8 @@
   function cloudChanged() {
     var c = RC();
     renderAuthBar();
+    if (gateStatus()) { renderApprovalGate(); syncTabbar(); return; }
+    renderApprovalGate();
     if (c && c.isLoggedIn() && c.ready) {
       if (UI.contiDate && !c.contiRow(UI.contiDate)) {
         var ds = c.contiDates();
@@ -5041,11 +5277,13 @@
     if (typing) return;
     if (!document.getElementById('player').hidden) return;
     renderAll();
+    if (UI.tab === 'finance' && !isExec()) setTab('home');
     if (UI.subPage === 'schedule' && !document.getElementById('subpage').hidden) renderSchedule();
   }
 
   renderAuthBar();
   renderPreviewBar();
+  syncTabbar();
   renderHome();
   renderConti();
   renderPrayer();

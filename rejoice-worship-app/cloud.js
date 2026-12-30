@@ -1,4 +1,4 @@
-/* REJOICE 찬양팀 2027 — cloud.js v4.1
+/* REJOICE 찬양팀 2027 — cloud.js v4.2
    Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화
    v3.3: team_notices(실시간 팀 공지 — 읽기 authenticated 전원 · 쓰기 leader/exec)
    v3.5: calendar_events(임원/팀원 분리 달력 — member는 scope='member'만 조회 · exec/leader는 member+exec · 쓰기는 exec/leader만)
@@ -8,7 +8,10 @@
          conti_songs + capo · ment · sheet_id / worship_contis + subtitle · emphasis · service_tag · 콘티 생성·수정·복제·삭제·곡 순서
    v4.0: dues_members / dues_checks(회비 입금 체크 — exec만 SELECT·CUD · 팀원은 SECURITY DEFINER get_my_dues()로 본인 12개월만)
          전용 Realtime 채널 rejoice-v3-dues (실제 임원만 구독)
-   v4.1: updateSongKey(전조한 키를 conti_songs.song_key에 저장 — exec만 · 실시간 반영) */
+   v4.1: updateSongKey(전조한 키를 conti_songs.song_key에 저장 — exec만 · 실시간 반영)
+   v4.2: 가입 승인(profiles.approval_status · pending/approved/rejected · is_approved RLS · set_user_approval RPC · 승인 전 데이터 로드/구독 차단)
+         회계 탭 — finance_settings(연 예산) · budget_items.receipt_path + 비공개 Storage 버킷 receipts(서명 URL 3600s · exec만) · 영수증 업로드/삭제
+         연습 체크(practice_checks) 호출 제거 */
 (function () {
   'use strict';
 
@@ -23,6 +26,7 @@
     user: null,
     profile: null,
     role: 'guest',        /* 'guest' | 'member' | 'exec' | 'leader' */
+    approval: 'approved', /* v4.2: profiles.approval_status — 'pending' | 'approved' | 'rejected' (pending/rejected는 데이터 접근 차단) */
     ready: false,         /* 첫 데이터 로드 완료 여부 */
     loading: false,
     error: null,
@@ -35,12 +39,11 @@
   var D = {
     contis: {},            /* date -> row */
     songs: {},             /* date -> [row] (sort_order asc) */
-    myChecks: {},          /* song_id -> true */
-    allChecks: [],         /* rows (exec: 전체 / member: 본인) */
     comments: {},          /* date -> [row] (created_at asc) */
     profiles: [],          /* exec: 전체 / member: 본인만 */
     execDocs: [],          /* exec_notes (exec only) */
-    budget: [],            /* budget_items (exec only) */
+    budget: [],            /* budget_items (exec only) — v4.2: receipt_path 포함 */
+    finance: { annual_budget: 3600000, updated_at: null }, /* v4.2: finance_settings 싱글턴 (연 예산) */
     prayers: [],           /* 현재 prayerMonth 공개 기도제목 */
     prayerAmens: [],       /* [{prayer_id,user_id}] 현재 prayerMonth */
     execPrayers: [],       /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
@@ -58,6 +61,12 @@
   var sheetUrlMap = {};
   var sheetUrlSeq = 0;
   var sheetUrlBusy = false;
+
+  /* v4.2: 비공개 버킷 receipts 영수증 서명 URL 캐시 (path -> { url, exp }) — 1시간 유효 */
+  var RECEIPT_BUCKET = 'receipts';
+  var RECEIPT_MAX = 20 * 1024 * 1024;
+  var RECEIPT_EXTS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+  var receiptUrlMap = {};
 
   var listeners = [];
   function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
@@ -92,8 +101,11 @@
   var PREVIEW_KEY = 'rejoice.v3.previewMember';
   var previewAsMember = false;
   try { previewAsMember = sessionStorage.getItem(PREVIEW_KEY) === '1'; } catch (e) {}
-  function realIsLeader() { return S.role === 'leader'; }
-  function realIsExec() { return S.role === 'leader' || S.role === 'exec'; }   /* 팀장은 모든 임원 권한 자동 포함 */
+  function normalizeApproval(a) { return (a === 'pending' || a === 'rejected') ? a : 'approved'; }
+  function approvalStatus() { return S.approval || 'approved'; }
+  function isApproved() { return S.approval === 'approved'; }
+  function realIsLeader() { return isApproved() && S.role === 'leader'; }
+  function realIsExec() { return isApproved() && (S.role === 'leader' || S.role === 'exec'); }   /* 팀장은 모든 임원 권한 자동 포함 */
   function isPreview() { return previewAsMember && realIsExec(); }
   function clearPreview() {
     previewAsMember = false;
@@ -145,7 +157,7 @@
         form: Array.isArray(r.song_form) ? r.song_form.slice() : [],
         sections: (mk.sections && typeof mk.sections === 'object') ? mk.sections : {},
         yt: r.youtube_url || '', memo: r.note || '',
-        done: !!D.myChecks[r.id], sort_order: r.sort_order || 0
+        sort_order: r.sort_order || 0
       };
     });
   }
@@ -299,8 +311,6 @@
       return { id: r.id, text: r.body, at: r.created_at ? Date.parse(r.created_at) : 0, user_id: r.user_id, author_name: r.author_name || '팀원' };
     });
   }
-  function myCheckCount() { return Object.keys(D.myChecks).length; }
-
   /* 팀 공지: 고정(is_pinned) 상단 → 최신순(created_at desc) */
   function notices() {
     return (D.notices || []).slice().sort(function (a, b) {
@@ -332,13 +342,13 @@
 
   /* ───────────── data loading ───────────── */
   function clearData() {
-    D.contis = {}; D.songs = {}; D.myChecks = {}; D.allChecks = []; D.comments = {};
-    D.profiles = []; D.execDocs = []; D.budget = [];
+    D.contis = {}; D.songs = {}; D.comments = {};
+    D.profiles = []; D.execDocs = []; D.budget = []; D.finance = { annual_budget: 3600000, updated_at: null };
     D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
     D.notices = []; D.events = []; D.sheets = [];
     D.dues = { members: [], checks: [] };
     D.myDues = { loaded: false, matched: false, months: ['', '', '', '', '', '', '', '', '', '', '', ''], paid_count: 0 };
-    sheetUrlMap = {};
+    sheetUrlMap = {}; receiptUrlMap = {};
   }
 
   function groupSongs(rows) {
@@ -375,7 +385,6 @@
         client.from('profiles').select('*'),
         client.from('worship_contis').select('*').order('service_date', { ascending: true }),
         client.from('conti_songs').select('*'),
-        client.from('practice_checks').select('*'),
         client.from('conti_comments').select('*'),
         client.from('team_notices').select('*'),
         client.from('calendar_events').select('*').order('event_date', { ascending: true }),
@@ -389,11 +398,10 @@
       var profRows = res[0].data || [];
       var contiRows = res[1].data || [];
       var songRows = res[2].data || [];
-      var checkRows = res[3].data || [];
-      var commentRows = res[4].data || [];
-      var noticeRows = res[5].data || [];
-      var eventRows = res[6].data || [];
-      var sheetRows = res[7].data || [];
+      var commentRows = res[3].data || [];
+      var noticeRows = res[4].data || [];
+      var eventRows = res[5].data || [];
+      var sheetRows = res[6].data || [];
 
       D.profiles = profRows;
       D.sheets = sheetRows;
@@ -401,7 +409,7 @@
       if (mySeq !== allSeq) return;
       var me = null;
       for (var p = 0; p < profRows.length; p++) if (profRows[p].id === uid) me = profRows[p];
-      if (me) { S.profile = me; S.role = normalizeRole(me.role); }
+      if (me) { S.profile = me; S.role = normalizeRole(me.role); S.approval = normalizeApproval(me.approval_status); }
       else { S.role = 'member'; }
       if (!realIsExec()) clearPreview();
 
@@ -411,22 +419,22 @@
       D.comments = groupComments(commentRows);
       D.notices = noticeRows;
       D.events = eventRows;
-      D.allChecks = checkRows;
-      D.myChecks = {};
-      checkRows.forEach(function (r) { if (r.user_id === uid && r.completed) D.myChecks[r.song_id] = true; });
-
       /* v3.6: 데이터 로드는 실제 권한(realIsExec) 기준 — 미리보기 중에도 임원 자료는 메모리에 유지해
          미리보기를 끄면 즉시 원래 화면으로 돌아온다. 화면 노출은 isExec()로 막는다. */
       if (realIsExec()) {
         var ex = await Promise.all([
           client.from('exec_notes').select('*').order('updated_at', { ascending: false }),
-          client.from('budget_items').select('*').order('item_date', { ascending: false })
+          client.from('budget_items').select('*').order('item_date', { ascending: false }),
+          client.from('finance_settings').select('*').eq('id', 1).maybeSingle()
         ]);
         if (!ex[0].error) D.execDocs = ex[0].data || [];
         if (!ex[1].error) D.budget = ex[1].data || [];
+        if (!ex[2].error && ex[2].data) D.finance = { annual_budget: Number(ex[2].data.annual_budget) || 0, updated_at: ex[2].data.updated_at || null };
+        else if (ex[2].error) D.finance = { annual_budget: 3600000, updated_at: null };
       } else {
         D.execDocs = [];
         D.budget = [];
+        D.finance = { annual_budget: 3600000, updated_at: null };
       }
 
       await Promise.all([
@@ -787,17 +795,6 @@
     return true;
   }
 
-  async function setCheck(songId, completed) {
-    if (!S.user) return false;
-    if (!isExec()) { setErr('내 연습 체크는 팀장·임원만 할 수 있어요'); return false; }
-    var r = await client.from('practice_checks').upsert({
-      user_id: S.user.id, song_id: songId, completed: !!completed
-    }, { onConflict: 'user_id,song_id' });
-    if (r.error) { setErr(r.error); return false; }
-    if (completed) D.myChecks[songId] = true; else delete D.myChecks[songId];
-    await refresh(true);
-    return true;
-  }
 
   async function addComment(date, body) {
     if (!S.user) return false;
@@ -831,6 +828,37 @@
     if (r.error) { setErr(r.error); return false; }
     await refresh(true);
     return true;
+  }
+
+  /* v4.2: 가입 승인 (팀장 전용 RPC set_user_approval) — 승인 / 임원 승인 / 거절 */
+  async function setUserApproval(targetUid, status, newRole) {
+    if (!isLeader()) { setErr('가입 승인은 팀장만 할 수 있어요'); return false; }
+    if (!targetUid) return false;
+    if (status !== 'approved' && status !== 'rejected') { setErr('승인 상태가 올바르지 않아요'); return false; }
+    var r = await client.rpc('set_user_approval', {
+      target_uid: targetUid,
+      new_status: status,
+      new_role: (status === 'approved' && (newRole === 'exec' || newRole === 'member')) ? newRole : null
+    });
+    if (r.error) {
+      var m = (r.error && r.error.message) ? r.error.message : String(r.error);
+      setErr(/row-level security|permission denied|팀장/.test(m) ? '가입 승인은 팀장만 할 수 있어요' : '오류: ' + m);
+      return false;
+    }
+    await refresh(true);
+    return true;
+  }
+  /* 승인 대기 중인 본인이 「승인 확인」을 누를 때 — 프로필 다시 읽고 승인되면 데이터 로드 시작 */
+  async function checkApproval() {
+    if (!client || !S.user) return false;
+    await loadProfile();
+    notify();
+    if (isApproved()) {
+      await loadAll(); notify();
+      await subscribeRealtime();
+      return true;
+    }
+    return false;
   }
 
   async function updateMyProfile(meta) {
@@ -1007,7 +1035,74 @@
     return true;
   }
 
-  /* ── 식비 예산 (budget_items) ── */
+  /* ── v4.2 회계 — 연 예산(finance_settings) · 지출 장부(budget_items) · 영수증(receipts) ── */
+  function financeErr(e) {
+    var m = (e && e.message) ? e.message : String(e);
+    if ((e && (e.code === '42501' || e.code === 'PGRST301')) || /row-level security|permission denied/i.test(m)) {
+      return '회계는 팀장·임원만 볼 수 있어요';
+    }
+    if (/Failed to fetch|NetworkError/i.test(m)) return '인터넷 연결을 확인해 주세요';
+    return '오류: ' + m;
+  }
+  function receiptErr(e) {
+    var m = (e && e.message) ? e.message : String(e);
+    if ((e && (e.code === '42501' || e.code === 'PGRST301')) || /row-level security|permission denied/i.test(m)) {
+      return '영수증은 팀장·임원만 올리고 볼 수 있어요';
+    }
+    if (/mime type/i.test(m) && /not supported/i.test(m)) return '영수증은 사진(JPG·PNG·WebP) 또는 PDF만 올릴 수 있어요';
+    if (/exceeded the maximum allowed size|too large|Payload too large/i.test(m)) return '영수증 파일은 20MB까지 올릴 수 있어요';
+    if (/Bucket not found/i.test(m)) return '영수증 저장소를 찾을 수 없어요 — 관리자에게 알려 주세요';
+    if (/Failed to fetch|NetworkError/i.test(m)) return '인터넷 연결을 확인해 주세요';
+    return '오류: ' + m;
+  }
+  function receiptUrl(path) {
+    if (!path) return '';
+    var u = receiptUrlMap[path];
+    return (u && u.url && u.exp > Date.now()) ? u.url : '';
+  }
+  async function prepareReceiptUrl(path, force) {
+    if (!path) return '';
+    if (force) delete receiptUrlMap[path];
+    if (receiptUrl(path)) return receiptUrl(path);
+    if (!client || !S.user || !isExec()) return '';
+    try {
+      var r = await client.storage.from(RECEIPT_BUCKET).createSignedUrl(path, 3600);
+      if (r && r.data && r.data.signedUrl) {
+        receiptUrlMap[path] = { url: r.data.signedUrl, exp: Date.now() + 3600 * 1000 };
+        return r.data.signedUrl;
+      }
+    } catch (e) {}
+    return '';
+  }
+  async function uploadReceipt(file) {
+    if (!S.user) { setErr('로그인 후 이용할 수 있어요'); return null; }
+    if (!isExec()) { setErr('영수증은 팀장·임원만 올릴 수 있어요'); return null; }
+    if (!file) { setErr('올릴 영수증을 골라 주세요'); return null; }
+    var ext = RECEIPT_EXTS[file.type];
+    if (!ext) { setErr('영수증은 사진(JPG·PNG·WebP) 또는 PDF만 올릴 수 있어요'); return null; }
+    if (file.size > RECEIPT_MAX) { setErr('영수증 파일은 20MB까지 올릴 수 있어요'); return null; }
+    var path = 'r' + sheetUuid() + '.' + ext;   /* 예측 불가능한 UUID 파일명 */
+    var up = await client.storage.from(RECEIPT_BUCKET).upload(path, file, { contentType: file.type, upsert: false, cacheControl: '3600' });
+    if (up.error) { setErr(receiptErr(up.error)); return null; }
+    return path;
+  }
+  async function deleteReceipt(path) {
+    if (!path || !isExec()) return false;
+    try { await client.storage.from(RECEIPT_BUCKET).remove([path]); } catch (e) { return false; }
+    delete receiptUrlMap[path];
+    return true;
+  }
+  function financeBudget() { return Number((D.finance && D.finance.annual_budget) || 0); }
+  async function setAnnualBudget(amount) {
+    if (!isExec()) { setErr('예산 수정은 팀장·임원만 할 수 있어요'); return false; }
+    var v = Math.round(Number(amount));
+    if (!(v >= 0) || v > 999999999) { setErr('예산을 숫자로 넣어 주세요'); return false; }
+    var r = await client.from('finance_settings').upsert({ id: 1, annual_budget: v, updated_at: new Date().toISOString(), updated_by: S.user.id }, { onConflict: 'id' });
+    if (r.error) { setErr(financeErr(r.error)); return false; }
+    D.finance = { annual_budget: v, updated_at: new Date().toISOString() };
+    await refresh(true);
+    return true;
+  }
   async function addBudgetItem(item) {
     if (!isExec()) return false;
     var row = {
@@ -1016,17 +1111,25 @@
       title: item.title || '',
       amount: Math.max(0, Math.round(Number(item.amount) || 0)),
       memo: item.memo || '',
+      receipt_path: item.receipt_path || null,
       created_by: S.user.id
     };
     var r = await client.from('budget_items').insert(row);
-    if (r.error) { setErr(r.error); return false; }
+    if (r.error) { setErr(financeErr(r.error)); return false; }
     await refresh(true);
     return true;
   }
   async function deleteBudgetItem(id) {
     if (!isExec()) return false;
+    var cur = null, list = D.budget || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) cur = list[i];
     var r = await client.from('budget_items').delete().eq('id', id);
-    if (r.error) { setErr(r.error); return false; }
+    if (r.error) { setErr(financeErr(r.error)); return false; }
+    if (cur && cur.receipt_path) {
+      try { await client.storage.from(RECEIPT_BUCKET).remove([cur.receipt_path]); } catch (e) {}
+      delete receiptUrlMap[cur.receipt_path];
+    }
+    D.budget = (D.budget || []).filter(function (x) { return x.id !== id; });
     await refresh(true);
     return true;
   }
@@ -1194,6 +1297,7 @@
       if (!r2.error && r2.data) S.profile = r2.data;
     }
     S.role = S.user ? normalizeRole(S.profile && S.profile.role) : 'guest';
+    S.approval = S.user ? normalizeApproval(S.profile && S.profile.approval_status) : 'approved';
   }
 
   async function signIn(email, password) {
@@ -1266,7 +1370,7 @@
     /* 주의: profiles · exec_notes · budget_items는 RLS 정책(security definer is_exec()) 때문에
        Realtime 구독에 함께 넣으면 그 채널의 이벤트 전체가 끊긴다 → 이 셋은 실시간 구독에서 제외하고
        로그인·새로고침·동작 시마다 조회한다. */
-    var tables = ['worship_contis', 'conti_songs', 'practice_checks', 'conti_comments',
+    var tables = ['worship_contis', 'conti_songs', 'conti_comments',
       'prayer_requests', 'prayer_amens', 'prayer_exec_notes', 'team_notices', 'sheet_music'];
     var ch = client.channel('rejoice-v3');
     channel = ch;
@@ -1293,7 +1397,7 @@
     if (duesChannel) { try { client.removeChannel(duesChannel); } catch (e) {} duesChannel = null; }
     var ch = client.channel('rejoice-v3-dues');
     duesChannel = ch;
-    ['dues_members', 'dues_checks'].forEach(function (t) {
+    ['dues_members', 'dues_checks', 'finance_settings'].forEach(function (t) {
       ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, function (payload) {
         S.events = (S.events || 0) + 1; S.lastEvent = t + ':' + (payload && payload.eventType);
         scheduleSync();
@@ -1337,7 +1441,7 @@
       var next = S.user ? S.user.id : null;
       if (next !== prev) {
         if (!S.user) {
-          S.role = 'guest'; S.profile = null; S.ready = false; clearPreview(); clearData();
+          S.role = 'guest'; S.approval = 'approved'; S.profile = null; S.ready = false; clearPreview(); clearData();
           if (channel) { try { client.removeChannel(channel); } catch (e) {} channel = null; }
           if (calChannel) { try { client.removeChannel(calChannel); } catch (e) {} calChannel = null; }
           if (duesChannel) { try { client.removeChannel(duesChannel); } catch (e) {} duesChannel = null; }
@@ -1347,6 +1451,7 @@
             await syncRealtimeAuth();
             await loadProfile();
             notify();
+            if (!isApproved()) { S.ready = true; notify(); return; }   /* v4.2: 승인 대기·거절 — 데이터 로드·구독 안 함 */
             await loadAll();
             notify();
             await subscribeRealtime();
@@ -1359,9 +1464,11 @@
       await syncRealtimeAuth();
       await loadProfile();
       notify();
-      await loadAll();
-      notify();
-      await subscribeRealtime();
+      if (isApproved()) {
+        await loadAll();
+        notify();
+        await subscribeRealtime();
+      }
     }
     S.ready = true;
     notify();
@@ -1378,12 +1485,13 @@
     configured: function () { return configured; },
     ready: function () { return S.ready; },
     role: role, isLoggedIn: isLoggedIn, isExec: isExec, isLeader: isLeader, profile: profile,
+    approvalStatus: approvalStatus, isApproved: isApproved, checkApproval: checkApproval,
     realIsExec: realIsExec, realIsLeader: realIsLeader, isPreview: isPreview, setPreview: setPreview, clearPreview: clearPreview,
     displayName: displayName, authorLabel: authorLabel,
     lastSync: lastSync, currentMonth: currentMonth,
     /* data */
     contiDates: contiDates, contiRow: contiRow, contiFor: contiFor, songsFor: songsFor, commentsFor: commentsFor,
-    myCheckCount: myCheckCount, myPrayer: myPrayer, myExecPrayer: myExecPrayer, amensFor: amensFor,
+    myPrayer: myPrayer, myExecPrayer: myExecPrayer, amensFor: amensFor,
     notices: notices, events: events, eventsFor: eventsFor, eventById: eventById,
     sheets: sheets, sheetById: sheetById, sheetUrl: sheetUrl, prepareSheetUrl: prepareSheetUrl, resolveSheetUrls: resolveSheetUrls,
     /* mutations */
@@ -1392,12 +1500,14 @@
     moveConti: moveConti, importConti: importConti,
     uploadSheet: uploadSheet, addSheetLink: addSheetLink, deleteSheet: deleteSheet,
     upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections, updateSongKey: updateSongKey,
-    setCheck: setCheck, addComment: addComment, deleteComment: deleteComment,
-    setRole: setRole, updateMyProfile: updateMyProfile,
+    setCheck: function () { return false; }, addComment: addComment, deleteComment: deleteComment,
+    setRole: setRole, setUserApproval: setUserApproval, updateMyProfile: updateMyProfile,
     addNotice: addNotice, updateNotice: updateNotice, toggleNoticePin: toggleNoticePin, deleteNotice: deleteNotice,
     addCalendarEvent: addCalendarEvent, updateCalendarEvent: updateCalendarEvent, deleteCalendarEvent: deleteCalendarEvent,
     saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,
     addBudgetItem: addBudgetItem, deleteBudgetItem: deleteBudgetItem,
+    setAnnualBudget: setAnnualBudget, financeBudget: financeBudget,
+    uploadReceipt: uploadReceipt, deleteReceipt: deleteReceipt, receiptUrl: receiptUrl, prepareReceiptUrl: prepareReceiptUrl,
     loadDues: loadDues, loadMyDues: loadMyDues, setDuesCheck: setDuesCheck, setDuesBulk: setDuesBulk,
     loadPrayers: loadPrayers, savePrayer: savePrayer, deletePrayer: deletePrayer,
     saveExecPrayer: saveExecPrayer, deleteExecPrayer: deleteExecPrayer, toggleAmen: toggleAmen,
