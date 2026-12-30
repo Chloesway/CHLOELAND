@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.7.0 (v3.7: 🎼 악보 전용 자료실 · 콘티연습실형 콘티 목록→상세 · 콘티 정보/복제/삭제 · 곡 순서 · 카포·곡 위 멘트 · 송리스트 카드 테마 4종) */
+/* REJOICE 찬양팀 2027 — app.js v3.7.1 (v3.7: 🎼 악보 전용 자료실 · 콘티연습실형 콘티 목록→상세 · 콘티 정보/복제/삭제 · 곡 순서 · 카포·곡 위 멘트 · 송리스트 카드 테마 4종) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.7.0';
+  var APP_VERSION = '3.7.1';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -196,7 +196,7 @@
   function defaultNotices() {
     return [
       { id: 'n1', text: '1/3(일) 제1차 임원회의 — 같은 날 17:30 · 청년부실 리조이스 오디션', pinned: true, pinnedAt: 1, done: false },
-      { id: 'n3', text: '금요 모임 1/15(금) 시작 · 식비 43주 확정 (회당 83,721원 · 1인 5,980원)', pinned: false, done: false }
+      { id: 'n3', text: '금요 모임 1/15(금) 시작', pinned: false, done: false }
     ];
   }
 
@@ -204,9 +204,9 @@
   /* v3.5: 1/3(오디션·제1차 임원회의) · 1/15(금요 모임 시작)는 Supabase calendar_events(팀원/임원 분리)로 이동 —
      아래 EVENTS는 2027 연간 일정 중 팀원 전체 공개(읽기 전용) 항목만 남겼다. */
   var EVENTS = [
-    { id: 'ev0205', date: '2027-02-05', title: '설 전날 · 식비 제외', sub: '설 연휴 2/6~9', kind: 'out', badges: [['식비 제외', 'p-out']] },
-    { id: 'ev0212', date: '2027-02-12', title: '2청 겨울수련회 · 식비 제외', sub: '2/11~13 · 예산수양관', kind: 'out', badges: [['식비 제외', 'p-out'], ['수련회', 'p-navy']] },
-    { id: 'ev0219', date: '2027-02-19', title: '1청 겨울수련회 · 식비 제외', sub: '2/18~20 · 문화관', kind: 'out', badges: [['식비 제외', 'p-out'], ['수련회', 'p-navy']] },
+    { id: 'ev0205', date: '2027-02-05', title: '설 전날', sub: '설 연휴 2/6~9', kind: 'event', badges: [['연휴', 'p-navy']] },
+    { id: 'ev0212', date: '2027-02-12', title: '2청 겨울수련회', sub: '2/11~13 · 예산수양관', kind: 'event', badges: [['수련회', 'p-navy']] },
+    { id: 'ev0219', date: '2027-02-19', title: '1청 겨울수련회', sub: '2/18~20 · 문화관', kind: 'event', badges: [['수련회', 'p-navy']] },
     { id: 'ev0226', date: '2027-02-26', title: '리더십 MT · 식비 포함', sub: '금요 모임 정상 진행 (식비 지출)', kind: 'in', badges: [['식비 포함', 'p-gold'], ['MT', 'p-navy']] },
     { id: 'ev0307', date: '2027-03-07', title: '2027 음악교육 1회 — 계이름 읽기', sub: '주일 · 60분 · 대상 활동 팀원 전체', kind: 'class', badges: [['음악교육', 'p-class']] },
     { id: 'ev0314', date: '2027-03-14', title: '음악교육 2회 — 박자 세기', sub: '주일 · 60분', kind: 'class', badges: [['음악교육', 'p-class']] },
@@ -216,13 +216,13 @@
     { id: 'ev0404', date: '2027-04-04', title: '음악교육 4회 — 코드 보기', sub: '주일 · 60분 · 싱어 화음 실습 포함', kind: 'class', badges: [['음악교육', 'p-class']] },
     { id: 'ev0409', date: '2027-04-09', title: '2청팀 MT · 식비 포함', sub: '금요 모임 정상 진행 (식비 지출)', kind: 'in', badges: [['식비 포함', 'p-gold'], ['MT', 'p-navy']] },
     { id: 'ev0411', date: '2027-04-11', title: '음악교육 5회 — 실전 적용', sub: '주일 · 60분', kind: 'class', badges: [['음악교육', 'p-class']] },
-    { id: 'ev0625', date: '2027-06-25', title: '리더수련회 · 식비 제외', sub: '6/25~26', kind: 'out', badges: [['식비 제외', 'p-out']] },
-    { id: 'ev0813', date: '2027-08-13', title: '청년부 수련회 · 식비 제외', sub: '8/12~13', kind: 'out', badges: [['식비 제외', 'p-out']] },
-    { id: 'ev0910', date: '2027-09-10', title: '팀소풍 · 식비 제외', sub: '9/10~11', kind: 'out', badges: [['식비 제외', 'p-out']] },
+    { id: 'ev0625', date: '2027-06-25', title: '리더수련회', sub: '6/25~26', kind: 'event', badges: [['수련회', 'p-navy']] },
+    { id: 'ev0813', date: '2027-08-13', title: '청년부 수련회', sub: '8/12~13', kind: 'event', badges: [['수련회', 'p-navy']] },
+    { id: 'ev0910', date: '2027-09-10', title: '팀소풍', sub: '9/10~11', kind: 'event', badges: [['행사', 'p-navy']] },
     { id: 'ev1101', date: '2027-11-01', title: '리조이스 특순', sub: '10~11월 중 — 날짜가 정해지면 임원이 일정에 올려요', kind: 'team', badges: [['특순', 'p-gold']] },
-    { id: 'ev1224', date: '2027-12-24', title: '성탄전야 · 식비 제외', sub: '12/24(금)', kind: 'out', badges: [['식비 제외', 'p-out']] },
+    { id: 'ev1224', date: '2027-12-24', title: '성탄전야', sub: '12/24(금)', kind: 'event', badges: [['절기', 'p-navy']] },
     { id: 'ev1225', date: '2027-12-25', title: '성탄예배', sub: '12/25(토)', kind: 'holy', badges: [['절기', 'p-holy']] },
-    { id: 'ev1231', date: '2027-12-31', title: '송구영신예배 · 식비 제외', sub: '12/31(금)', kind: 'out', badges: [['식비 제외', 'p-out']] }
+    { id: 'ev1231', date: '2027-12-31', title: '송구영신예배', sub: '12/31(금)', kind: 'event', badges: [['예배', 'p-navy']] }
   ];
   var EXCLUDED = [
     ['2/5', '설 전날', '설 연휴 2/6~9'],
