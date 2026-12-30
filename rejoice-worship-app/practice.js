@@ -1,4 +1,4 @@
-/* REJOICE 찬양팀 2027 — practice.js v2.0 (연습실: 메트로놈·튜너·싱어 건반·코드표·드럼·코드 사전) */
+/* REJOICE 찬양팀 2027 — practice.js v2.1 (연습실: 메트로놈·튜너·싱어 건반·코드표·드럼·코드 사전) */
 (function () {
   'use strict';
   var A = window.RejoiceApp;

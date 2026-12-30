@@ -1,4 +1,4 @@
-/* REJOICE 찬양팀 2027 — cloud.js v4.0
+/* REJOICE 찬양팀 2027 — cloud.js v4.1
    Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화
    v3.3: team_notices(실시간 팀 공지 — 읽기 authenticated 전원 · 쓰기 leader/exec)
    v3.5: calendar_events(임원/팀원 분리 달력 — member는 scope='member'만 조회 · exec/leader는 member+exec · 쓰기는 exec/leader만)
@@ -7,7 +7,8 @@
    v3.7: sheet_music(악보 전용 자료실 — SELECT authenticated · CUD is_exec()) · Storage 버킷 sheet-music(비공개 · 서명 URL 3600s)
          conti_songs + capo · ment · sheet_id / worship_contis + subtitle · emphasis · service_tag · 콘티 생성·수정·복제·삭제·곡 순서
    v4.0: dues_members / dues_checks(회비 입금 체크 — exec만 SELECT·CUD · 팀원은 SECURITY DEFINER get_my_dues()로 본인 12개월만)
-         전용 Realtime 채널 rejoice-v3-dues (실제 임원만 구독) */
+         전용 Realtime 채널 rejoice-v3-dues (실제 임원만 구독)
+   v4.1: updateSongKey(전조한 키를 conti_songs.song_key에 저장 — exec만 · 실시간 반영) */
 (function () {
   'use strict';
 
@@ -762,6 +763,17 @@
     return true;
   }
 
+  /* v4.1 전조 — 팀장·임원이 전조한 키를 현재 키로 저장 (conti_songs.song_key 업데이트 · 실시간 반영) */
+  async function updateSongKey(songId, key) {
+    if (!isExec()) { setErr('키 저장은 팀장·임원만 할 수 있어요'); return false; }
+    var k = String(key == null ? '' : key).trim().slice(0, 16);
+    if (!k) { setErr('저장할 키가 비어 있어요'); return false; }
+    var r = await client.from('conti_songs').update({ song_key: k }).eq('id', songId);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
   async function saveSections(songId, date, sections) {
     var list = D.songs[date] || [];
     var target = null;
@@ -1379,7 +1391,7 @@
     createConti: createConti, updateContiInfo: updateContiInfo, duplicateConti: duplicateConti, deleteConti: deleteConti, reorderSongs: reorderSongs,
     moveConti: moveConti, importConti: importConti,
     uploadSheet: uploadSheet, addSheetLink: addSheetLink, deleteSheet: deleteSheet,
-    upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections,
+    upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections, updateSongKey: updateSongKey,
     setCheck: setCheck, addComment: addComment, deleteComment: deleteComment,
     setRole: setRole, updateMyProfile: updateMyProfile,
     addNotice: addNotice, updateNotice: updateNotice, toggleNoticePin: toggleNoticePin, deleteNotice: deleteNotice,

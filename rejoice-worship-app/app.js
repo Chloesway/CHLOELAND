@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.0.0 (v4.0: 💰 회비 입금 체크 — 운영 → 회비 입금 현황 · 시트 연동(월별 21명 O/‑/미납 체크 · CSV · TSV 복붙 · 시트 열기 · Apps Script 양방향) + 팀원 본인 납부 현황) */
+/* REJOICE 찬양팀 2027 — app.js v4.1.0 (v4.1: 🎹 콘티 전조(반음 −1/+1 · 키 선택 · 복합키 G-A · 카포 추천 · 임원 DB 저장) + 곡 구성(송폼) 자동 컬러 칩 나누기 + 옛 정적 일정 중복 정리) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.0.0';
+  var APP_VERSION = '4.1.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -21,7 +21,9 @@
     memos: 'rejoice.v2.memos',
     meta: 'rejoice.v2.meta',
     autoBackup: 'rejoice.v2.autoBackup',
-    noticeDone: 'rejoice.v3.noticeDone'
+    noticeDone: 'rejoice.v3.noticeDone',
+    transpose: 'rejoice.v4.transpose',
+    tpSavedFrom: 'rejoice.v4.tpSavedFrom'
   };
   var K1 = {
     notices: 'rejoice.v1.notices',
@@ -206,7 +208,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null };
+    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '' };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -281,6 +283,158 @@
     { title: '주님은 산 같아서', key: 'A', bpm: 72, form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], memo: '' },
     { title: '예수 열방의 소망', key: 'B', bpm: 120, form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], memo: '' }
   ];
+
+  /* ═════════════════════════ v4.1 전조(키 변환) & 곡 구성(송폼) 자동 나누기 ═════════════════════════ */
+  var KEY_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  var KEY_PC = { c: 0, 'c#': 1, db: 1, d: 2, 'd#': 3, eb: 3, e: 4, fb: 4, 'e#': 5, f: 5, 'f#': 6, gb: 6, g: 7, 'g#': 8, ab: 8, a: 9, 'a#': 10, bb: 10, b: 11, cb: 11, 'b#': 0 };
+  var OPEN_KEY_PCS = [0, 2, 4, 7, 9];      /* 기타 오픈키 C · D · E · G · A */
+  var OPEN_KEY_NAMES = ['C', 'D', 'E', 'G', 'A'];
+  var DEFAULT_SONG_FORM = ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'];
+
+  function pcOfNote(txt) {
+    var t = String(txt == null ? '' : txt).trim().toLowerCase().replace(/♯/g, '#').replace(/♭/g, 'b');
+    return KEY_PC.hasOwnProperty(t) ? KEY_PC[t] : -1;
+  }
+  /* 'G' · 'G-A' · 'E→F' · 'A→B' 같은 단독/복합키 문자열을 토큰으로 (알 수 없는 문자가 있으면 null) */
+  function parseKeyExpr(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s) return null;
+    var out = [], i = 0, sawNote = false;
+    var noteRe = /^([A-Ga-g])([#b♯♭]?)/;
+    var sepRe = /^[\s\-–—~>→\/|,·+]+/;
+    while (i < s.length) {
+      var rest = s.slice(i);
+      var m = rest.match(noteRe);
+      if (m) {
+        var pc = pcOfNote(m[1] + m[2]);
+        if (pc < 0) return null;
+        out.push({ note: true, pc: pc });
+        sawNote = true; i += m[0].length; continue;
+      }
+      var sm = rest.match(sepRe);
+      if (sm) { out.push({ note: false, text: sm[0] }); i += sm[0].length; continue; }
+      return null;
+    }
+    return sawNote ? out : null;
+  }
+  /* 반음 이동 — 복합키(G-A → +2 → A-B)는 앞/뒤 키를 모두 함께 옮김 */
+  function transposeKey(raw, semis) {
+    var toks = parseKeyExpr(raw);
+    if (!toks) return null;
+    var n = ((Math.round(Number(semis) || 0) % 12) + 12) % 12;
+    if (!n) return String(raw == null ? '' : raw).trim();
+    return toks.map(function (t) { return t.note ? KEY_NAMES[(t.pc + n) % 12] : t.text; }).join('');
+  }
+  /* 전조된 키에 맞는 추천 카포 (기타 오픈키 C/D/E/G/A 기준)
+     ① 원곡 키가 오픈키이고 반음 올린 전조(+1~+6)면 그 오픈키 폼을 그대로 쓰고 카포만 N에 (E → G (+3) = 카포 3 · E폼)
+     ② 아니면 전조된 키에 가장 작은 카포로 닿는 오픈키 폼을 찾는다 (Bb → 카포 1 · A폼) */
+  function capoRecommend(keyStr, origKey) {
+    var toks = parseKeyExpr(keyStr);
+    if (!toks) return null;
+    var notes = toks.filter(function (t) { return t.note; });
+    if (!notes.length) return null;
+    var pc = notes[0].pc;
+    if (origKey) {
+      var ot = parseKeyExpr(origKey);
+      var onotes = ot ? ot.filter(function (t) { return t.note; }) : [];
+      if (onotes.length) {
+        var oi = OPEN_KEY_PCS.indexOf(onotes[0].pc);
+        if (oi >= 0) {
+          var od = (pc - onotes[0].pc + 12) % 12;
+          if (od >= 1 && od <= 6) return { capo: od, shape: OPEN_KEY_NAMES[oi] };
+        }
+      }
+    }
+    var exact = null, best = null;
+    for (var i = 0; i < OPEN_KEY_PCS.length; i++) {
+      var d = (pc - OPEN_KEY_PCS[i] + 12) % 12;
+      if (d === 0) exact = { capo: 0, shape: OPEN_KEY_NAMES[i] };
+      else if (!best || d < best.capo) best = { capo: d, shape: OPEN_KEY_NAMES[i] };
+    }
+    return exact || best;
+  }
+
+  /* 기기별 전조 오프셋 (localStorage · 곡 id별 반음) — 팀원은 이 기기에서만 미리 보기, 임원은 「현재 키로 저장」 전까지 미리 보기 */
+  function tpMap() { var o = lsGet(K.transpose, null); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
+  function tpOffset(songId) { var v = Number(tpMap()[songId]); return (isFinite(v) && v !== 0) ? v : 0; }
+  function tpNormOffset(n) { n = Math.round(Number(n) || 0); n = ((n % 12) + 12) % 12; if (n > 6) n -= 12; return n; }
+  function tpSetOffset(songId, n) {
+    var map = tpMap(); n = tpNormOffset(n);
+    if (!n) delete map[songId]; else map[songId] = n;
+    lsSet(K.transpose, map);
+    return n;
+  }
+  function tpClearOffset(songId) { var map = tpMap(); delete map[songId]; lsSet(K.transpose, map); }
+  function tpSavedFrom() { var o = lsGet(K.tpSavedFrom, null); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
+  function tpRecordSaved(songId, fromKey, toKey) { var m = tpSavedFrom(); m[songId] = { from: fromKey, to: toKey }; lsSet(K.tpSavedFrom, m); }
+  function tpDropSavedFrom(songId) { var m = tpSavedFrom(); delete m[songId]; lsSet(K.tpSavedFrom, m); }
+  /* 지금 이 기기에서 보이는(전조 반영) 연습키 */
+  function effKeyOf(song) {
+    if (!song) return '';
+    var base = String(song.key || '').trim();
+    if (!base) return '';
+    var off = tpOffset(song.id);
+    if (!off) return base;
+    return transposeKey(base, off) || base;
+  }
+
+  var FORM_ALIASES = {};
+  (function () {
+    var map = {
+      'Intro': ['intro', '인트로', '전주', 'i'],
+      'Verse': ['verse', 'v', '벌스', '버스', '절', '1절', '2절', '3절', 'v1', 'v2', 'v3', 'verse1', 'verse2', 'verse3'],
+      'Pre-Chorus': ['pre-chorus', 'prechorus', 'pre', '프리코러스', '프리코', 'pre-c', 'prec'],
+      'Chorus': ['chorus', 'c', '후렴', '코러스', 'refrain'],
+      'Bridge': ['bridge', 'b', '브릿지', '브리지', '간주', 'interlude'],
+      'Ending': ['ending', 'outro', 'end', '엔딩', '아웃트로', '후주', 'coda']
+    };
+    Object.keys(map).forEach(function (canon) { map[canon].forEach(function (a) { FORM_ALIASES[a] = canon; }); });
+  })();
+  function normFormToken(txt) { return String(txt == null ? '' : txt).toLowerCase().replace(/[()\[\]{}]/g, '').replace(/[\s·.,:]/g, '').trim(); }
+  function canonForm(label) { var t = normFormToken(label); return t ? (FORM_ALIASES[t] || '') : ''; }
+  /* '인트로·벌스·후렴·브릿지·후렴·엔딩' · 'V-C-B-C' · '1절~후렴' 같은 구조 나열을 순서대로 해석 */
+  function formSeqFromText(text) {
+    var s = String(text || '').replace(/\r?\n/g, ' ')
+      .replace(/pre[\s\-]?chorus/gi, 'prechorus').replace(/프리\s*코러스/g, '프리코러스').trim();
+    if (!s) return [];
+    var parts = s.split(/[\s·,，\/|>→~\-–—+]+/).filter(Boolean);
+    if (parts.length < 2) return [];
+    var seq = [], mapped = 0;
+    for (var i = 0; i < parts.length; i++) { var c = canonForm(parts[i]); if (c) { seq.push(c); mapped++; } }
+    if (mapped >= 2 && mapped >= Math.ceil(parts.length * 0.6)) return seq;
+    return [];
+  }
+  /* 제목/멘트에 「후렴만」 · 「(후렴)」 → Chorus 한 칩만 */
+  function chorusOnlyByText(song) {
+    var title = String((song && song.title) || ''), ment = String((song && song.ment) || '');
+    if (/후렴\s*만|후렴\s*only/i.test(title) || /후렴\s*만|후렴\s*only/i.test(ment)) return true;
+    if (/후렴/.test(title)) return true;
+    if (/(chorus|refrain)\s*only/i.test(title + ' ' + ment)) return true;
+    return false;
+  }
+  /* 곡 구성(송폼) 자동 나누기 — 제목 · song_form · ment(곡 위 멘트)를 모두 읽어 순서 유지 섹션으로 */
+  function songFormOf(song) {
+    if (!song) return [];
+    if (chorusOnlyByText(song)) return ['Chorus'];
+    var raw = Array.isArray(song.form) ? song.form : [];
+    var seq = [];
+    raw.forEach(function (f) { var c = canonForm(f); if (c) seq.push(c); });
+    var textSeq = formSeqFromText(song.ment);
+    if (!textSeq.length) textSeq = formSeqFromText(song.title);
+    var isDefault = !seq.length || seq.join('|') === DEFAULT_SONG_FORM.join('|');
+    if (isDefault && textSeq.length) seq = textSeq;
+    if (!seq.length) seq = DEFAULT_SONG_FORM.slice();
+    return seq;
+  }
+  function formClass(f) {
+    return f === 'Intro' ? 'intro' : f === 'Verse' ? 'verse' : f === 'Pre-Chorus' ? 'pre' : f === 'Chorus' ? 'chorus' : f === 'Bridge' ? 'bridge' : 'ending';
+  }
+  function formChipsHtml(seq) {
+    if (!seq || !seq.length) return '';
+    return seq.map(function (f, i) {
+      return (i ? '<i class="fm-arr" aria-hidden="true">→</i>' : '') + '<span class="fm-chip fm-' + formClass(f) + '">' + esc(f) + '</span>';
+    }).join('');
+  }
 
   var SHARE_TEXT = 'REJOICE 찬양팀 2027 앱 올렸어요 🙌\n' + APP_URL + '\n폰 홈 화면에 추가하면 앱처럼 열려요.\n아이폰은 Safari 공유(□↑) → 홈 화면에 추가 / 안드로이드는 Chrome 메뉴 ⋮ → 앱 설치';
 
@@ -366,7 +520,14 @@
   /* ───────────────────────── HOME ───────────────────────── */
   /* v3.5 일정 원천: ① Supabase calendar_events (member는 RLS가 member만 돌려줌 · exec/leader는 member+exec)
      ② 2027 연간 일정(팀원 공개 · 읽기 전용) — 날짜순, 같은 날은 팀원 일정 → 임원 전용 순 */
+  /* v4.1: calendar_events DB에 일정이 있으면(로그인·동기화 완료) 옛 정적 EVENTS(19건)는 내보내지 않는다 —
+     DB 기준으로만 한 번씩 표시(중복 0건) · DB를 못 불러온 경우에만 폴백으로 사용 */
+  function dbEventsActive() {
+    var c = RC();
+    return !!(c && loggedIn() && cloudOn() && c.events && c.events().length > 0);
+  }
   function staticEventObjs() {
+    if (dbEventsActive()) return [];
     return EVENTS.map(function (e) { return { id: e.id, date: e.date, title: e.title, sub: e.sub || '', kind: e.kind, badges: e.badges.slice(), annual: true, scope: 'member' }; });
   }
   function dbEventObjs() {
@@ -425,7 +586,7 @@
     var d, ds;
     for (d = 1; d <= days; d++) {
       ds = ym + '-' + pad2(d);
-      if (dbEventObjs().some(function (e) { return e.date === ds; }) || EVENTS.some(function (e) { return e.date === ds; })) return ds;
+      if (dbEventObjs().some(function (e) { return e.date === ds; }) || staticEventObjs().some(function (e) { return e.date === ds; })) return ds;
     }
     for (d = 1; d <= days; d++) {
       ds = ym + '-' + pad2(d);
@@ -1056,14 +1217,62 @@
     '</div>';
   }
 
+  /* v4.1 전조 컨트롤 바 — 곡 카드 안에 −1/+1 · 키 선택 · 카포 추천 · 임원 저장 */
+  function tpBarHtml(s) {
+    if (!s) return '';
+    var base = String(s.key || '').trim();
+    var off = tpOffset(s.id);
+    var eff = effKeyOf(s) || base;
+    var isE = isExec();
+    var canTp = !!base && !!parseKeyExpr(base);
+    var diff = off ? ((off > 0 ? '+' : '') + off + '반음') : '';
+    var capo = canTp ? capoRecommend(eff, base) : null;
+    var capoTxt = (off && capo && capo.capo > 0) ? ('카포 ' + capo.capo + ' · ' + capo.shape + '폼') : '';
+    var saved = tpSavedFrom()[s.id];
+    var canRestore = isE && !off && saved && saved.to === base && saved.from && saved.from !== base;
+    var h = '<div class="tp-bar' + (off ? ' on' : '') + '" data-tp-song="' + esc(s.id) + '">';
+    h += '<div class="tp-head">' +
+      '<span class="tp-tag">전조</span>' +
+      (base
+        ? '<span class="tp-flow"><span class="tp-orig">원키 <b>' + esc(base) + '</b></span>' +
+            (off ? '<i class="tp-arr" aria-hidden="true">→</i><b class="tp-now">' + esc(eff) + '</b><em class="tp-diff">' + esc(diff) + '</em>' : '') +
+          '</span>'
+        : '<span class="tp-flow tp-none">키 미입력</span>') +
+      (capoTxt ? '<span class="tp-capo">' + esc(capoTxt) + '</span>' : '') +
+      '</div>';
+    if (!canTp) {
+      h += '<div class="tp-note">키가 비어 있어요' + (isE ? ' — 「수정」에서 키를 고르면 전조할 수 있어요.' : '.') + '</div>';
+      return h + '</div>';
+    }
+    h += '<div class="tp-ctrl">' +
+      '<button type="button" class="tp-btn tp-step" data-act="tp-step" data-id="' + esc(s.id) + '" data-d="-1" aria-label="반음 내리기">−1</button>' +
+      '<button type="button" class="tp-btn tp-step" data-act="tp-step" data-id="' + esc(s.id) + '" data-d="1" aria-label="반음 올리기">+1</button>' +
+      '<button type="button" class="tp-btn tp-pick" data-act="tp-pick" data-id="' + esc(s.id) + '" aria-expanded="false">키 선택 ▾</button>' +
+      '<button type="button" class="tp-btn tp-code" data-act="tp-code" data-id="' + esc(s.id) + '">연습실 코드표</button>' +
+      (isE ? '<button type="button" class="tp-btn tp-save" data-act="tp-save" data-id="' + esc(s.id) + '"' + (off ? '' : ' disabled') + '>현재 키로 저장</button>' : '') +
+      (canRestore ? '<button type="button" class="tp-btn tp-restore" data-act="tp-restore" data-id="' + esc(s.id) + '">저장 전 키(' + esc(saved.from) + ')로</button>' : '') +
+      '<button type="button" class="tp-btn tp-reset" data-act="tp-reset" data-id="' + esc(s.id) + '"' + (off ? '' : ' disabled') + '>원래 키로</button>' +
+      '</div>';
+    h += '<div class="tp-grid" hidden>' + SONG_KEYS.map(function (k) {
+      return '<button type="button" class="tp-kchip' + (eff === k ? ' on' : '') + '" data-act="tp-set" data-id="' + esc(s.id) + '" data-k="' + k + '">' + k + '</button>';
+    }).join('') + '</div>';
+    var note = '';
+    if (off && isE) note = '미리 보기 중 — 「현재 키로 저장」을 누르면 팀원 화면에도 반영돼요';
+    else if (off) note = '내 기기에만 보이는 전조 미리보기예요 (원래 키는 그대로)';
+    else if (canRestore) note = '저장 전 키(' + saved.from + ')로 되돌릴 수 있어요';
+    if (note) h += '<div class="tp-note">' + esc(note) + '</div>';
+    return h + '</div>';
+  }
+
   function songCardHtml(s, i, total) {
     var isE = isExec();
     var hasYt = !!ytId(s.yt);
     var sheet = (s.sheet_id && RC().sheetById) ? RC().sheetById(s.sheet_id) : null;
-    var keyTxt = s.key || '—';
+    var keyTxt = effKeyOf(s) || '—';
+    var off = tpOffset(s.id);
     var bpmTxt = s.bpm ? String(s.bpm) : '—';
     var capoTxt = Number(s.capo) > 0 ? String(s.capo) : '0';
-    var formsTxt = (s.form || []).join(' · ');
+    var formSeq = songFormOf(s);
     var sheetBtn = sheet
       ? '<button class="cs-sheet-btn" type="button" data-act="sheet-view" data-id="' + esc(sheet.id) + '">' + ICON.note + '악보 보기' + (sheet.song_key ? '<em>' + esc(sheet.song_key) + '</em>' : '') + '</button>'
       : (isE ? '<button class="cs-sheet-btn off" type="button" data-act="song-open" data-id="' + s.id + '">＋ 악보 연결</button>' : '');
@@ -1090,12 +1299,13 @@
           '<div class="cs-song-main">' +
             '<div class="cs-song-title">' + esc(s.title || '제목 없는 곡') + '</div>' +
             (hasYt ? '<div><span class="cs-yt">YouTube</span></div>' : '') +
-            '<div class="cs-song-meta">연습키 ' + esc(keyTxt) + ' · 카포 ' + esc(capoTxt) + ' · BPM ' + esc(bpmTxt) + '</div>' +
-            '<div class="cs-song-form">' + (s.key ? esc(s.key) + '폼' : '기본폼') + '</div>' +
-            (formsTxt ? '<div class="cs-song-forms">' + esc(formsTxt) + '</div>' : '') +
+            '<div class="cs-song-meta">연습키 ' + esc(keyTxt) + (off ? ' <em class="cs-song-orig">원키 ' + esc(s.key || '—') + '</em>' : '') + ' · 카포 ' + esc(capoTxt) + ' · BPM ' + esc(bpmTxt) + '</div>' +
+            '<div class="cs-song-form">' + (keyTxt !== '—' ? esc(keyTxt) + '폼' : '기본폼') + '</div>' +
+            '<div class="cs-song-forms" data-form-seq="' + esc(formSeq.join('>')) + '">' + formChipsHtml(formSeq) + '</div>' +
           '</div>' +
           '<button class="cs-song-thumb" type="button" data-act="song-open" data-id="' + s.id + '" aria-label="곡 상세">' + ICON.music + '</button>' +
         '</div>' +
+        tpBarHtml(s) +
         mentBox + admin +
       '</div>' +
     '</div>';
@@ -1141,7 +1351,28 @@
       '<div class="order-list" style="margin-top:10px">' + list + '</div>' + addRow;
   }
 
-  /* 코드 진행 사전 (연습실에서도 사용) */
+  /* v4.1 코드 기호 한 개를 반음 이동 (예: Cmaj7 +2 → Dmaj7 · C/E +2 → D/Gb) */
+  function transposeChord(chord, semis) {
+    var n = ((Math.round(Number(semis) || 0) % 12) + 12) % 12;
+    if (!n) return chord;
+    var m = String(chord).match(/^([A-G][#b♯♭]?)(.*)$/);
+    if (!m) return chord;
+    var pc = pcOfNote(m[1]); if (pc < 0) return chord;
+    var rest = m[2] || '', bass = '', sl = rest.indexOf('/');
+    if (sl >= 0) { bass = rest.slice(sl + 1); rest = rest.slice(0, sl); }
+    var out = KEY_NAMES[(pc + n) % 12] + rest;
+    if (bass) { var bpc = pcOfNote(bass); out += '/' + (bpc < 0 ? bass : KEY_NAMES[(bpc + n) % 12]); }
+    return out;
+  }
+  function transposeChordText(txt, semis) {
+    var n = ((Math.round(Number(semis) || 0) % 12) + 12) % 12;
+    if (!n) return String(txt || '');
+    return String(txt || '').replace(/(^|[\s→·\/,])([A-G][#b♯♭]?)/g, function (m, pre, note) {
+      var pc = pcOfNote(note);
+      return pc < 0 ? m : (pre + KEY_NAMES[(pc + n) % 12]);
+    });
+  }
+  /* 코드 진행 사전 (연습실에서도 사용) — v4.1: UI.codeKey 가 있으면 그 키로 전조해서 보여준다 (콘티 전조 연동) */
   function orderCodeHtml() {
     var moodChips = ['all'].concat(LOOKUP.map(function (l) { return l[0]; }));
     var chips = '<div class="chips" style="margin-top:14px">' + moodChips.map(function (m) {
@@ -1153,33 +1384,54 @@
       return '<button type="button" class="chip' + (UI.mood === m ? ' on' : '') + '" data-mood="' + m + '">' + label + small + '</button>';
     }).join('') + '</div>';
 
+    var codeKey = String(UI.codeKey || '').trim();
+    var codePc = codeKey ? pcOfNote(codeKey) : -1;
+    var semis = codePc >= 0 ? codePc : 0;   /* C 기준 진행을 codeKey로 전조 */
+    var keyChips = '<div class="code-keys" role="group" aria-label="코드표 키 고르기">' +
+      '<button type="button" class="ck-chip' + (codePc < 0 ? ' on' : '') + '" data-act="code-key" data-k="">C·G 기본</button>' +
+      SONG_KEYS.map(function (k) {
+        return '<button type="button" class="ck-chip' + (codeKey === k ? ' on' : '') + '" data-act="code-key" data-k="' + k + '">' + k + '</button>';
+      }).join('') + '</div>';
+
     var list = PROGS.filter(function (p) { return UI.mood === 'all' || p.when.indexOf(UI.mood) !== -1; });
     if (!list.length) list = PROGS;
     var cards = list.map(function (p) {
       function chords(arr, g) {
         return arr.map(function (c) { return '<span class="chord' + (g ? ' g' : '') + '">' + esc(c) + '</span>'; }).join('<span class="arrow">›</span>');
       }
+      var keyRows;
+      if (codePc >= 0) {
+        var arrT = p.c.map(function (c) { return transposeChord(c, semis); });
+        keyRows = '<div class="keyline"><span class="keylabel now">' + esc(codeKey) + '</span><div class="chords">' + chords(arrT, false) + '</div></div>';
+      } else {
+        keyRows = '<div class="keyline"><span class="keylabel">C</span><div class="chords">' + chords(p.c, false) + '</div></div>' +
+          '<div class="keyline"><span class="keylabel g">G</span><div class="chords">' + chords(p.g, true) + '</div></div>';
+      }
       return '<div class="pcard">' +
         '<div class="pcard-top"><span class="pcard-no">' + p.no + '</span><span class="pcard-deg">' + p.deg + '</span><span class="pcard-mood">' + p.mood + '</span></div>' +
-        '<div class="keyline"><span class="keylabel">C</span><div class="chords">' + chords(p.c, false) + '</div></div>' +
-        '<div class="keyline"><span class="keylabel g">G</span><div class="chords">' + chords(p.g, true) + '</div></div>' +
+        keyRows +
         '<div class="pcard-foot"><span class="when">' + p.when + '</span><span class="tip"><b>팁</b>' + p.tip + '</span></div>' +
       '</div>';
     }).join('');
 
     var subs = SUBS.map(function (s) {
+      var subKeys = codePc >= 0
+        ? '<div class="sub-keys"><span class="sub-key"><i>' + esc(codeKey) + '</i>' + esc(transposeChordText(s.ckey, semis)) + '</span></div>'
+        : '<div class="sub-keys"><span class="sub-key"><i>C</i>' + s.ckey + '</span><span class="sub-key"><i>G</i>' + s.gkey + '</span></div>';
       return '<div class="sub-card">' +
         '<div class="sub-title">' + s.title + ' <em>' + s.en + '</em></div>' +
-        '<div class="sub-keys"><span class="sub-key"><i>C</i>' + s.ckey + '</span><span class="sub-key"><i>G</i>' + s.gkey + '</span></div>' +
+        subKeys +
         '<div class="sub-desc">' + s.desc + '</div>' +
       '</div>';
     }).join('');
 
     var sheetUrl = LS.settings.sheetUrl || '';
     return '' +
-      '<div class="sh" style="margin-top:16px"><div><div class="sh-k">PLAYBOOK · PART 6</div><div class="sh-t">실전 코드 진행 사전</div></div><div class="sh-r">10가지 · C · G키</div></div>' +
+      '<div class="sh" style="margin-top:16px"><div><div class="sh-k">PLAYBOOK · PART 6</div><div class="sh-t">실전 코드 진행 사전</div></div><div class="sh-r">10가지 · ' + esc(codePc >= 0 ? codeKey + '키' : 'C · G키') + '</div></div>' +
+      '<div class="code-key-wrap"><span class="code-key-lbl">키</span>' + keyChips + '</div>' +
+      (codePc >= 0 ? '<p class="lead code-now" style="margin-top:8px"><b>' + esc(codeKey) + '키</b>로 전조한 진행이에요 — 콘티에서 고른 키를 그대로 가져왔어요.</p>' : '') +
       chips +
-      '<p class="lead" style="margin-top:8px">예배 순간의 분위기를 고르고, <b>C · G 두 줄</b> 중 손에 맞는 키로 바로 꺼내세요. 로마숫자는 음계의 <b>도수</b> — 이름이 아니라 도수로 외워 두면 어떤 키에서도 그대로 쓸 수 있어요.</p>' +
+      '<p class="lead" style="margin-top:8px">예배 순간의 분위기를 고르고, <b>' + (codePc >= 0 ? esc(codeKey) + '키 한 줄' : 'C · G 두 줄') + '</b> 중 손에 맞는 키로 바로 꺼내세요. 로마숫자는 음계의 <b>도수</b> — 이름이 아니라 도수로 외워 두면 어떤 키에서도 그대로 쓸 수 있어요.</p>' +
       '<div>' + cards + '</div>' +
       '<div class="sec">' +
         '<div class="sh"><div><div class="sh-k">SUBSTITUTIONS</div><div class="sh-t">같은 자리, 다른 색</div></div><div class="sh-r">코드 하나만 바꿔 보기</div></div>' +
@@ -1202,12 +1454,18 @@
     if (!song) return;
     var yt = ytId(song.yt);
     var sheet = (song.sheet_id && RC().sheetById) ? RC().sheetById(song.sheet_id) : null;
+    var effKey = effKeyOf(song) || song.key || '';
+    var off = tpOffset(song.id);
+    var formSeq = songFormOf(song);
+    var capoRec = off ? capoRecommend(effKey, song.key) : null;
     var html = '<div class="sv-head"><div class="sv-title">' + esc(song.title) + '</div><div class="song-meta">' +
-      (song.key ? '<span class="pill p-navy">연습키 ' + esc(song.key) + '</span>' : '') +
+      (effKey ? '<span class="pill p-navy">연습키 ' + esc(effKey) + '</span>' : '') +
+      (off ? '<span class="pill p-soft">원키 ' + esc(song.key || '—') + ' → ' + esc(effKey) + ' (' + (off > 0 ? '+' : '') + off + '반음)</span>' : '') +
       (song.bpm ? '<span class="pill p-gold">♩ ' + esc(song.bpm) + '</span>' : '') +
       (Number(song.capo) > 0 ? '<span class="pill p-soft">카포 ' + esc(song.capo) + '</span>' : '') +
+      (capoRec && capoRec.capo > 0 ? '<span class="pill p-soft">추천 카포 ' + capoRec.capo + ' · ' + capoRec.shape + '폼</span>' : '') +
       (yt ? '<span class="pill p-yt">YouTube</span>' : '') + '</div></div>' +
-      ((song.form && song.form.length) ? '<div class="form-line">' + song.form.map(function (f) { return '<span class="sf-chip">' + esc(f) + '</span>'; }).join('<span class="arrow">→</span>') + '</div>' : '') +
+      (formSeq.length ? '<div class="form-line sf-line">' + formChipsHtml(formSeq) + '</div>' : '') +
       (song.ment ? '<div class="card" style="padding:12px;margin-top:10px"><div class="tiny muted" style="font-weight:700">곡 위 멘트 · 기도</div><div class="small" style="margin-top:4px;line-height:1.55">' + esc(song.ment) + '</div></div>' : '') +
       (sheet ? '<button class="sng-sheet big" type="button" data-act="sheet-view" data-id="' + esc(sheet.id) + '" style="margin-top:10px">' + ICON.note + '악보 보기' + (sheet.song_key ? '<em>' + esc(sheet.song_key) + '</em>' : '') + '</button>' : '') +
       (yt ? '<div class="card" style="padding:12px;margin-top:10px"><div class="tiny muted" style="font-weight:700">YouTube</div><a class="link-open" href="' + esc(song.yt) + '" target="_blank" rel="noopener">유튜브에서 열기 →</a></div>' : '') +
@@ -1234,8 +1492,9 @@
     var song = isNew ? { id: uid(), title: '', key: 'C', bpm: 80, capo: 0, form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], sections: {}, yt: '', memo: '', ment: '', sheet_id: '', done: false } : findSong(date, songId);
     if (!song) return;
     var keyChips = SONG_KEYS.map(function (k) { return '<button type="button" class="kchip' + (song.key === k ? ' on' : '') + '" data-k="' + k + '">' + k + '</button>'; }).join('');
+    var initForm = isNew ? DEFAULT_SONG_FORM.slice() : songFormOf(song);
     var formChips = SONG_FORMS.map(function (f) {
-      var on = (song.form || []).indexOf(f) !== -1;
+      var on = initForm.indexOf(f) !== -1;
       return '<button type="button" class="fchip' + (on ? ' on' : '') + '" data-f="' + f + '">' + f + '</button>';
     }).join('');
     var secInfo = (song.form || []).map(function (f) {
@@ -1257,8 +1516,10 @@
         '<div><label class="field-lbl" for="sgBpm">BPM</label><input class="sheet-inp" id="sgBpm" type="number" inputmode="numeric" min="40" max="220" step="1" value="' + esc(song.bpm || '') + '"></div>' +
         '<div><label class="field-lbl" for="sgCapo">카포 (0 = 없음)</label><input class="sheet-inp" id="sgCapo" type="number" inputmode="numeric" min="0" max="12" step="1" value="' + esc(Number(song.capo) || 0) + '"></div>' +
       '</div>' +
-      '<label class="field-lbl">송폼 (누르면 켜고 끄기)</label>' +
+      '<label class="field-lbl">송폼 (섹션 칩을 톡 눌러 켜고 끄기 · 누른 순서대로)</label>' +
       '<div class="fchips" id="sgForms">' + formChips + '</div>' +
+      '<div class="fm-preview" id="sgFormPrev">' + formChipsHtml(initForm) + '</div>' +
+      '<div class="fm-hint" id="sgFormHint" hidden></div>' +
       '<div class="sec-info" id="sgSecInfo">' + (secInfo || '') + '</div>' +
       '<label class="field-lbl" for="sgYt">유튜브 링크</label>' +
       '<input class="sheet-inp" id="sgYt" type="url" inputmode="url" placeholder="https://youtu.be/..." value="' + esc(song.yt || '') + '">' +
@@ -1278,6 +1539,32 @@
 
     openSheet(isNew ? '곡 추가' : '곡 상세', html, function (body) {
       var curKey = song.key, curDone = !!song.done;
+      var origKey = song.key;
+      var curForm = initForm.slice();
+      var titleInp = body.querySelector('#sgTitle');
+      var mentInp = body.querySelector('#sgMent');
+      var prevEl = body.querySelector('#sgFormPrev');
+      var hintEl = body.querySelector('#sgFormHint');
+      function paintForm(hint) {
+        body.querySelectorAll('#sgForms .fchip').forEach(function (b) { b.classList.toggle('on', curForm.indexOf(b.dataset.f) !== -1); });
+        prevEl.innerHTML = formChipsHtml(curForm.length ? curForm : DEFAULT_SONG_FORM);
+        if (hint) { hintEl.hidden = false; hintEl.textContent = hint; }
+        else { hintEl.hidden = true; hintEl.textContent = ''; }
+      }
+      function applyAutoForm(showHint) {
+        var probe = { title: titleInp.value, ment: mentInp.value, form: curForm };
+        if (chorusOnlyByText(probe)) {
+          if (curForm.join('|') !== 'Chorus') { curForm = ['Chorus']; paintForm(showHint ? '제목/멘트의 「후렴」 확인 — Chorus만 자동 선택했어요' : ''); }
+          return;
+        }
+        var seq = formSeqFromText(mentInp.value) || formSeqFromText(titleInp.value);
+        if (seq.length && (curForm.join('|') === DEFAULT_SONG_FORM.join('|') || !curForm.length)) {
+          curForm = seq.slice(); paintForm(showHint ? '멘트의 곡 구성을 순서대로 읽었어요' : '');
+        }
+      }
+      if (chorusOnlyByText(song)) {
+        hintEl.hidden = false; hintEl.textContent = '제목/멘트의 「후렴」 → Chorus만 자동 선택돼 있어요';
+      }
       body.querySelectorAll('#sgKeys .kchip').forEach(function (b) {
         b.addEventListener('click', function () {
           curKey = b.dataset.k;
@@ -1285,8 +1572,14 @@
         });
       });
       body.querySelectorAll('#sgForms .fchip').forEach(function (b) {
-        b.addEventListener('click', function () { b.classList.toggle('on'); });
+        b.addEventListener('click', function () {
+          var f = b.dataset.f, ix = curForm.indexOf(f);
+          if (ix >= 0) curForm.splice(ix, 1); else curForm.push(f);
+          paintForm('');
+        });
       });
+      titleInp.addEventListener('change', function () { applyAutoForm(true); });
+      mentInp.addEventListener('change', function () { applyAutoForm(true); });
       var doneBtn = body.querySelector('#sgDone');
       if (doneBtn) doneBtn.addEventListener('click', function () {
         curDone = !curDone;
@@ -1311,12 +1604,13 @@
         var capoRaw = body.querySelector('#sgCapo').value.trim();
         var capo = capoRaw ? Math.max(0, Math.min(12, Math.round(Number(capoRaw) || 0))) : 0;
         var ytRaw = body.querySelector('#sgYt').value.trim();
-        var forms = [];
-        body.querySelectorAll('#sgForms .fchip.on').forEach(function (b) { forms.push(b.dataset.f); });
+        var forms = curForm.slice();
+        if (!forms.length) forms = DEFAULT_SONG_FORM.slice();
         song.title = title; song.key = curKey; song.bpm = bpm; song.capo = capo; song.form = forms;
         song.yt = ytRaw; song.ment = body.querySelector('#sgMent').value.trim();
         song.sheet_id = body.querySelector('#sgSheet').value || '';
         song.done = curDone;
+        if (curKey !== origKey) tpClearOffset(song.id);
         if (cloudOn()) {
           RC().upsertSong(date, song).then(function (id) {
             if (!id) { cloudErr(); return; }
@@ -1383,11 +1677,13 @@
     if (songs.length) {
       songs.forEach(function (s, i) {
         var meta = [];
-        if (s.key) meta.push('연습키 ' + s.key);
+        var ek = effKeyOf(s) || s.key || '';
+        if (ek) meta.push('연습키 ' + ek);
         if (s.bpm) meta.push('♩' + s.bpm);
         if (Number(s.capo) > 0) meta.push('카포 ' + s.capo);
         lines.push((i + 1) + '. ' + s.title + (meta.length ? ' (' + meta.join(' · ') + ')' : ''));
-        if (s.form && s.form.length) lines.push('   └ ' + s.form.join(' → '));
+        var fseq = songFormOf(s);
+        if (fseq.length) lines.push('   └ ' + fseq.join(' → '));
         if (s.ment) lines.push('   💬 ' + s.ment);
       });
     } else {
@@ -1448,7 +1744,7 @@
         if (!t) continue;
         if (plain === t || plain.indexOf(t) === 0 || t.indexOf(plain) === 0) { match = songs[j]; break; }
       }
-      return { no: i + 1, title: ln, plain: plain, key: match ? match.key : '', bpm: match ? match.bpm : '', capo: match ? (Number(match.capo) || 0) : 0 };
+      return { no: i + 1, title: ln, plain: plain, key: match ? (effKeyOf(match) || match.key) : '', bpm: match ? match.bpm : '', capo: match ? (Number(match.capo) || 0) : 0 };
     });
     var theme = themeById((opts.theme && opts.theme.id) ? opts.theme.id : (UI.cardTheme || card.theme || 'record'));
     return {
@@ -2003,8 +2299,9 @@
   function pdfOptionsHtml(date) {
     var songs = getSongs(date);
     var songBlocks = songs.map(function (s, i) {
+      var ek = effKeyOf(s) || s.key || '';
       return '<div class="cs-pdf-song">' +
-        '<div class="cs-pdf-song-h"><span class="cs-song-no">' + (i + 1) + '</span><div><b>' + esc(s.title) + '</b><small>' + esc(s.key || '—') + ' key / BPM ' + esc(s.bpm || '—') + '</small></div></div>' +
+        '<div class="cs-pdf-song-h"><span class="cs-song-no">' + (i + 1) + '</span><div><b>' + esc(s.title) + '</b><small>' + esc(ek || '—') + ' key / BPM ' + esc(s.bpm || '—') + '</small></div></div>' +
         pdfCkRow('form', '송폼', s.id) +
         pdfCkRow('key', 'Key', s.id) +
         pdfCkRow('bpm', 'BPM', s.id) +
@@ -2035,9 +2332,11 @@
     if (songs.length) {
       cover += '<div class="pdfp-songs">' + songs.map(function (s, i) {
         var meta = [];
-        if (pdfOn('key', s.id) && s.key) meta.push('연습키 ' + s.key);
+        var ek = effKeyOf(s) || s.key || '';
+        var fseq = songFormOf(s);
+        if (pdfOn('key', s.id) && ek) meta.push('연습키 ' + ek);
         if (pdfOn('bpm', s.id) && s.bpm) meta.push('BPM ' + s.bpm);
-        if (pdfOn('form', s.id) && s.form && s.form.length) meta.push(s.form.join(' → '));
+        if (pdfOn('form', s.id) && fseq.length) meta.push(fseq.join(' → '));
         return '<div class="pdfp-song"><span class="pdfp-no">' + (i + 1) + '</span><div><b>' + esc(s.title) + '</b>' + (meta.length ? '<small>' + esc(meta.join(' · ')) + '</small>' : '') + '</div></div>';
       }).join('') + '</div>';
     }
@@ -2046,11 +2345,16 @@
       var h = '<div class="pdfp-k">SONG ' + (i + 1) + ' / ' + songs.length + '</div>' +
         '<div class="pdfp-songhead"><span class="pdfp-no">' + (i + 1) + '</span><b>' + esc(s.title) + '</b></div>';
       var chips = [];
-      if (pdfOn('key', s.id) && s.key) chips.push('<span>연습키 ' + esc(s.key) + '</span>');
+      var ek2 = effKeyOf(s) || s.key || '';
+      var fseq2 = songFormOf(s);
+      var capoN = Number(s.capo) || 0;
+      var capoRec = (!capoN && tpOffset(s.id) && ek2) ? capoRecommend(ek2, s.key) : null;
+      if (pdfOn('key', s.id) && ek2) chips.push('<span>연습키 ' + esc(ek2) + '</span>');
       if (pdfOn('bpm', s.id) && s.bpm) chips.push('<span>BPM ' + esc(s.bpm) + '</span>');
-      if (Number(s.capo) > 0) chips.push('<span>카포 ' + esc(s.capo) + '</span>');
+      if (capoN > 0) chips.push('<span>카포 ' + esc(capoN) + '</span>');
+      else if (capoRec && capoRec.capo > 0) chips.push('<span>카포 ' + capoRec.capo + ' (' + esc(capoRec.shape) + '폼)</span>');
       if (chips.length) h += '<div class="pdfp-meta">' + chips.join('') + '</div>';
-      if (pdfOn('form', s.id) && s.form && s.form.length) h += '<div class="pdfp-form">송폼 · ' + esc(s.form.join(' → ')) + '</div>';
+      if (pdfOn('form', s.id) && fseq2.length) h += '<div class="pdfp-form">송폼 · ' + esc(fseq2.join(' → ')) + '</div>';
       if (pdfOn('ment', s.id) && s.ment) h += '<div class="pdfp-ment">곡 위 멘트 · 기도 — ' + esc(s.ment) + '</div>';
       if (pdfOn('sheet')) {
         var sheet = (s.sheet_id && RC().sheetById) ? RC().sheetById(s.sheet_id) : null;
@@ -2123,7 +2427,7 @@
   function playerCurrent() { return PL.songs[PL.idx] || null; }
   function playerMetaText(s) {
     if (!s) return '';
-    return '연습키 ' + (s.key || '—') + ' · BPM ' + (s.bpm ? s.bpm : '—') + (Number(s.capo) > 0 ? ' · 카포 ' + s.capo : '');
+    return '연습키 ' + (effKeyOf(s) || s.key || '—') + ' · BPM ' + (s.bpm ? s.bpm : '—') + (Number(s.capo) > 0 ? ' · 카포 ' + s.capo : '');
   }
   function openPlayer() {
     var date = getDateKey();
@@ -2134,7 +2438,7 @@
       return;
     }
     PL.date = date; PL.songs = withYt; PL.idx = 0; PL.playing = false; PL.time = 0; PL.dur = 0; PL.state = -1; PL.rate = 1; PL.pendingPlay = false; PL.loop = false;
-    PL.loopSec = (withYt[0].form && withYt[0].form.length) ? withYt[0].form[0] : 'Intro';
+    PL.loopSec = (songFormOf(withYt[0])[0]) || 'Intro';
     document.getElementById('player').hidden = false;
     document.documentElement.classList.add('player-open');
     renderPlayer();
@@ -2149,7 +2453,7 @@
   }
   function plSectionsWithTime(s) {
     var out = [];
-    (s && s.form ? s.form : []).forEach(function (f) {
+    (s ? songFormOf(s) : []).forEach(function (f) {
       if (s.sections && s.sections[f] != null) out.push([f, Number(s.sections[f])]);
     });
     out.sort(function (a, b) { return a[1] - b[1]; });
@@ -2157,7 +2461,7 @@
   }
   function plLoopRange() {
     var s = playerCurrent(); if (!s) return null;
-    var sec = PL.loopSec || ((s.form && s.form.length) ? s.form[0] : '');
+    var sec = PL.loopSec || (songFormOf(s)[0] || '');
     if (!sec) return null;
     var list = plSectionsWithTime(s);
     var start = 0, has = false;
@@ -2211,7 +2515,7 @@
     var s = playerCurrent();
     if (!s) { root.innerHTML = ''; return; }
     var vid = ytId(s.yt);
-    var secs = (s.form && s.form.length) ? s.form : [];
+    var secs = songFormOf(s);
     var curSec = PL.loopSec || (secs[0] || '');
     var secTabs = secs.map(function (f) {
       return '<button type="button" class="cs-sec-tab' + (curSec === f ? ' on' : '') + '" data-act="pl-sec-tab" data-sec="' + esc(f) + '">' + esc(f) + '</button>';
@@ -2228,7 +2532,7 @@
     var queue = PL.songs.map(function (q, i) {
       return '<button type="button" class="cs-qrow' + (i === PL.idx ? ' on' : '') + '" data-act="pl-jump" data-idx="' + i + '">' +
         '<span class="cs-qno">' + (i + 1) + '</span>' +
-        '<span class="cs-qmain"><b>' + esc(q.title) + '</b><small>연습키 ' + esc(q.key || '—') + ' · BPM ' + esc(q.bpm || '—') + '</small></span>' +
+        '<span class="cs-qmain"><b>' + esc(q.title) + '</b><small>연습키 ' + esc(effKeyOf(q) || q.key || '—') + ' · BPM ' + esc(q.bpm || '—') + '</small></span>' +
         '<em class="cs-qstate">' + (i === PL.idx ? '재생 중' : '대기') + '</em></button>';
     }).join('');
     var rateTxt = fmtRate(PL.rate);
@@ -2305,7 +2609,7 @@
     if (idx < 0 || idx >= PL.songs.length) return;
     PL.idx = idx; PL.playing = false; PL.time = 0; PL.dur = 0; PL.state = -1; PL.pendingPlay = !!autoplay;
     var ns = PL.songs[idx];
-    PL.loopSec = (ns.form && ns.form.length) ? ns.form[0] : 'Intro';
+    PL.loopSec = songFormOf(ns)[0] || 'Intro';
     renderPlayer();
     var pl = document.getElementById('player'); if (pl) pl.scrollTop = 0;
   }
@@ -3001,6 +3305,7 @@
             '<div class="cs-kk-songs">' + (parsed.songs.length ? parsed.songs.map(function (s) {
               return '<div class="cs-kk-song"><span class="cs-kk-no">' + s.no + '</span><div class="cs-kk-songmain"><b>' + esc(s.title) + '</b>' +
                 '<div class="cs-kk-chips">' + (s.key ? '<i class="cs-chip blue">Key ' + esc(s.key) + '</i>' : '') + (s.yt ? '<i class="cs-chip yt">YouTube</i>' : '<i class="cs-chip gray">링크 없음</i>') + '</div>' +
+                '<div class="cs-kk-forms">' + formChipsHtml(songFormOf({ title: s.title, ment: s.ment, form: [] })) + '</div>' +
                 (s.ment ? '<small>' + esc(s.ment) + '</small>' : '') + '</div></div>';
             }).join('') : '<div class="cs-dp-none">곡을 찾지 못했어요 — 「1 곡제목 키」 형식으로 적혀 있는지 확인해 주세요.</div>') + '</div>' +
             (parsed.emphasis ? '<div class="cs-kk-em"><b>전체 강조사항</b><p>' + esc(parsed.emphasis) + '</p></div>' : '') +
@@ -3032,7 +3337,7 @@
           emphasis: parsed.emphasis || '', order: order,
           songs: parsed.songs.map(function (s, i) {
             return { id: 'k' + stamp + i + Math.random().toString(36).slice(2, 5), title: s.title, song_key: s.key || '', bpm: '', capo: 0,
-              song_form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], youtube_url: s.yt || '', note: s.ment || '', ment: s.ment || '' };
+              song_form: songFormOf({ title: s.title, ment: s.ment, form: [] }), youtube_url: s.yt || '', note: s.ment || '', ment: s.ment || '' };
           })
         };
         updBtn.disabled = true; updBtn.textContent = '올리는 중…';
@@ -4315,6 +4620,97 @@
       case 'open-print': openPrintSheet(); break;
       case 'copy-kakao': copyText(kakaoSummary(getDateKey()), '카톡 요약을 복사했어요'); break;
 
+      /* ── v4.1 전조 컨트롤 바 ── */
+      case 'tp-step': {
+        var tpSid = el.dataset.id;
+        var tpSg = findSong(getDateKey(), tpSid); if (!tpSg) break;
+        if (!tpSg.key || !parseKeyExpr(tpSg.key)) { toast('키가 비어 있어요 — 수정에서 키를 먼저 골라 주세요'); break; }
+        var tpNext = tpSetOffset(tpSid, tpOffset(tpSid) + Number(el.dataset.d || 0));
+        renderConti();
+        if (!tpNext) toast('원래 키(' + tpSg.key + ')로 돌아왔어요');
+        break;
+      }
+      case 'tp-pick': {
+        var tpBar = el.closest('.tp-bar');
+        var tpGrid = tpBar ? tpBar.querySelector('.tp-grid') : null;
+        if (tpGrid) { tpGrid.hidden = !tpGrid.hidden; el.setAttribute('aria-expanded', String(!tpGrid.hidden)); }
+        break;
+      }
+      case 'tp-set': {
+        var tpSid2 = el.dataset.id;
+        var tpSg2 = findSong(getDateKey(), tpSid2); if (!tpSg2) break;
+        var tpToks = parseKeyExpr(tpSg2.key); if (!tpToks) break;
+        var tpFirst = tpToks.filter(function (t) { return t.note; })[0];
+        var tpPc = pcOfNote(el.dataset.k);
+        if (!tpFirst || tpPc < 0) break;
+        var tpD = ((tpPc - tpFirst.pc) % 12 + 12) % 12; if (tpD > 6) tpD -= 12;
+        tpSetOffset(tpSid2, tpD);
+        renderConti();
+        break;
+      }
+      case 'tp-reset': {
+        var tpSid3 = el.dataset.id;
+        var tpSg3 = findSong(getDateKey(), tpSid3); if (!tpSg3) break;
+        tpClearOffset(tpSid3);
+        renderConti();
+        toast('원래 키(' + (tpSg3.key || '—') + ')로 돌아왔어요');
+        break;
+      }
+      case 'tp-save': {
+        if (!isExec()) { toast('키 저장은 팀장·임원만 할 수 있어요'); break; }
+        if (!cloudOn()) { toast('서버에 연결되면 키를 저장할 수 있어요'); break; }
+        var tpSid4 = el.dataset.id;
+        var tpSg4 = findSong(getDateKey(), tpSid4); if (!tpSg4) break;
+        var tpOff4 = tpOffset(tpSid4);
+        var tpNew4 = transposeKey(tpSg4.key, tpOff4);
+        if (!tpOff4 || !tpNew4) { toast('먼저 −1 / +1 또는 키 선택으로 전조할 키를 골라 주세요'); break; }
+        el.disabled = true;
+        RC().updateSongKey(tpSid4, tpNew4).then(function (ok) {
+          cloudErr();
+          if (!ok) { renderConti(); return; }
+          tpRecordSaved(tpSid4, tpSg4.key, tpNew4);
+          tpClearOffset(tpSid4);
+          renderConti();
+          toast(tpNew4 + ' 키로 저장했어요 — 팀원 화면에도 바로 반영돼요');
+        });
+        break;
+      }
+      case 'tp-restore': {
+        if (!isExec()) { toast('키 변경은 팀장·임원만 할 수 있어요'); break; }
+        if (!cloudOn()) break;
+        var tpSid5 = el.dataset.id;
+        var tpRec = tpSavedFrom()[tpSid5];
+        if (!tpRec || !tpRec.from) break;
+        el.disabled = true;
+        RC().updateSongKey(tpSid5, tpRec.from).then(function (ok) {
+          cloudErr();
+          if (!ok) { renderConti(); return; }
+          tpDropSavedFrom(tpSid5);
+          renderConti();
+          toast('저장 전 키(' + tpRec.from + ')로 되돌렸어요');
+        });
+        break;
+      }
+      case 'tp-code': {
+        var tpSg6 = findSong(getDateKey(), el.dataset.id);
+        if (tpSg6) {
+          var tpEff6 = effKeyOf(tpSg6) || tpSg6.key || '';
+          var tpTok6 = parseKeyExpr(tpEff6);
+          var tpNote6 = tpTok6 ? tpTok6.filter(function (t) { return t.note; })[0] : null;
+          UI.codeKey = tpNote6 ? KEY_NAMES[tpNote6.pc] : '';
+        }
+        UI.mood = 'all';
+        setTab('practice');
+        if (window.RejoicePractice) window.RejoicePractice.open('code');
+        break;
+      }
+      case 'code-key': {
+        UI.codeKey = el.dataset.k || '';
+        if (UI.tab === 'practice' && window.RejoicePractice) window.RejoicePractice.renderCode();
+        else renderConti();
+        break;
+      }
+
       /* ── songs ── */
       case 'song-open': openSongSheet(getDateKey(), el.dataset.id); break;
       case 'song-add': openSongSheet(getDateKey(), null); break;
@@ -4624,6 +5020,8 @@
     getContiDate: getDateKey,
     renderCodeHtml: orderCodeHtml,
     getMood: function () { return UI.mood; },
+    transposeKey: transposeKey, capoRecommend: capoRecommend, songFormOf: songFormOf, effKeyOf: effKeyOf,
+    formChipsHtml: formChipsHtml, tpOffset: tpOffset,
     ui: UI
   };
 
