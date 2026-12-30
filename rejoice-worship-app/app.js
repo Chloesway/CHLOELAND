@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.3 (3단계 권한 · Supabase Auth + RLS + Realtime · 실시간 팀 공지 team_notices) */
+/* REJOICE 찬양팀 2027 — app.js v3.4 (홈 초심플: 다음 일정 + 실시간 팀 공지 · 3단계 권한 · Supabase Auth + RLS + Realtime) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.3.0';
+  var APP_VERSION = '3.4.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -427,7 +427,7 @@
     return upcoming.concat(customUpcoming).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
 
-  /* ── v3.3 홈 팀 공지: 서버(team_notices) + 기기별 개인 확인 체크(localStorage rejoice.v3.noticeDone) ── */
+  /* ── v3.3~ 홈 팀 공지: 서버(team_notices) + 기기별 개인 확인 체크(localStorage rejoice.v3.noticeDone) ── */
   function noticeDoneMap() {
     var o = lsGet(K.noticeDone, null);
     if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
@@ -446,16 +446,8 @@
     return d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '.' + md : md;
   }
   function homeNoticeBlock() {
-    if (!loggedIn()) {
-      return '<div class="sec">' +
-        '<div class="sh"><div><div class="sh-k">ALWAYS · NOTICE</div><div class="sh-t">팀 공지</div></div><div class="sh-r">로그인 후 표시</div></div>' +
-        '<div class="card guest-notice" id="guestNoticeCard">' +
-          '<p class="guest-notice-t">로그인하면 팀 공지를 실시간으로 볼 수 있어요</p>' +
-          '<p class="tiny muted" style="margin:4px 0 10px;line-height:1.5">팀장·임원이 공지를 올리면 모든 팀원 폰에 바로 떠요.</p>' +
-          '<button class="btn gold block" type="button" data-act="open-auth">로그인 · 회원가입</button>' +
-        '</div>' +
-      '</div>';
-    }
+    /* v3.4: 게스트 홈은 상단 로그인 안내 1줄만 — 공지 섹션은 로그인 후에만 표시 */
+    if (!loggedIn()) return '';
     if (!cloudOn()) {
       return '<div class="sec">' +
         '<div class="sh"><div><div class="sh-k">ALWAYS · NOTICE</div><div class="sh-t">팀 공지</div></div></div>' +
@@ -521,30 +513,20 @@
       hero = '<div class="hero"><div class="hero-top"><span class="hero-k">REJOICE 2027</span></div><div class="hero-empty">2027 일정이 모두 지났어요 — 「전체 일정」에서 일정을 확인하거나 내 일정을 추가해 보세요.</div><button class="hero-all" type="button" data-act="open-schedule">' + ICON.calendar + '<span>전체 일정 보기</span><i>→</i></button></div>';
     }
 
-    var guestCard = '';
+    /* v3.4 홈 = 딱 2개: 다음 일정 카드 + 팀 공지 · 확인 체크 (게스트는 상단 로그인 안내 1줄만) */
+    var guestLine = '';
     if (!loggedIn()) {
-      guestCard = '<div class="pad" style="padding-top:12px">' +
-        '<div class="card guest-card"><div class="guest-card-t"><span class="pill p-navy">게스트</span> 연습실 5종은 로그인 없이도 바로 써요</div>' +
-        '<p class="tiny muted" style="margin:5px 0 10px;line-height:1.5">팀 공지 확인 · 팀 콘티 · 기도제목 등록은 로그인 후 이용할 수 있어요.</p>' +
-        '<button class="btn gold block" type="button" data-act="open-auth">팀원 로그인 · 회원가입</button></div>' +
+      guestLine = '<div class="pad" style="padding-top:12px;padding-bottom:0">' +
+        '<div class="guest-line" id="guestLine">' +
+          '<span class="guest-line-t">로그인하면 팀 공지를 볼 수 있어요</span>' +
+          '<button class="btn gold sm" type="button" data-act="open-auth">로그인</button>' +
+        '</div>' +
         '</div>';
     }
 
-    document.getElementById('tab-home').innerHTML = guestCard + hero +
-      '<div class="pad">' +
-        '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">QUICK · 빠른 실행</div><div class="sh-t">바로 꺼내 쓰기</div></div></div>' +
-          '<div class="quick">' +
-            '<button class="qbtn" type="button" data-act="open-library"><span class="qbtn-ic">' + ICON.book + '</span><span class="qbtn-txt"><b>자료실</b><small>교재 4종 · 플레이북</small></span></button>' +
-            '<button class="qbtn gold" type="button" data-act="quick-prayer"><span class="qbtn-ic">' + ICON.pray + '</span><span class="qbtn-txt"><b>이달의 기도제목</b><small>한 달에 한 번 · 함께 기도</small></span></button>' +
-            (isExec() ? '<button class="qbtn" type="button" data-act="quick-food"><span class="qbtn-ic">' + ICON.calc + '</span><span class="qbtn-txt"><b>식비 계산기</b><small>360만 · 43주 · 14명</small></span></button>' : '') +
-            '<button class="qbtn gold" type="button" data-act="quick-code"><span class="qbtn-ic">' + ICON.music + '</span><span class="qbtn-txt"><b>코드 진행 사전</b><small>C · G키 10가지</small></span></button>' +
-            '<button class="qbtn" type="button" data-act="quick-install"><span class="qbtn-ic">' + ICON.install + '</span><span class="qbtn-txt"><b>앱 설치하기</b><small>홈 화면에 추가</small></span></button>' +
-            '<button class="qbtn gold" type="button" data-act="quick-share"><span class="qbtn-ic">' + ICON.share + '</span><span class="qbtn-txt"><b>단톡 공유 문구</b><small>복사해서 붙여넣기</small></span></button>' +
-          '</div>' +
-        '</div>' +
-        homeNoticeBlock() +
-      '</div>';
+    var noticeSec = homeNoticeBlock();
+    document.getElementById('tab-home').innerHTML = guestLine + hero +
+      (noticeSec ? '<div class="pad">' + noticeSec + '</div>' : '');
   }
 
   function addNotice() {
@@ -2021,7 +2003,7 @@
       '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
       '<div class="card" style="padding:13px">' +
         '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.3 — 실시간 팀 공지(팀장·임원이 올리면 모든 팀원 폰에 즉시 · 확인 체크는 기기별) · 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도·확인 체크) · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.4 — 홈은 다음 일정과 실시간 팀 공지(팀장·임원이 올리면 모든 팀원 폰에 즉시 · 확인 체크는 기기별)만 · 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도·확인 체크) · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
       '</div>' +
     '</div>';
 
