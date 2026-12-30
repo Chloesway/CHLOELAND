@@ -776,12 +776,45 @@
   }
 
   /* ───────────────────────── events ───────────────────────── */
+  /* v3.5 iOS 더블탭 확대 방지 — TAP 템포 · 드럼 패드는 pointerdown에서 바로 처리하고,
+     바로 뒤따라오는 click은 중복으로 보고 무시한다 (키보드/보조기술의 click은 그대로 동작). */
+  var FAST_ACTS = { 'm-tap': 1, 'pad-snare': 1, 'pad-kick': 1 };
+  var lastPointerAct = { key: '', ts: 0 };
+  function fireFastAct(el, act) {
+    if (act === 'm-tap') { metroTap(); return; }
+    var ac = unlock();
+    if (act === 'pad-snare') { if (ac) sndSnare(ac.currentTime + 0.005); }
+    else if (act === 'pad-kick') { if (ac) sndKick(ac.currentTime + 0.005); }
+    el.classList.add('hit');
+    setTimeout(function () { el.classList.remove('hit'); }, 110);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-pact]') : null;
+    if (!el) return;
+    var act = el.dataset.pact;
+    if (!FAST_ACTS[act]) return;
+    var root = document.getElementById('tab-practice');
+    if (root && root.hidden) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    lastPointerAct.key = act; lastPointerAct.ts = Date.now();
+    fireFastAct(el, act);
+  });
+  document.addEventListener('dblclick', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-pact="m-tap"],[data-pact="pad-snare"],[data-pact="pad-kick"]') : null;
+    if (el) e.preventDefault();
+  }, { passive: false });
+
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-pact]');
     if (!el) return;
     var root = document.getElementById('tab-practice');
     if (root && root.hidden) return;
     var act = el.dataset.pact, ac;
+    if (FAST_ACTS[act] && lastPointerAct.key === act && (Date.now() - lastPointerAct.ts) < 450) {
+      lastPointerAct.key = ''; lastPointerAct.ts = 0;
+      e.preventDefault();
+      return; /* pointerdown에서 이미 처리됨 — 중복 실행 방지 */
+    }
     switch (act) {
       case 'onboard-ok': S.onboarded = true; save(); render(); break;
       case 'open': open(el.dataset.view); break;

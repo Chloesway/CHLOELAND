@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.4 (홈 초심플: 다음 일정 + 실시간 팀 공지 · 3단계 권한 · Supabase Auth + RLS + Realtime) */
+/* REJOICE 찬양팀 2027 — app.js v3.5 (홈: 다음 일정 → 월간 달력·상세(일정/순서/생일) → 실시간 팀 공지 · 임원/팀원 분리 달력 · 구글 드라이브 순서표·생일 달력 실시간 연동 · 3단계 권한) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.4.0';
+  var APP_VERSION = '3.5.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -195,9 +195,9 @@
   }
 
   /* ───────────────────────── content data ───────────────────────── */
+  /* v3.5: 1/3(오디션·제1차 임원회의) · 1/15(금요 모임 시작)는 Supabase calendar_events(팀원/임원 분리)로 이동 —
+     아래 EVENTS는 2027 연간 일정 중 팀원 전체 공개(읽기 전용) 항목만 남겼다. */
   var EVENTS = [
-    { id: 'ev0103', date: '2027-01-03', title: '제1차 임원회의 · 리조이스 오디션', sub: '오디션 17:30 · 청년부실', kind: 'team', badges: [['팀', 'p-navy']] },
-    { id: 'ev0115', date: '2027-01-15', title: '금요 모임 시작 · 새내기 MT', sub: '1/15~16 · 식비 1주차 (1/15~12/31, 금요일 51회 중 43주)', kind: 'in', badges: [['식비 포함', 'p-gold'], ['새내기 MT', 'p-navy']] },
     { id: 'ev0205', date: '2027-02-05', title: '설 전날 · 식비 제외', sub: '설 연휴 2/6~9', kind: 'out', badges: [['식비 제외', 'p-out']] },
     { id: 'ev0212', date: '2027-02-12', title: '2청 겨울수련회 · 식비 제외', sub: '2/11~13 · 예산수양관', kind: 'out', badges: [['식비 제외', 'p-out'], ['수련회', 'p-navy']] },
     { id: 'ev0219', date: '2027-02-19', title: '1청 겨울수련회 · 식비 제외', sub: '2/18~20 · 문화관', kind: 'out', badges: [['식비 제외', 'p-out'], ['수련회', 'p-navy']] },
@@ -213,7 +213,7 @@
     { id: 'ev0625', date: '2027-06-25', title: '리더수련회 · 식비 제외', sub: '6/25~26', kind: 'out', badges: [['식비 제외', 'p-out']] },
     { id: 'ev0813', date: '2027-08-13', title: '청년부 수련회 · 식비 제외', sub: '8/12~13', kind: 'out', badges: [['식비 제외', 'p-out']] },
     { id: 'ev0910', date: '2027-09-10', title: '팀소풍 · 식비 제외', sub: '9/10~11', kind: 'out', badges: [['식비 제외', 'p-out']] },
-    { id: 'ev1101', date: '2027-11-01', title: '리조이스 특순', sub: '10~11월 중 — 날짜가 정해지면 내 일정에 추가해 두세요', kind: 'team', badges: [['특순', 'p-gold']] },
+    { id: 'ev1101', date: '2027-11-01', title: '리조이스 특순', sub: '10~11월 중 — 날짜가 정해지면 임원이 일정에 올려요', kind: 'team', badges: [['특순', 'p-gold']] },
     { id: 'ev1224', date: '2027-12-24', title: '성탄전야 · 식비 제외', sub: '12/24(금)', kind: 'out', badges: [['식비 제외', 'p-out']] },
     { id: 'ev1225', date: '2027-12-25', title: '성탄예배', sub: '12/25(토)', kind: 'holy', badges: [['절기', 'p-holy']] },
     { id: 'ev1231', date: '2027-12-31', title: '송구영신예배 · 식비 제외', sub: '12/31(금)', kind: 'out', badges: [['식비 제외', 'p-out']] }
@@ -417,14 +417,278 @@
   }
 
   /* ───────────────────────── HOME ───────────────────────── */
+  /* v3.5 일정 원천: ① Supabase calendar_events (member는 RLS가 member만 돌려줌 · exec/leader는 member+exec)
+     ② 2027 연간 일정(팀원 공개 · 읽기 전용) — 날짜순, 같은 날은 팀원 일정 → 임원 전용 순 */
+  function staticEventObjs() {
+    return EVENTS.map(function (e) { return { id: e.id, date: e.date, title: e.title, sub: e.sub || '', kind: e.kind, badges: e.badges.slice(), annual: true, scope: 'member' }; });
+  }
+  function dbEventObjs() {
+    var c = RC();
+    if (!c || !loggedIn() || !cloudOn() || !c.events) return [];
+    return c.events().map(function (e) {
+      return { id: e.id, date: e.event_date, title: e.title, sub: e.detail || '', scope: e.scope, category: e.category, db: true };
+    });
+  }
+  function calEventsFor(dateStr) {
+    var out = [];
+    dbEventObjs().forEach(function (e) { if (e.date === dateStr && e.scope !== 'exec') out.push(e); });
+    staticEventObjs().forEach(function (e) { if (e.date === dateStr) out.push(e); });
+    dbEventObjs().forEach(function (e) { if (e.date === dateStr && e.scope === 'exec') out.push(e); });
+    return out;
+  }
+  function calSortKey(e) { return (e.scope === 'exec' ? 1 : 0); }
   function nextEvents() {
     var today = today0();
-    var upcoming = EVENTS.filter(function (e) { return parseYmd(e.date) >= today; })
-      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    var customUpcoming = LS.sched.custom
-      .map(function (c) { return { id: c.id, date: c.date, title: c.title, sub: '내 일정', kind: 'me', badges: [['내 일정', 'p-me']], custom: true }; })
-      .filter(function (e) { return parseYmd(e.date) >= today; });
-    return upcoming.concat(customUpcoming).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var all = staticEventObjs().concat(dbEventObjs())
+      .filter(function (e) { return parseYmd(e.date) >= today; })
+      .sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        if (calSortKey(a) !== calSortKey(b)) return calSortKey(a) - calSortKey(b);
+        var da = (a.db ? 0 : 1), db2 = (b.db ? 0 : 1);
+        return da - db2;
+      });
+    return all;
+  }
+
+  /* ── v3.5 달력 상태 ── */
+  function RS() { return window.RejoiceSheets || null; }
+  var CAL_MIN = '2027-01', CAL_MAX = '2027-12';
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function ymOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
+  function shiftYm(ym, delta) {
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    var d = new Date(y, m - 1 + delta, 1);
+    return ymOf(d);
+  }
+  function calDefaultMonth() {
+    var ym = ymOf(today0());
+    if (ym < CAL_MIN) return CAL_MIN;
+    if (ym > CAL_MAX) return CAL_MAX;
+    return ym;
+  }
+  function calOrderFor(ds) { var s = RS(); return (s && s.orderFor) ? s.orderFor(ds) : null; }
+  function calBdaysOn(ds) { var s = RS(); return (s && s.birthdaysOn) ? s.birthdaysOn(ds) : []; }
+  function calDefaultDate(ym) {
+    var t = ymd(today0());
+    if (t.slice(0, 7) === ym) return t;
+    var days = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+    var d, ds;
+    for (d = 1; d <= days; d++) {
+      ds = ym + '-' + pad2(d);
+      if (dbEventObjs().some(function (e) { return e.date === ds; }) || EVENTS.some(function (e) { return e.date === ds; })) return ds;
+    }
+    for (d = 1; d <= days; d++) {
+      ds = ym + '-' + pad2(d);
+      if (calBdaysOn(ds).length) return ds;
+    }
+    for (d = 1; d <= days; d++) {
+      ds = ym + '-' + pad2(d);
+      var o = calOrderFor(ds);
+      if (o && !o.none) return ds;
+    }
+    return ym + '-01';
+  }
+  function calEnsureState() {
+    if (!UI.calMonth) UI.calMonth = calDefaultMonth();
+    if (UI.calMonth < CAL_MIN) UI.calMonth = CAL_MIN;
+    if (UI.calMonth > CAL_MAX) UI.calMonth = CAL_MAX;
+    if (!UI.selDate || UI.selDate.slice(0, 7) !== UI.calMonth) { UI.selDate = calDefaultDate(UI.calMonth); UI.selTouched = false; }
+    else if (!UI.selTouched) UI.selDate = calDefaultDate(UI.calMonth);
+  }
+  function fmtHM(ts) {
+    var d = new Date(ts);
+    if (!ts || isNaN(d.getTime())) return '';
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function calRoleLabel() {
+    if (isExec()) return isLeader() ? '임원 달력 · 팀장' : '임원 달력';
+    if (loggedIn()) return '팀원 달력';
+    return '팀원 달력 · 게스트';
+  }
+  var CAL_LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
+  var CAL_CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>';
+  var CAL_CHEV_R = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>';
+
+  function calOrderBlockHtml(ds) {
+    var s = RS();
+    if (!s || !s.hasOrder()) {
+      if (s && s.S && s.S.error && !s.S.loading) return '<div class="ord-empty">순서표를 불러오지 못했어요 — 잠시 뒤 다시 새로고침해 주세요.</div>';
+      return '<div class="ord-empty">순서표를 불러오는 중…</div>';
+    }
+    var o = s.orderFor(ds);
+    if (!o) return '<div class="ord-empty">이 날은 순서표에 배정이 없어요.</div>';
+    if (o.none) {
+      var extra = String(o.note || '').replace(/예배 없음/g, '').replace(/^[\s·\-()]+|[\s·\-()]+$/g, '');
+      return '<div class="ord-none"><b>예배 없음</b>' + (extra ? '<span>' + esc(extra) + '</span>' : '') + '</div>';
+    }
+    var rows = (o.roles || []).map(function (r) {
+      return '<div class="ord-row"><span class="ord-role">' + esc(r.role) + '</span>' +
+        '<span class="ord-names">' + r.names.map(function (n) { return '<span class="ord-name">' + esc(n) + '</span>'; }).join('') + '</span></div>';
+    }).join('');
+    if (!rows) rows = '<div class="ord-empty">' + (o.note ? '아직 순서가 등록되지 않았어요 — ' + esc(o.note) : '아직 이 날 순서가 등록되지 않았어요.') + '</div>';
+    return (o.note ? '<div class="ord-memo">' + esc(o.note) + '</div>' : '') + rows;
+  }
+
+  function calDetailHtml() {
+    calEnsureState();
+    var ds = UI.selDate;
+    var d = parseYmd(ds);
+    var wd = d.getDay() === 0 ? '주일' : WD[d.getDay()] + '요일';
+    var isE = isExec();
+    var canEdit = isE && cloudOn();
+    var evs = calEventsFor(ds);
+    var bds = calBdaysOn(ds);
+
+    var evHtml;
+    if (evs.length) {
+      evHtml = evs.map(function (e) {
+        if (e.db) {
+          var isX = e.scope === 'exec';
+          var badges = [];
+          if (isX) badges.push('<span class="pill p-gold">' + ICON.lock + '임원 전용</span>');
+          else badges.push('<span class="pill p-navy">팀원</span>');
+          if (e.category === 'meeting') badges.push('<span class="pill p-meet">정기모임</span>');
+          if (e.category === 'worship') badges.push('<span class="pill p-soft">예배 · 모임</span>');
+          return '<div class="cev ' + (isX ? 'exec' : 'member') + '" data-ev-id="' + esc(e.id) + '">' +
+            '<div class="cev-main">' +
+              '<div class="cev-title">' + (isX ? '<span class="cev-lock">' + ICON.lock + '</span>' : '') + esc(e.title) + '</div>' +
+              (e.sub ? '<div class="cev-sub">' + esc(e.sub) + '</div>' : '') +
+              '<div class="cev-tags">' + badges.join('') + '</div>' +
+            '</div>' +
+            (canEdit ? '<div class="cev-acts">' +
+              '<button class="mini-btn" type="button" data-act="cal-edit" data-id="' + esc(e.id) + '" aria-label="일정 수정">' + ICON.edit + '</button>' +
+              '<button class="mini-btn" type="button" data-act="cal-del" data-id="' + esc(e.id) + '" aria-label="일정 삭제">' + ICON.trash + '</button>' +
+            '</div>' : '') +
+          '</div>';
+        }
+        var b = (e.badges || []).map(function (x) { return '<span class="pill ' + x[1] + '">' + x[0] + '</span>'; }).join('');
+        return '<div class="cev annual">' +
+          '<div class="cev-main">' +
+            '<div class="cev-title">' + esc(e.title) + '</div>' +
+            (e.sub ? '<div class="cev-sub">' + esc(e.sub) + '</div>' : '') +
+            '<div class="cev-tags"><span class="pill p-soft">2027 연간</span>' + b + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    } else {
+      evHtml = '<div class="cev-empty">이 날은 등록된 일정이 없어요.' + (!loggedIn() ? ' 로그인하면 팀 일정(정기모임·예배 등)도 보여요.' : '') + '</div>';
+    }
+
+    var bdHtml = bds.length ? bds.map(function (b) {
+      return '<div class="bday-card"><span class="bday-emoji">🎂</span><div class="bday-main"><b>' + esc(b.name) + '</b> 님 생일 축하해요!' +
+        (b.info ? '<div class="bday-info">' + esc(b.info) + '</div>' : '') + '</div></div>';
+    }).join('') : '<div class="bday-empty">이 날 생일자는 없어요.</div>';
+
+    return '<div class="cal-detail">' +
+      '<div class="cd-head">' +
+        '<div class="cd-date"><b>' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일</b><span>(' + wd + ')</span>' + (ds === ymd(today0()) ? '<em class="pill p-gold">오늘</em>' : '') + '</div>' +
+        (canEdit ? '<button class="btn sm gold cd-add" type="button" data-act="cal-add">+ 일정 추가</button>' : '') +
+      '</div>' +
+      '<div class="cd-sec">' +
+        '<div class="cd-sec-h"><span class="cd-sec-t">일정</span>' + (evs.length ? '<span class="cd-sec-s">' + evs.length + '건</span>' : '') + '</div>' +
+        '<div class="cd-events">' + evHtml + '</div>' +
+      '</div>' +
+      '<div class="cd-sec">' +
+        '<div class="cd-sec-h"><span class="cd-sec-t">찬양팀 순서</span><span class="cd-sec-s">리조이스 순서정리표(2027)</span></div>' +
+        '<div class="ord-card">' + calOrderBlockHtml(ds) + '</div>' +
+      '</div>' +
+      '<div class="cd-sec cd-bday">' +
+        '<div class="cd-sec-h"><span class="cd-sec-t">🎂 생일</span><span class="cd-sec-s">리조이스 생일 달력(2027)</span></div>' +
+        bdHtml +
+      '</div>' +
+    '</div>';
+  }
+
+  function calendarBlockHtml() {
+    calEnsureState();
+    var ym = UI.calMonth;
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    var isE = isExec();
+    var todayStr = ymd(today0());
+    var s = RS();
+    var bdayMap = (s && s.birthdayDaysOfMonth) ? s.birthdayDaysOfMonth(m) : {};
+
+    var cells = '';
+    ['일', '월', '화', '수', '목', '금', '토'].forEach(function (w, i) {
+      cells += '<div class="cal-wd' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + w + '</div>';
+    });
+    var firstDow = new Date(y, m - 1, 1).getDay();
+    var daysIn = new Date(y, m, 0).getDate();
+    for (var b = 0; b < firstDow; b++) cells += '<div class="cal-day blank" aria-hidden="true"></div>';
+    for (var d = 1; d <= daysIn; d++) {
+      var ds = ym + '-' + pad2(d);
+      var evs = calEventsFor(ds);
+      var hasMember = false, hasExec = false;
+      evs.forEach(function (e) { if (e.scope === 'exec') hasExec = true; else hasMember = true; });
+      var o = calOrderFor(ds);
+      var bd = (bdayMap[d] && bdayMap[d].length) || calBdaysOn(ds).length;
+      var dow = new Date(y, m - 1, d).getDay();
+      var cls = 'cal-day' + (dow === 0 ? ' sun' : (dow === 6 ? ' sat' : '')) + (ds === todayStr ? ' today' : '') + (ds === UI.selDate ? ' sel' : '');
+      var dots = '';
+      if (hasMember) dots += '<i class="cd-dot d-member"></i>';
+      if (hasExec) dots += '<span class="cd-dot d-exec" aria-label="임원 전용 일정">' + CAL_LOCK_SVG + '</span>';
+      if (o) dots += '<i class="cd-dot d-order' + (o.none ? ' none' : '') + '"></i>';
+      if (bd) dots += '<i class="cd-dot d-bday"></i>';
+      cells += '<button class="' + cls + '" type="button" data-act="cal-day" data-date="' + ds + '" aria-label="' + (m) + '월 ' + d + '일' + (ds === UI.selDate ? ' 선택됨' : '') + '" aria-pressed="' + (ds === UI.selDate) + '">' +
+        '<span class="cd-num">' + d + '</span>' +
+        (bd ? '<span class="cd-cake" aria-hidden="true">🎂</span>' : '') +
+        '<span class="cd-dots">' + dots + '</span>' +
+      '</button>';
+    }
+    var tail = (firstDow + daysIn) % 7;
+    if (tail) for (var t = 0; t < 7 - tail; t++) cells += '<div class="cal-day blank" aria-hidden="true"></div>';
+
+    var syncAt = s ? s.lastSyncAt() : 0;
+    var syncTxt;
+    if (s && s.S.loading) syncTxt = '불러오는 중…';
+    else if (syncAt) syncTxt = '마지막 동기화 ' + fmtHM(syncAt) + (s.S.error ? ' · 연결 실패(저장된 자료)' : '');
+    else if (s && s.S.error) syncTxt = '연결 실패 — 저장된 자료 없음';
+    else syncTxt = '아직 동기화 전';
+
+    var legend = '<div class="cal-legend">' +
+      '<span><i class="lg-dot d-member"></i>팀원 일정</span>' +
+      (isE ? '<span><i class="lg-dot d-exec">' + CAL_LOCK_SVG + '</i>임원 전용</span>' : '') +
+      '<span><i class="lg-dot d-order"></i>순서 배정</span>' +
+      '<span><i class="lg-dot d-bday"></i>🎂 생일</span>' +
+    '</div>';
+
+    var prev = shiftYm(ym, -1), next = shiftYm(ym, 1);
+    return '' +
+      '<div class="cal-card">' +
+        '<div class="cal-top">' +
+          '<button class="icon-btn cal-nav" type="button" data-act="cal-prev" aria-label="이전 달"' + (ym <= CAL_MIN ? ' disabled' : '') + '>' + CAL_CHEV_L + '</button>' +
+          '<div class="cal-ym"><b>' + y + '년 ' + m + '월</b><span class="cal-role' + (isE ? ' exec' : '') + '">' + (isE ? ICON.lock : '') + calRoleLabel() + '</span></div>' +
+          '<button class="icon-btn cal-nav" type="button" data-act="cal-next" aria-label="다음 달"' + (ym >= CAL_MAX ? ' disabled' : '') + '>' + CAL_CHEV_R + '</button>' +
+        '</div>' +
+        legend +
+        '<div class="cal-grid" role="grid" aria-label="' + y + '년 ' + m + '월 달력">' + cells + '</div>' +
+        '<div class="cal-sync">' +
+          '<button class="cal-sync-btn" type="button" data-act="cal-sync"' + (s && s.S.loading ? ' disabled' : '') + '>↻ 순서표·생일 새로고침</button>' +
+          '<span class="cal-sync-at" id="calSyncAt">' + syncTxt + '</span>' +
+        '</div>' +
+      '</div>' +
+      calDetailHtml();
+  }
+
+  function homeCalendarHtml() {
+    return '<div class="pad" id="homeCal" style="padding-top:12px;padding-bottom:0">' +
+      '<div class="sec" style="margin-top:0">' +
+        '<div class="sh"><div><div class="sh-k">CALENDAR · 2027</div><div class="sh-t">월간 달력</div></div><div class="sh-r">' + (isExec() ? '임원 달력' : '팀원 달력') + '</div></div>' +
+        calendarBlockHtml() +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderCalendars() {
+    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') && !document.getElementById('sheet').hidden) return;
+    var hc = document.getElementById('homeCal');
+    if (hc) hc.outerHTML = homeCalendarHtml();
+    var sub = document.getElementById('subpage');
+    if (UI.subPage === 'schedule' && sub && !sub.hidden) {
+      var sb = document.getElementById('subBody');
+      if (sb) sb.innerHTML = '<div class="pad" style="padding-top:14px">' + calendarBlockHtml() + '</div>';
+      updateScheduleHead();
+    }
   }
 
   /* ── v3.3~ 홈 팀 공지: 서버(team_notices) + 기기별 개인 확인 체크(localStorage rejoice.v3.noticeDone) ── */
@@ -499,18 +763,18 @@
       var ddLabel = dd === 0 ? 'D-DAY' : 'D-' + dd;
       var nextRows = all.slice(1, 3).map(function (e) {
         var d = daysBetween(today, parseYmd(e.date));
-        return '<div class="hero-next-row"><b>' + fmtMD(e.date) + ' (' + WD[parseYmd(e.date).getDay()] + ')</b><span>' + esc(e.title) + '</span><em>D-' + d + '</em></div>';
+        return '<div class="hero-next-row"><b>' + fmtMD(e.date) + ' (' + WD[parseYmd(e.date).getDay()] + ')</b><span>' + (e.scope === 'exec' ? '🔒 ' : '') + esc(e.title) + '</span><em>D-' + d + '</em></div>';
       }).join('');
       hero = '' +
         '<div class="hero">' +
           '<div class="hero-top"><span class="hero-k">NEXT · 다음 일정</span><span class="hero-dday' + (dd === 0 ? ' today' : '') + '">' + ddLabel + '</span></div>' +
           '<div class="hero-title">' + esc(nx.title) + '</div>' +
-          '<div class="hero-meta">' + fmtFull(nx.date) + (nx.sub ? ' · ' + esc(nx.sub) : '') + '</div>' +
+          '<div class="hero-meta">' + fmtFull(nx.date) + (nx.sub ? ' · ' + esc(nx.sub) : '') + (nx.scope === 'exec' ? ' · 🔒 임원 전용' : '') + '</div>' +
           (nextRows ? '<div class="hero-next">' + nextRows + '</div>' : '') +
-          '<button class="hero-all" type="button" data-act="open-schedule">' + ICON.calendar + '<span>전체 일정 보기</span><i>→</i></button>' +
+          '<button class="hero-all" type="button" data-act="scroll-calendar">' + ICON.calendar + '<span>전체 일정 보기</span><i>→</i></button>' +
         '</div>';
     } else {
-      hero = '<div class="hero"><div class="hero-top"><span class="hero-k">REJOICE 2027</span></div><div class="hero-empty">2027 일정이 모두 지났어요 — 「전체 일정」에서 일정을 확인하거나 내 일정을 추가해 보세요.</div><button class="hero-all" type="button" data-act="open-schedule">' + ICON.calendar + '<span>전체 일정 보기</span><i>→</i></button></div>';
+      hero = '<div class="hero"><div class="hero-top"><span class="hero-k">REJOICE 2027</span></div><div class="hero-empty">2027 일정이 모두 지났어요 — 아래 달력에서 일정을 확인해 보세요.</div><button class="hero-all" type="button" data-act="scroll-calendar">' + ICON.calendar + '<span>전체 일정 보기</span><i>→</i></button></div>';
     }
 
     /* v3.4 홈 = 딱 2개: 다음 일정 카드 + 팀 공지 · 확인 체크 (게스트는 상단 로그인 안내 1줄만) */
@@ -525,8 +789,78 @@
     }
 
     var noticeSec = homeNoticeBlock();
-    document.getElementById('tab-home').innerHTML = guestLine + hero +
+    /* v3.5 홈: (게스트 1줄) → 다음 일정(D-DAY) → 월간 달력 + 선택 날짜 상세 → 팀 공지 · 확인 체크 */
+    document.getElementById('tab-home').innerHTML = guestLine + hero + homeCalendarHtml() +
       (noticeSec ? '<div class="pad">' + noticeSec + '</div>' : '');
+    ensureSheetsLoad();
+  }
+
+  function ensureSheetsLoad() {
+    var s = RS();
+    if (!s || !s.load) return;
+    if (s.S && s.S.loading) return;
+    s.load();
+  }
+
+  /* v3.5 일정 추가 · 수정 시트 (팀장·임원만 · 범위: 팀원 전체 / 임원 전용) */
+  function openEventSheet(ev) {
+    if (!isExec()) { toast('일정은 팀장·임원만 추가·수정할 수 있어요'); return; }
+    if (!cloudOn()) { toast('일정 서버에 연결되면 추가할 수 있어요'); return; }
+    var isEdit = !!ev;
+    var defDate = ev ? String(ev.event_date) : (UI.selDate || ymd(today0()));
+    var scope = ev ? (ev.scope === 'exec' ? 'exec' : 'member') : 'member';
+    var html = '<label class="field-lbl" for="evDate">날짜</label><input class="sheet-inp" id="evDate" type="date" value="' + esc(defDate) + '">' +
+      '<label class="field-lbl">일정 범위</label>' +
+      '<div class="ev-scope" id="evScope">' +
+        '<button type="button" class="ev-scope-btn' + (scope === 'member' ? ' on' : '') + '" data-scope="member"><b>팀원 전체</b><small>팀원 모두 볼 수 있어요</small></button>' +
+        '<button type="button" class="ev-scope-btn gold' + (scope === 'exec' ? ' on' : '') + '" data-scope="exec"><b>' + ICON.lock + '임원 전용</b><small>팀장·임원만 볼 수 있어요</small></button>' +
+      '</div>' +
+      '<label class="field-lbl" for="evTitle">일정 이름</label><input class="sheet-inp" id="evTitle" type="text" maxlength="120" placeholder="예: 리조이스 정기모임" value="' + esc(ev ? ev.title : '') + '">' +
+      '<label class="field-lbl" for="evDetail">상세 메모 (선택)</label><input class="sheet-inp" id="evDetail" type="text" maxlength="400" placeholder="예: 17:30 · 청년부실" value="' + esc(ev ? (ev.detail || '') : '') + '">' +
+      (isEdit ? '<button class="btn ghost block ev-del-btn" type="button" id="evDel">' + ICON.trash + '이 일정 삭제</button>' : '') +
+      '<div class="sheet-acts"><button class="btn ghost" type="button" id="evCancel">취소</button><button class="btn gold" type="button" id="evSave">' + (isEdit ? '수정 저장' : '일정 추가') + '</button></div>';
+    openSheet(isEdit ? '일정 수정' : '일정 추가', html, function (body) {
+      var curScope = scope;
+      var btns = body.querySelectorAll('.ev-scope-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].addEventListener('click', function () {
+          curScope = this.dataset.scope;
+          for (var j = 0; j < btns.length; j++) btns[j].classList.toggle('on', btns[j] === this);
+        });
+      }
+      body.querySelector('#evCancel').addEventListener('click', closeSheet);
+      body.querySelector('#evSave').addEventListener('click', function () {
+        var date = body.querySelector('#evDate').value;
+        var title = body.querySelector('#evTitle').value.trim();
+        var detail = body.querySelector('#evDetail').value.trim();
+        if (!date) { toast('날짜를 골라 주세요'); return; }
+        if (!title) { toast('일정 이름을 적어 주세요'); body.querySelector('#evTitle').focus(); return; }
+        var cat;
+        if (curScope === 'exec') cat = 'exec';
+        else if (isEdit && ev.category && ev.category !== 'exec') cat = ev.category;
+        else cat = (title.indexOf('정기모임') >= 0) ? 'meeting' : 'general';
+        var payload = { event_date: date, title: title, detail: detail, scope: curScope, category: cat };
+        var pro = isEdit ? RC().updateCalendarEvent(ev.id, payload) : RC().addCalendarEvent(payload);
+        pro.then(function (ok) {
+          cloudErr();
+          if (ok) {
+            closeSheet();
+            UI.selDate = date;
+            UI.selTouched = true;
+            UI.calMonth = date.slice(0, 7);
+            renderCalendars();
+            toast(isEdit ? '일정을 수정했어요' : '일정을 추가했어요 — 모든 기기에 반영돼요');
+          }
+        });
+      });
+      var del = body.querySelector('#evDel');
+      if (del) del.addEventListener('click', function () {
+        RC().deleteCalendarEvent(ev.id).then(function (ok) {
+          cloudErr();
+          if (ok) { closeSheet(); renderCalendars(); toast('일정을 삭제했어요'); }
+        });
+      });
+    });
   }
 
   function addNotice() {
@@ -1544,10 +1878,15 @@
     if (meta && s) meta.textContent = (s.key ? 'Key ' + s.key + ' · ' : '') + (s.bpm ? '♩' + s.bpm : '') + ' · ' + fmtSec(PL.time) + ' / ' + (PL.dur ? fmtSec(PL.dur) : '--:--');
   }, 1000);
 
-  /* ───────────────────────── SCHEDULE (별도 화면) ───────────────────────── */
+  /* ───────────────────────── SCHEDULE (일정 · v3.5 월간 달력 전체 화면) ───────────────────────── */
+  function updateScheduleHead() {
+    var t = document.getElementById('subTitle');
+    var r = document.getElementById('subRight');
+    if (t) t.textContent = '2027 일정';
+    if (r) r.textContent = isExec() ? '임원 달력' : '팀원 달력';
+  }
   function openSchedule() {
-    document.getElementById('subTitle').textContent = '2027 일정';
-    document.getElementById('subRight').textContent = '확정 일정 기준';
+    UI.subPage = 'schedule';
     document.getElementById('subpage').hidden = false;
     renderSchedule();
   }
@@ -1556,69 +1895,9 @@
   function renderSchedule() {
     var host = document.getElementById('subBody');
     if (!host) return;
-    var months = [['all', '전체']];
-    for (var m = 1; m <= 12; m++) months.push([String(m), m + '월']);
-    var chips = '<div class="chips" style="margin-top:14px">' + months.map(function (mo) {
-      return '<button type="button" class="chip' + (UI.month === mo[0] ? ' on' : '') + '" data-month="' + mo[0] + '">' + mo[1] + '</button>';
-    }).join('') + '</div>';
-
-    var all = EVENTS.map(function (e) { return { id: e.id, date: e.date, title: e.title, sub: e.sub, kind: e.kind, badges: e.badges.slice(), custom: false }; })
-      .concat(LS.sched.custom.map(function (c) { return { id: c.id, date: c.date, title: c.title, sub: '내 일정', kind: 'me', badges: [['내 일정', 'p-me']], custom: true }; }))
-      .filter(function (e) { return UI.month === 'all' || parseInt(e.date.slice(5, 7), 10) === parseInt(UI.month, 10); })
-      .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
-
-    var html = '';
-    var lastMonth = '';
-    all.forEach(function (e) {
-      var mo = e.date.slice(5, 7);
-      if (UI.month === 'all' && mo !== lastMonth) {
-        html += '<div class="month-h"><span>' + parseInt(mo, 10) + '월</span></div>';
-        lastMonth = mo;
-      }
-      var d = parseYmd(e.date);
-      var done = !!LS.sched.checks[e.id];
-      var b = e.badges.map(function (x) { return '<span class="pill ' + x[1] + '">' + x[0] + '</span>'; }).join('');
-      html += '<div class="tl-item ' + e.kind + '">' +
-        '<div class="tl-dot"></div>' +
-        '<div class="tl-date"><b>' + fmtMD(e.date) + '</b><span>' + WD[d.getDay()] + '요일</span></div>' +
-        '<div class="tl-card' + (done ? ' done' : '') + '">' +
-          '<div class="tl-body"><div class="tl-title">' + esc(e.title) + '</div>' + (e.sub ? '<div class="tl-sub">' + esc(e.sub) + '</div>' : '') + '<div class="tl-badges">' + b + '</div></div>' +
-          (e.custom
-            ? '<button class="mini-btn" type="button" data-act="sched-del" data-id="' + e.id + '" aria-label="내 일정 삭제">' + ICON.trash + '</button>'
-            : '<button class="ck gold' + (done ? ' on' : '') + '" type="button" data-act="sched-toggle" data-id="' + e.id + '" aria-label="완료 체크">' + ICON.check + '</button>') +
-        '</div>' +
-      '</div>';
-    });
-    if (!html) html = '<div class="empty-note" style="padding:26px 0">이 달에는 올린 일정이 없어요.</div>';
-
-    var excluded = EXCLUDED.map(function (x) {
-      return '<div class="ex-row"><b>' + x[0] + '</b><span>' + x[1] + (x[2] ? ' <em>' + x[2] + '</em>' : '') + '</span><i class="pill p-out">제외</i></div>';
-    }).join('');
-    var mweeks = MONTH_WEEKS.map(function (n, i) { return '<div><b>' + n + '</b><span>' + (i + 1) + '월</span></div>'; }).join('');
-
-    host.innerHTML = '' +
-      '<div class="sumstrip" style="margin-top:14px">' +
-        '<div><b>43주</b><span>금요 모임</span></div>' +
-        '<div><b>8회</b><span>식비 제외</span></div>' +
-        '<div><b>3/26</b><span>성금요일 포함</span></div>' +
-      '</div>' +
-      '<div class="pad">' +
-        chips +
-        '<div class="row-between" style="margin-top:12px">' +
-          '<span class="small muted" style="font-weight:600">체크하면 완료로 바뀌어요</span>' +
-          '<button class="btn sm gold" type="button" data-act="sched-add">+ 내 일정</button>' +
-        '</div>' +
-        '<div class="tl" style="margin-top:10px">' + html + '</div>' +
-        '<details class="acc" style="margin-top:16px">' +
-          '<summary><span><b>제외 8회 · 월별 진행 주수</b><em>51회 − 8회 = 43주</em></span><i></i></summary>' +
-          '<div class="acc-body">' +
-            excluded +
-            '<div class="keep-note"><b>포함 유지</b> — MT 전부(1/15 새내기 · 2/26 리더십 · 4/9 2청팀) · 3/26 성금요일 포함(3월 4회)</div>' +
-            '<div class="mdays">' + mweeks + '</div>' +
-          '</div>' +
-        '</details>' +
-        '<div class="card" style="margin-top:10px;padding:12px 13px"><span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5"><b>월례회</b> — 매월 마지막 주 주일 (운영 여부 확정 필요) · 분기별 활동보고는 월례회 때 보고</span></div>' +
-      '</div>';
+    updateScheduleHead();
+    host.innerHTML = '<div class="pad" style="padding-top:14px">' + calendarBlockHtml() + '</div>';
+    ensureSheetsLoad();
   }
 
   /* ───────────────────────── LIBRARY ───────────────────────── */
@@ -2003,7 +2282,7 @@
       '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
       '<div class="card" style="padding:13px">' +
         '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.4 — 홈은 다음 일정과 실시간 팀 공지(팀장·임원이 올리면 모든 팀원 폰에 즉시 · 확인 체크는 기기별)만 · 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도·확인 체크) · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.5 — 홈: 다음 일정 → 월간 달력(날짜를 누르면 그날 일정 · 찬양팀 순서 · 🎂 생일) → 실시간 팀 공지 · 임원/팀원 분리 달력(임원 전용 일정은 팀장·임원만 · 서버 RLS로 차단) · 구글 드라이브 「리조이스 순서정리표(2027)」「생일 달력(2027)」 실시간 연동 · 매달 마지막 주 주일 정기모임 · 홈 화면 앱(standalone) 스플래시/아이콘 · 3단계 권한 · 기도제목 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실</p>' +
       '</div>' +
     '</div>';
 
@@ -2465,7 +2744,6 @@
       else renderConti();
       return;
     }
-    if (el.dataset.month) { UI.month = el.dataset.month; renderSchedule(); return; }
 
     switch (act) {
       /* ── home notices (v3.3 실시간 팀 공지) ── */
@@ -2494,6 +2772,62 @@
 
       /* ── quick actions ── */
       case 'open-schedule': openSchedule(); break;
+      case 'scroll-calendar': {
+        var hc = document.getElementById('homeCal');
+        if (UI.tab !== 'home') setTab('home');
+        setTimeout(function () {
+          var elc = document.getElementById('homeCal');
+          if (elc) elc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+        ensureSheetsLoad();
+        break;
+      }
+
+      /* ── v3.5 월간 달력 ── */
+      case 'cal-prev': {
+        calEnsureState();
+        var pm = shiftYm(UI.calMonth, -1);
+        if (pm < CAL_MIN) break;
+        UI.calMonth = pm; UI.selDate = null; UI.selTouched = false; renderCalendars(); break;
+      }
+      case 'cal-next': {
+        calEnsureState();
+        var nm = shiftYm(UI.calMonth, 1);
+        if (nm > CAL_MAX) break;
+        UI.calMonth = nm; UI.selDate = null; UI.selTouched = false; renderCalendars(); break;
+      }
+      case 'cal-day': {
+        var cd = el.dataset.date;
+        if (!cd) break;
+        UI.selDate = cd; UI.calMonth = cd.slice(0, 7); UI.selTouched = true;
+        renderCalendars(); break;
+      }
+      case 'cal-sync': {
+        var srs = RS();
+        if (!srs || !srs.refresh) break;
+        renderCalendars();
+        srs.refresh().then(function (ok) {
+          cloudErr();
+          renderCalendars();
+          if (ok) toast('순서표·생일을 새로 불러왔어요');
+          else toast('시트에 연결하지 못했어요 — 저장된 자료를 보여줘요');
+        });
+        break;
+      }
+      case 'cal-add': openEventSheet(null); break;
+      case 'cal-edit': {
+        if (!isExec()) { toast('일정은 팀장·임원만 수정할 수 있어요'); break; }
+        if (!cloudOn()) break;
+        var cev = RC().eventById(el.dataset.id);
+        if (!cev) { toast('일정을 찾을 수 없어요. 새로고침해 주세요'); break; }
+        openEventSheet(cev); break;
+      }
+      case 'cal-del': {
+        if (!isExec()) { toast('일정은 팀장·임원만 삭제할 수 있어요'); break; }
+        if (!cloudOn()) break;
+        RC().deleteCalendarEvent(el.dataset.id).then(function (ok) { cloudErr(); if (ok) { renderCalendars(); toast('일정을 삭제했어요'); } });
+        break;
+      }
       case 'quick-install': setTab('ops'); setTimeout(function () { var el2 = document.getElementById('installSec'); if (el2) el2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); break;
       case 'quick-code':
         setTab('practice');
@@ -2637,35 +2971,6 @@
         break;
       }
 
-      /* ── schedule ── */
-      case 'sched-toggle': { var sid = el.dataset.id; LS.sched.checks[sid] = !LS.sched.checks[sid]; lsSet(K.sched, LS.sched); renderSchedule(); break; }
-      case 'sched-del': { LS.sched.custom = LS.sched.custom.filter(function (c) { return c.id !== el.dataset.id; }); lsSet(K.sched, LS.sched); renderSchedule(); toast('내 일정을 지웠어요'); break; }
-      case 'sched-add': {
-        var defDate = ymd(today0());
-        var html = '<label class="field-lbl" for="nsDate">날짜</label><input class="sheet-inp" id="nsDate" type="date" value="' + defDate + '">' +
-          '<label class="field-lbl" for="nsTitle">일정 이름</label><input class="sheet-inp" id="nsTitle" type="text" placeholder="예: 리허설 · 특송 연습" maxlength="80">' +
-          '<div class="sheet-acts"><button class="btn ghost" type="button" id="nsCancel">취소</button><button class="btn gold" type="button" id="nsSave">추가</button></div>';
-        openSheet('내 일정 추가', html, function (body) {
-          var titleInp = body.querySelector('#nsTitle');
-          body.querySelector('#nsCancel').addEventListener('click', closeSheet);
-          body.querySelector('#nsSave').addEventListener('click', function () {
-            var d = body.querySelector('#nsDate').value;
-            var t = titleInp.value.trim();
-            if (!d) { toast('날짜를 골라 주세요'); return; }
-            if (!t) { toast('일정 이름을 적어 주세요'); titleInp.focus(); return; }
-            LS.sched.custom.push({ id: uid(), date: d, title: t });
-            lsSet(K.sched, LS.sched);
-            closeSheet();
-            var mo = String(parseInt(d.slice(5, 7), 10));
-            if (UI.month !== 'all' && UI.month !== mo) UI.month = 'all';
-            renderSchedule();
-            toast('내 일정을 추가했어요');
-          });
-          titleInp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); body.querySelector('#nsSave').click(); } });
-        });
-        break;
-      }
-
       /* ── library ── */
       case 'res-edit': {
         var rk = el.dataset.res;
@@ -2800,10 +3105,12 @@
       }
     }
     var ae = document.activeElement;
-    var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && document.getElementById('sheet').hidden;
+    var sheetNow = document.getElementById('sheet');
+    var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && sheetNow.hidden && !sheetNow.contains(ae);
     if (typing) return;
     if (!document.getElementById('player').hidden) return;
     renderAll();
+    if (UI.subPage === 'schedule' && !document.getElementById('subpage').hidden) renderSchedule();
   }
 
   renderAuthBar();
@@ -2813,6 +3120,10 @@
   renderLibrary();
   renderOps();
   setTab('home');
+  if (window.RejoiceSheets) {
+    window.RejoiceSheets.onChange(function () { renderCalendars(); });
+    ensureSheetsLoad();
+  }
   if (window.RejoiceCloud) {
     window.RejoiceCloud.onChange(cloudChanged);
     window.RejoiceCloud.init();

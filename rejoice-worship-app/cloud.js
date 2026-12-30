@@ -1,6 +1,7 @@
-/* REJOICE 찬양팀 2027 — cloud.js v3.3
+/* REJOICE 찬양팀 2027 — cloud.js v3.5
    Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화
-   v3.3: team_notices(실시간 팀 공지 — 읽기 authenticated 전원 · 쓰기 leader/exec) */
+   v3.3: team_notices(실시간 팀 공지 — 읽기 authenticated 전원 · 쓰기 leader/exec)
+   v3.5: calendar_events(임원/팀원 분리 달력 — member는 scope='member'만 조회 · exec/leader는 member+exec · 쓰기는 exec/leader만) */
 (function () {
   'use strict';
 
@@ -36,7 +37,8 @@
     prayers: [],           /* 현재 prayerMonth 공개 기도제목 */
     prayerAmens: [],       /* [{prayer_id,user_id}] 현재 prayerMonth */
     execPrayers: [],       /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
-    notices: []            /* team_notices: 팀 전체 실시간 공지 (고정·최신순 정렬은 notices()에서) */
+    notices: [],           /* team_notices: 팀 전체 실시간 공지 (고정·최신순 정렬은 notices()에서) */
+    events: []             /* calendar_events (v3.5): member는 scope='member'만 · exec는 member+exec 전부 */
   };
 
   var listeners = [];
@@ -120,6 +122,23 @@
     });
   }
 
+  /* 달력 일정 (calendar_events · v3.5): 날짜순 → 팀원 일정 먼저 → 임원 전용 */
+  function events() {
+    return (D.events || []).slice().sort(function (a, b) {
+      return String(a.event_date).localeCompare(String(b.event_date)) ||
+        ((a.scope === 'exec' ? 1 : 0) - (b.scope === 'exec' ? 1 : 0)) ||
+        String(a.created_at || '').localeCompare(String(b.created_at || ''));
+    });
+  }
+  function eventsFor(date) {
+    return events().filter(function (e) { return e.event_date === date; });
+  }
+  function eventById(id) {
+    var list = D.events || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
   /* 실시간 동기화 시작 시각 */
   function lastSync() { return S.lastSyncAt; }
 
@@ -128,7 +147,7 @@
     D.contis = {}; D.songs = {}; D.myChecks = {}; D.allChecks = []; D.comments = {};
     D.profiles = []; D.execDocs = []; D.budget = [];
     D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
-    D.notices = [];
+    D.notices = []; D.events = [];
   }
 
   function groupSongs(rows) {
@@ -167,7 +186,8 @@
         client.from('conti_songs').select('*'),
         client.from('practice_checks').select('*'),
         client.from('conti_comments').select('*'),
-        client.from('team_notices').select('*')
+        client.from('team_notices').select('*'),
+        client.from('calendar_events').select('*').order('event_date', { ascending: true })
       ];
       var res = await Promise.all(jobs);
       for (var i = 0; i < res.length; i++) {
@@ -180,6 +200,7 @@
       var checkRows = res[3].data || [];
       var commentRows = res[4].data || [];
       var noticeRows = res[5].data || [];
+      var eventRows = res[6].data || [];
 
       D.profiles = profRows;
       var me = null;
@@ -192,6 +213,7 @@
       D.songs = groupSongs(songRows);
       D.comments = groupComments(commentRows);
       D.notices = noticeRows;
+      D.events = eventRows;
       D.allChecks = checkRows;
       D.myChecks = {};
       checkRows.forEach(function (r) { if (r.user_id === uid && r.completed) D.myChecks[r.song_id] = true; });
@@ -466,6 +488,81 @@
     return true;
   }
 
+  /* ── 달력 일정 (calendar_events · v3.5) ── */
+  function calErr(e) {
+    var m = (e && e.message) ? e.message : String(e);
+    if ((e && (e.code === '42501' || e.code === 'PGRST301')) || /row-level security|permission denied/i.test(m)) {
+      return '일정은 팀장·임원만 추가·수정·삭제할 수 있어요';
+    }
+    if (/Failed to fetch|NetworkError/i.test(m)) return '인터넷 연결을 확인해 주세요';
+    if (/duplicate key|23505/i.test(m)) return '같은 일정이 이미 있어요';
+    return '오류: ' + m;
+  }
+  function calGuard() {
+    if (!S.user) { setErr('로그인 후 이용할 수 있어요'); return false; }
+    if (!isExec()) { setErr('일정은 팀장·임원만 추가·수정·삭제할 수 있어요'); return false; }
+    return true;
+  }
+  function cleanEvent(ev) {
+    var title = String(ev.title == null ? '' : ev.title).trim();
+    var detail = String(ev.detail == null ? '' : ev.detail).trim();
+    var scope = ev.scope === 'exec' ? 'exec' : 'member';
+    var date = String(ev.event_date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setErr('날짜를 골라 주세요'); return null; }
+    if (!title) { setErr('일정 이름을 적어 주세요'); return null; }
+    if (title.length > 120) { setErr('일정 이름은 120자까지 쓸 수 있어요'); return null; }
+    if (detail.length > 400) { setErr('상세 메모는 400자까지 쓸 수 있어요'); return null; }
+    var cat = ev.category;
+    if (['general', 'meeting', 'worship', 'exec'].indexOf(cat) < 0) cat = (scope === 'exec' ? 'exec' : 'general');
+    if (scope === 'exec') cat = 'exec';
+    else if (cat === 'exec') cat = 'general';
+    return { event_date: date, title: title, detail: detail, scope: scope, category: cat };
+  }
+  async function loadEvents() {
+    if (!client || !S.user) return;
+    var r = await client.from('calendar_events').select('*').order('event_date', { ascending: true });
+    if (r.error) throw r.error;
+    D.events = r.data || [];
+  }
+  async function addCalendarEvent(ev) {
+    if (!calGuard()) return null;
+    var row = cleanEvent(ev || {});
+    if (!row) return null;
+    row.created_by = S.user.id;
+    var r = await client.from('calendar_events').insert(row).select();
+    if (r.error) { setErr(calErr(r.error)); return null; }
+    try { await loadEvents(); } catch (e) { setErr(calErr(e)); return null; }
+    notify();
+    return (r.data && r.data[0]) || true;
+  }
+  async function updateCalendarEvent(id, patch) {
+    if (!calGuard()) return false;
+    var cur = eventById(id);
+    if (!cur) { setErr('일정을 찾을 수 없어요. 새로고침해 주세요'); return false; }
+    var merged = {
+      event_date: patch && patch.event_date != null ? patch.event_date : cur.event_date,
+      title: patch && patch.title != null ? patch.title : cur.title,
+      detail: patch && patch.detail != null ? patch.detail : cur.detail,
+      scope: patch && patch.scope != null ? patch.scope : cur.scope,
+      category: patch && patch.category != null ? patch.category : cur.category
+    };
+    var row = cleanEvent(merged);
+    if (!row) return false;
+    var r = await client.from('calendar_events').update(row).eq('id', id);
+    if (r.error) { setErr(calErr(r.error)); return false; }
+    try { await loadEvents(); } catch (e) { setErr(calErr(e)); return false; }
+    notify();
+    return true;
+  }
+  async function deleteCalendarEvent(id) {
+    if (!calGuard()) return false;
+    var r = await client.from('calendar_events').delete().eq('id', id);
+    if (r.error) { setErr(calErr(r.error)); return false; }
+    try { await loadEvents(); } catch (e) { setErr(calErr(e)); return false; }
+    notify();
+    return true;
+  }
+
   /* ── 임원 노트 (exec_notes) ── */
   async function saveExecDoc(doc) {
     if (!isExec()) return false;
@@ -652,6 +749,7 @@
   }
 
   var channel = null;
+  var calChannel = null;
   var resubTimer = null;
   async function syncRealtimeAuth() {
     try {
@@ -685,6 +783,21 @@
         }
       }
     });
+    openCalendarChannel();
+  }
+
+  /* v3.5 calendar_events 전용 채널 — SELECT RLS에 is_exec()가 들어가므로 메인 채널과 분리한다.
+     (실서버 검증: member는 scope='member' 이벤트만 수신 · exec 일정은 전달되지 않음 · 메인 채널 이벤트에 영향 없음) */
+  async function openCalendarChannel() {
+    if (!client || !S.user) return;
+    if (calChannel) { try { client.removeChannel(calChannel); } catch (e) {} calChannel = null; }
+    var ch = client.channel('rejoice-v3-cal');
+    calChannel = ch;
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, function (payload) {
+      S.events = (S.events || 0) + 1; S.lastEvent = 'calendar_events:' + (payload && payload.eventType);
+      scheduleSync();
+    });
+    ch.subscribe(function (status) { S.calChannelStatus = status; });
   }
 
   /* ───────────── init ───────────── */
@@ -710,6 +823,7 @@
         if (!S.user) {
           S.role = 'guest'; S.profile = null; S.ready = false; clearData();
           if (channel) { try { client.removeChannel(channel); } catch (e) {} channel = null; }
+          if (calChannel) { try { client.removeChannel(calChannel); } catch (e) {} calChannel = null; }
           notify();
         } else {
           (async function () {
@@ -752,18 +866,20 @@
     /* data */
     contiDates: contiDates, contiRow: contiRow, contiFor: contiFor, songsFor: songsFor, commentsFor: commentsFor,
     myCheckCount: myCheckCount, myPrayer: myPrayer, myExecPrayer: myExecPrayer, amensFor: amensFor,
-    notices: notices,
+    notices: notices, events: events, eventsFor: eventsFor, eventById: eventById,
     /* mutations */
     ensureConti: ensureConti, saveOrder: saveOrder, updateContiMeta: updateContiMeta,
     upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections,
     setCheck: setCheck, addComment: addComment, deleteComment: deleteComment,
     setRole: setRole, updateMyProfile: updateMyProfile,
     addNotice: addNotice, updateNotice: updateNotice, toggleNoticePin: toggleNoticePin, deleteNotice: deleteNotice,
+    addCalendarEvent: addCalendarEvent, updateCalendarEvent: updateCalendarEvent, deleteCalendarEvent: deleteCalendarEvent,
     saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,
     addBudgetItem: addBudgetItem, deleteBudgetItem: deleteBudgetItem,
     loadPrayers: loadPrayers, savePrayer: savePrayer, deletePrayer: deletePrayer,
     saveExecPrayer: saveExecPrayer, deleteExecPrayer: deleteExecPrayer, toggleAmen: toggleAmen,
     getChannel: function () { return channel; },
+    getCalendarChannel: function () { return calChannel; },
     /* auth */
     signIn: signIn, signUp: signUp, signOut: signOut,
     clearError: clearError,

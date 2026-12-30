@@ -1,11 +1,12 @@
-/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache) v3.4.0 */
-const CACHE = 'rejoice-v3.4.0';
+/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache) v3.5.0 */
+const CACHE = 'rejoice-v3.5.0';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './cloud.js',
+  './sheets.js',
   './practice.js',
   './supabase-config.js',
   './vendor/supabase.js',
@@ -18,6 +19,10 @@ const ASSETS = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon-180.png',
   './icons/favicon-64.png',
+  './icons/apple-splash-1170x2532.png',
+  './icons/apple-splash-1179x2556.png',
+  './icons/apple-splash-1284x2778.png',
+  './icons/apple-splash-1290x2796.png',
   './assets/logo-gold.svg',
   './assets/qr.png'
 ];

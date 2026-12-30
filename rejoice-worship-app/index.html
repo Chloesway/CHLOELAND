@@ -2,20 +2,24 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>REJOICE 찬양팀 2027</title>
-<meta name="description" content="REJOICE 찬양팀 2027 — 실시간 팀 공지(팀장·임원만 수정)·3단계 권한(팀장 총괄·임원·팀원 기도전용)·실시간 콘티 동기화, 기도제목, 연습실(메트로놈·튜너·건반·코드표·드럼), 송리스트 카드, 2027 일정, 자료실, 앱 설치 안내.">
-<meta name="theme-color" content="#0F1D36">
+<meta name="description" content="REJOICE 찬양팀 2027 — 홈 월간 달력(날짜를 누르면 그날 일정·찬양팀 순서·생일), 임원/팀원 분리 일정, 구글 드라이브 순서정리표·생일 달력 실시간 연동, 실시간 팀 공지, 콘티, 연습실(메트로놈·튜너·건반·코드표·드럼), 기도제목, 자료실, 앱 설치 안내.">
+<meta name="theme-color" content="#0A2C59">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="REJOICE">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-startup-image" href="icons/apple-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/apple-splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/apple-splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="icons/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
 <link rel="preload" href="fonts/Pretendard-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=3.4.0">
+<link rel="stylesheet" href="styles.css?v=3.5.0">
 </head>
 <body>
 <div class="app" id="app">
@@ -110,8 +114,9 @@
 
 <script src="supabase-config.js" defer></script>
 <script src="vendor/supabase.js" defer></script>
-<script src="cloud.js?v=3.4.0" defer></script>
-<script src="app.js?v=3.4.0" defer></script>
-<script src="practice.js" defer></script>
+<script src="cloud.js?v=3.5.0" defer></script>
+<script src="sheets.js?v=3.5.0" defer></script>
+<script src="app.js?v=3.5.0" defer></script>
+<script src="practice.js?v=3.5.0" defer></script>
 </body>
 </html>
