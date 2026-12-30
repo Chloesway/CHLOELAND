@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.2 (3단계 권한 · Supabase Auth + RLS + Realtime · 상시 공지 중심) */
+/* REJOICE 찬양팀 2027 — app.js v3.3 (3단계 권한 · Supabase Auth + RLS + Realtime · 실시간 팀 공지 team_notices) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.2.0';
+  var APP_VERSION = '3.3.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -16,7 +16,8 @@
     songs: 'rejoice.v2.songs',
     memos: 'rejoice.v2.memos',
     meta: 'rejoice.v2.meta',
-    autoBackup: 'rejoice.v2.autoBackup'
+    autoBackup: 'rejoice.v2.autoBackup',
+    noticeDone: 'rejoice.v3.noticeDone'
   };
   var K1 = {
     notices: 'rejoice.v1.notices',
@@ -426,6 +427,75 @@
     return upcoming.concat(customUpcoming).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
 
+  /* ── v3.3 홈 팀 공지: 서버(team_notices) + 기기별 개인 확인 체크(localStorage rejoice.v3.noticeDone) ── */
+  function noticeDoneMap() {
+    var o = lsGet(K.noticeDone, null);
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    return o;
+  }
+  function noticeDoneToggle(id) {
+    var o = noticeDoneMap();
+    if (o[id]) delete o[id]; else o[id] = Date.now();
+    lsSet(K.noticeDone, o);
+  }
+  function noticeDateLabel(iso) {
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    var now = new Date();
+    var md = (d.getMonth() + 1) + '.' + d.getDate();
+    return d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '.' + md : md;
+  }
+  function homeNoticeBlock() {
+    if (!loggedIn()) {
+      return '<div class="sec">' +
+        '<div class="sh"><div><div class="sh-k">ALWAYS · NOTICE</div><div class="sh-t">팀 공지</div></div><div class="sh-r">로그인 후 표시</div></div>' +
+        '<div class="card guest-notice" id="guestNoticeCard">' +
+          '<p class="guest-notice-t">로그인하면 팀 공지를 실시간으로 볼 수 있어요</p>' +
+          '<p class="tiny muted" style="margin:4px 0 10px;line-height:1.5">팀장·임원이 공지를 올리면 모든 팀원 폰에 바로 떠요.</p>' +
+          '<button class="btn gold block" type="button" data-act="open-auth">로그인 · 회원가입</button>' +
+        '</div>' +
+      '</div>';
+    }
+    if (!cloudOn()) {
+      return '<div class="sec">' +
+        '<div class="sh"><div><div class="sh-k">ALWAYS · NOTICE</div><div class="sh-t">팀 공지</div></div></div>' +
+        '<div class="card" style="padding:16px"><span class="small muted">팀 공지를 불러오는 중…</span></div>' +
+      '</div>';
+    }
+    var c = RC();
+    var list = c.notices();
+    var doneMap = noticeDoneMap();
+    var ids = {}; list.forEach(function (n) { ids[n.id] = 1; });
+    var pruned = false;
+    Object.keys(doneMap).forEach(function (k) { if (!ids[k]) { delete doneMap[k]; pruned = true; } });
+    if (pruned) lsSet(K.noticeDone, doneMap);
+    var doneN = list.filter(function (n) { return !!doneMap[n.id]; }).length;
+    var canEdit = isExec();
+    var noticeHtml = list.length ? list.map(function (n) {
+      var done = !!doneMap[n.id];
+      var meta = [];
+      if (n.author_name) meta.push(esc(n.author_name));
+      var md = noticeDateLabel(n.created_at);
+      if (md) meta.push(md);
+      return '<div class="notice' + (n.is_pinned ? ' pinned' : '') + (done ? ' done' : '') + '" data-notice-id="' + esc(n.id) + '">' +
+        '<button class="ck' + (done ? ' on' : '') + '" type="button" data-act="notice-toggle" data-id="' + esc(n.id) + '" aria-label="내 확인 체크">' + ICON.check + '</button>' +
+        '<div class="notice-text">' + esc(n.body) + (meta.length ? '<div class="notice-meta">' + meta.join(' · ') + '</div>' : '') + '</div>' +
+        (canEdit ? '<div class="notice-acts">' +
+          '<button class="mini-btn' + (n.is_pinned ? ' on' : '') + '" type="button" data-act="notice-pin" data-id="' + esc(n.id) + '" aria-label="고정">' + ICON.pin + '</button>' +
+          '<button class="mini-btn" type="button" data-act="notice-edit" data-id="' + esc(n.id) + '" aria-label="수정">' + ICON.edit + '</button>' +
+          '<button class="mini-btn" type="button" data-act="notice-del" data-id="' + esc(n.id) + '" aria-label="삭제">' + ICON.trash + '</button>' +
+        '</div>' : '') +
+      '</div>';
+    }).join('') : '<div class="empty-note">아직 올라온 팀 공지가 없어요.' + (canEdit ? ' 아래에 새 공지를 적어 보세요.' : '') + '</div>';
+    return '<div class="sec">' +
+      '<div class="sh"><div><div class="sh-k">ALWAYS · NOTICE</div><div class="sh-t">팀 공지 · 확인 체크</div></div><div class="sh-r">' + list.length + '개 · 내 확인 ' + doneN + '</div></div>' +
+      '<div class="card" style="padding:13px">' +
+        '<div class="notice-list">' + noticeHtml + '</div>' +
+        (canEdit ? '<div class="notice-add"><input id="noticeInput" type="text" placeholder="새 팀 공지 적기 (모든 팀원 폰에 바로 떠요)" maxlength="200" enterkeyhint="done"><button class="btn sm" type="button" data-act="notice-add">추가</button></div>' : '') +
+      '</div>' +
+    '</div>';
+  }
+
   function renderHome() {
     var today = today0();
     var all = nextEvents();
@@ -451,25 +521,11 @@
       hero = '<div class="hero"><div class="hero-top"><span class="hero-k">REJOICE 2027</span></div><div class="hero-empty">2027 일정이 모두 지났어요 — 「전체 일정」에서 일정을 확인하거나 내 일정을 추가해 보세요.</div><button class="hero-all" type="button" data-act="open-schedule">' + ICON.calendar + '<span>전체 일정 보기</span><i>→</i></button></div>';
     }
 
-    var sortedNotices = LS.notices.slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || ((b.pinnedAt || 0) - (a.pinnedAt || 0)); });
-    var doneN = LS.notices.filter(function (n) { return n.done; }).length;
-    var noticeHtml = sortedNotices.length ? sortedNotices.map(function (n) {
-      return '<div class="notice' + (n.pinned ? ' pinned' : '') + (n.done ? ' done' : '') + '">' +
-        '<button class="ck' + (n.done ? ' on' : '') + '" type="button" data-act="notice-toggle" data-id="' + n.id + '" aria-label="완료 체크">' + ICON.check + '</button>' +
-        '<div class="notice-text">' + esc(n.text) + '</div>' +
-        '<div class="notice-acts">' +
-          '<button class="mini-btn' + (n.pinned ? ' on' : '') + '" type="button" data-act="notice-pin" data-id="' + n.id + '" aria-label="고정">' + ICON.pin + '</button>' +
-          '<button class="mini-btn" type="button" data-act="notice-edit" data-id="' + n.id + '" aria-label="수정">' + ICON.edit + '</button>' +
-          '<button class="mini-btn" type="button" data-act="notice-del" data-id="' + n.id + '" aria-label="삭제">' + ICON.trash + '</button>' +
-        '</div>' +
-      '</div>';
-    }).join('') : '<div class="empty-note">상시 공지나 체크할 일을 적어 두면 여기에 쌓여요.</div>';
-
     var guestCard = '';
     if (!loggedIn()) {
       guestCard = '<div class="pad" style="padding-top:12px">' +
         '<div class="card guest-card"><div class="guest-card-t"><span class="pill p-navy">게스트</span> 연습실 5종은 로그인 없이도 바로 써요</div>' +
-        '<p class="tiny muted" style="margin:5px 0 10px;line-height:1.5">팀 콘티 확인 · 기도제목 등록은 로그인 후 이용할 수 있어요.</p>' +
+        '<p class="tiny muted" style="margin:5px 0 10px;line-height:1.5">팀 공지 확인 · 팀 콘티 · 기도제목 등록은 로그인 후 이용할 수 있어요.</p>' +
         '<button class="btn gold block" type="button" data-act="open-auth">팀원 로그인 · 회원가입</button></div>' +
         '</div>';
     }
@@ -487,24 +543,24 @@
             '<button class="qbtn gold" type="button" data-act="quick-share"><span class="qbtn-ic">' + ICON.share + '</span><span class="qbtn-txt"><b>단톡 공유 문구</b><small>복사해서 붙여넣기</small></span></button>' +
           '</div>' +
         '</div>' +
-        '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">ALWAYS · NOTICE</div><div class="sh-t">상시 · 최신 공지 · 체크</div></div><div class="sh-r">' + LS.notices.length + '개 · 완료 ' + doneN + '</div></div>' +
-          '<div class="card" style="padding:13px">' +
-            '<div class="notice-list">' + noticeHtml + '</div>' +
-            '<div class="notice-add"><input id="noticeInput" type="text" placeholder="늘 공지할 일 · 새 공지 적기" maxlength="120" enterkeyhint="done"><button class="btn sm" type="button" data-act="notice-add">추가</button></div>' +
-          '</div>' +
-        '</div>' +
+        homeNoticeBlock() +
       '</div>';
   }
 
   function addNotice() {
+    if (!isExec()) { toast('공지는 팀장·임원만 올릴 수 있어요'); return; }
+    if (!cloudOn()) { toast('팀 공지 서버에 연결되면 올릴 수 있어요'); return; }
     var inp = document.getElementById('noticeInput');
+    if (!inp) return;
     var v = (inp.value || '').trim();
-    if (!v) { toast('내용을 적어 주세요'); inp.focus(); return; }
-    LS.notices.push({ id: uid(), text: v, pinned: false, done: false });
-    lsSet(K.notices, LS.notices);
-    renderHome();
-    var ni = document.getElementById('noticeInput'); if (ni) ni.focus();
+    if (!v) { toast('공지 내용을 적어 주세요'); inp.focus(); return; }
+    inp.value = '';
+    RC().addNotice(v).then(function (ok) {
+      cloudErr();
+      if (ok) toast('팀 공지를 올렸어요 — 모든 팀원 폰에 바로 떠요');
+      renderHome();
+      var ni = document.getElementById('noticeInput'); if (ni) ni.focus();
+    });
   }
 
   /* ───────────────────────── CONTI (콘티) ───────────────────────── */
@@ -1917,7 +1973,7 @@
         '<div class="sec">' +
           '<div class="sh"><div><div class="sh-k">BACKUP · 데이터</div><div class="sh-t">백업 · 복원 (임원)</div></div></div>' +
           '<div class="card" style="padding:13px">' +
-            '<span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">공지 · 일정 · 설정 등 이 기기 데이터를 한 파일(JSON)로 저장해요. 팀 콘티·기도제목은 Supabase에 실시간 저장돼요.</span>' +
+            '<span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">일정 · 설정 등 이 기기 데이터를 한 파일(JSON)로 저장해요. 팀 공지·콘티·기도제목은 Supabase에 실시간 저장돼요.</span>' +
             '<div class="backup-row">' +
               '<button class="btn sm" type="button" data-act="backup-export">' + ICON.backup + 'JSON 백업 저장</button>' +
               '<button class="btn ghost sm" type="button" data-act="backup-import">' + ICON.restore + 'JSON 불러오기</button>' +
@@ -1965,11 +2021,11 @@
       '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
       '<div class="card" style="padding:13px">' +
         '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.2 — 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도만 등록) · 상시 공지 · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.3 — 실시간 팀 공지(팀장·임원이 올리면 모든 팀원 폰에 즉시 · 확인 체크는 기기별) · 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도·확인 체크) · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
       '</div>' +
     '</div>';
 
-    var guestSec = !ll ? '<div class="sec">' + loginNoticeHtml('로그인하면 더 많은 기능을 써요', '팀 콘티 · 기도제목 · 임원 공지 확인이 로그인 후 열려요.') + '</div>' : '';
+    var guestSec = !ll ? '<div class="sec">' + loginNoticeHtml('로그인하면 더 많은 기능을 써요', '팀 공지 · 팀 콘티 · 기도제목이 로그인 후 열려요.') + '</div>' : '';
 
     document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
       guestSec + scheduleSec + librarySec + profileSec + execSecs + installSec + aboutSec +
@@ -2097,8 +2153,10 @@
     var ci = document.getElementById('contiInput'); if (ci) ci.focus();
   }
   function findNotice(id) {
-    for (var i = 0; i < LS.notices.length; i++) if (LS.notices[i].id === id) return i;
-    return -1;
+    var c = RC();
+    var list = (c && c.notices) ? c.notices() : [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
   }
 
   /* ───────────────────────── PRAYER (기도제목) ───────────────────────── */
@@ -2428,17 +2486,29 @@
     if (el.dataset.month) { UI.month = el.dataset.month; renderSchedule(); return; }
 
     switch (act) {
-      /* ── home notices ── */
+      /* ── home notices (v3.3 실시간 팀 공지) ── */
       case 'notice-add': addNotice(); break;
-      case 'notice-toggle': { var i = findNotice(el.dataset.id); if (i < 0) break; LS.notices[i].done = !LS.notices[i].done; lsSet(K.notices, LS.notices); renderHome(); break; }
-      case 'notice-pin': { var p = findNotice(el.dataset.id); if (p < 0) break; LS.notices[p].pinned = !LS.notices[p].pinned; LS.notices[p].pinnedAt = LS.notices[p].pinned ? Date.now() : 0; lsSet(K.notices, LS.notices); renderHome(); break; }
-      case 'notice-edit': {
-        var ed = findNotice(el.dataset.id); if (ed < 0) break;
-        fieldSheet({ title: '공지 · 체크 수정', label: '내용', value: LS.notices[ed].text, multiline: true, required: true, saveLabel: '수정',
-          save: function (v) { LS.notices[ed].text = v; lsSet(K.notices, LS.notices); renderHome(); toast('수정했어요'); } });
+      case 'notice-toggle': noticeDoneToggle(el.dataset.id); renderHome(); break;
+      case 'notice-pin': {
+        if (!isExec()) { toast('공지는 팀장·임원만 고정할 수 있어요'); break; }
+        if (!cloudOn()) break;
+        RC().toggleNoticePin(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('공지 고정을 바꿨어요'); });
         break;
       }
-      case 'notice-del': { var di = findNotice(el.dataset.id); if (di < 0) break; LS.notices.splice(di, 1); lsSet(K.notices, LS.notices); renderHome(); toast('삭제했어요'); break; }
+      case 'notice-edit': {
+        if (!isExec()) { toast('공지는 팀장·임원만 수정할 수 있어요'); break; }
+        if (!cloudOn()) break;
+        var edN = findNotice(el.dataset.id); if (!edN) break;
+        fieldSheet({ title: '팀 공지 수정', label: '내용', value: edN.body, multiline: true, required: true, saveLabel: '수정',
+          save: function (v) { RC().updateNotice(edN.id, v).then(function (ok) { cloudErr(); if (ok) toast('공지를 수정했어요'); }); } });
+        break;
+      }
+      case 'notice-del': {
+        if (!isExec()) { toast('공지는 팀장·임원만 삭제할 수 있어요'); break; }
+        if (!cloudOn()) break;
+        RC().deleteNotice(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('공지를 삭제했어요'); });
+        break;
+      }
 
       /* ── quick actions ── */
       case 'open-schedule': openSchedule(); break;

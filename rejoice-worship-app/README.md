@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v3.2
+# REJOICE 찬양팀 2027 — v3.3
 
 REJOICE 찬양팀 2027을 위한 설치형 웹앱(PWA)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 앱처럼 사용할 수 있습니다.
 
@@ -7,7 +7,7 @@ REJOICE 찬양팀 2027을 위한 설치형 웹앱(PWA)입니다. GitHub Pages에
   - `https://iijdikrizrzmizjgrfio.supabase.co`
   - 프런트엔드에는 **Publishable(anon) 키만** 기록(`supabase-config.js`). service_role/secret 키는 어디에도 없음.
 - 구성: 하단 탭 **홈 · 콘티 · 연습실 · 기도 · 운영** (자료실은 홈 빠른 실행 맨 위 · 운영 메뉴에서 진입)
-  - **홈**: 게스트 로그인 안내 · D-DAY · 전체 일정 · 빠른 실행(자료실 · 이달의 기도제목 · 식비 계산기(임원 이상) · 코드 진행 사전 · 앱 설치 · 단톡 공유) · **상시 · 최신 공지 · 체크** (매번 공지하는 항목을 추가·고정·완료 체크·수정·삭제)
+  - **홈**: 게스트 로그인 안내 · D-DAY · 전체 일정 · 빠른 실행(자료실 · 이달의 기도제목 · 식비 계산기(임원 이상) · 코드 진행 사전 · 앱 설치 · 단톡 공유) · **실시간 팀 공지 · 확인 체크** (팀장·임원만 추가·고정·수정·삭제, 모든 팀원 폰에 즉시 반영 · 확인 체크는 기기별 저장)
   - **콘티**: 곡 목록 · 예배 순서 · (임원 이상) 파트 편성 / 곡별 상세 · 연속재생 · (임원 이상) 송리스트 카드 · 인쇄/PDF · JSON 백업 / 임원 이상: 연습 체크 · 의견(댓글) — 팀원은 곡 보기·연속재생·카톡 요약·메모 읽기만
   - **연습실**: 메트로놈 · 튜너 · 싱어 건반 · 기타/베이스 코드표 · 드럼 리듬 · 코드 진행 사전 (로그인 없이 오프라인 사용 가능)
   - **기도**: 한 달에 팀원당 1건 · ① 팀 전체 기도제목(팀원 모두 열람 + 🙏 함께 기도했어요) ② 임원에게만 보이기(본인+임원만) — **팀원도 등록·수정·삭제·🙏 가능** · 임원은 「임원 전용 기도제목 모음」·「이달의 기도제목 카톡 요약 복사」
@@ -19,7 +19,7 @@ REJOICE 찬양팀 2027을 위한 설치형 웹앱(PWA)입니다. GitHub Pages에
 | **팀장 `leader`** (이승연 님 · chloesway@kakao.com) | 완전 총괄 — 모든 임원 권한 자동 포함 + 「팀원 관리」에서 유일하게 **임원으로 승인 / 팀원으로 변경** 가능. 팀장 행은 보호 표시로 잠금 |
 | **임원 `exec`** | 콘티·송리스트 카드·인쇄/PDF·연습 체크·의견·식비 장부·임원 노트·임원 기도 모음·JSON 백업·링크 설정. 팀원 관리 목록은 보기만(승인/해제 버튼 없음) |
 | **팀원 `member`** | **기도제목(공개·임원전용·🙏)만 등록/수정/삭제** · 콘티 읽기 전용(메모 읽기만, 연습 체크 버튼은 읽기 전용 표시) · 운영: 일정·자료실 보기, 내 이름·파트 수정 폼 없음(읽기 전용) |
-| **게스트** | 로그인 전 — 연습실 5종·자료실·일정·상시 공지 |
+| **게스트** | 로그인 전 — 연습실 5종·자료실·일정. 홈 팀 공지는 「로그인하면 팀 공지를 실시간으로 볼 수 있어요」 안내 + 로그인 버튼 |
 
 - **역할은 서버 RLS로 강제**됩니다(화면 숨김은 보조).
   - `profiles.role` check: `('leader','exec','member')` · `is_leader()` / `is_exec()` (`leader` 자동 포함, security definer)
@@ -27,8 +27,17 @@ REJOICE 찬양팀 2027을 위한 설치형 웹앱(PWA)입니다. GitHub Pages에
   - 팀원 쓰기 차단: `conti_comments` INSERT/DELETE · `practice_checks` INSERT/UPDATE/DELETE · `profiles` UPDATE → 모두 `is_exec()`만
   - `worship_contis`·`conti_songs`·`exec_notes`·`budget_items` → `is_exec()`만 (기존과 동일, leader 포함)
   - `prayer_requests`·`prayer_amens`·`prayer_exec_notes` → 기존 정책 그대로(팀원 가능)
-- Realtime(웹소켓)으로 콘티·곡·연습 체크·의견·기도제목·함께 기도가 팀원 화면에 즉시 반영됩니다.
-- Service Worker 캐시: `rejoice-v3.2.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신)
+- Realtime(웹소켓)으로 콘티·곡·연습 체크·의견·기도제목·함께 기도·**팀 공지**가 팀원 화면에 즉시 반영됩니다.
+- Service Worker 캐시: `rejoice-v3.3.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신)
+
+## v3.3 변경 (실시간 팀 공지 — Supabase team_notices)
+- 홈 공지사항을 Supabase `public.team_notices` 로 이전 — **팀장·임원이 공지를 올리면 모든 팀원 폰에 실시간으로 뜹니다.**
+- **팀장(`leader`) · 임원(`exec`)**: 새 공지 입력칸 + `추가` · 고정(`📌`) · 수정 · 삭제 버튼 노출(DB 반영 + Realtime).
+- **팀원(`member`)**: 공지 읽기 + 본인 확인 체크만 — 입력칸·추가·고정·수정·삭제 버튼 전부 숨김(서버 RLS `is_exec()`로도 차단).
+- **개인 확인 체크(완료 동그라미)** 는 각자 기기 `localStorage`(`rejoice.v3.noticeDone`)에 별도 저장 — 한 사람이 체크해도 다른 사람 화면에선 지워지지 않습니다.
+- 정렬: 고정 공지 상단 → 최신순(`created_at` desc). 각 공지에 올린 사람 이름 · 날짜 표시.
+- 게스트: 로그인 후 팀 공지를 실시간으로 볼 수 있다는 안내 + 로그인 버튼.
+- Supabase: `team_notices` 표 + RLS(SELECT authenticated 전원 · INSERT/UPDATE/DELETE `is_exec()`만 · anon 차단) + Realtime publication + 시드 2건 — `supabase/v3_3_notices.sql`
 
 ## v3.2 변경 (맨투맨 제거 · 상시 공지 중심)
 - 단체복(맨투맨) UI·문구를 앱 화면·안내에서 전면 제거 — 홈 기본 공지, 운영 탭 섹션, 자료실 회의 자료 설명, 메타 설명, 안내 문서까지 정리. 예전 기기 저장소에 남은 옛 공지도 로드 시 자동 정리.
@@ -36,8 +45,8 @@ REJOICE 찬양팀 2027을 위한 설치형 웹앱(PWA)입니다. GitHub Pages에
 - 홈 **상시 · 최신 공지 · 체크**: 매번 공지하는 항목을 더하고, 고정·완료 체크·수정·삭제.
 
 ## Supabase 스키마 (요약)
-`profiles` · `worship_contis` · `conti_songs` · `practice_checks` · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items` · `prayer_requests` · `prayer_amens` · `prayer_exec_notes`
-- DDL/RLS/Realtime/시드: `supabase/v3_schema.sql` · `supabase/v3_prayer.sql` · `supabase/v3_prayer_v2.sql` · **`supabase/v3_1_roles.sql`**
+`profiles` · `worship_contis` · `conti_songs` · `practice_checks` · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items` · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · **`team_notices`(v3.3)**
+- DDL/RLS/Realtime/시드: `supabase/v3_schema.sql` · `supabase/v3_prayer.sql` · `supabase/v3_prayer_v2.sql` · **`supabase/v3_1_roles.sql`** · **`supabase/v3_3_notices.sql`**
 - 팀장 지정: SQL Editor에서 `update public.profiles set role='leader' where id='<uid>';`
 - 첫 임원 승격: `select public.promote_to_exec('가입한 이메일');` (SQL Editor)
 

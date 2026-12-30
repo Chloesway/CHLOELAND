@@ -1,5 +1,6 @@
-/* REJOICE 찬양팀 2027 — cloud.js v3.2
-   Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화 */
+/* REJOICE 찬양팀 2027 — cloud.js v3.3
+   Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화
+   v3.3: team_notices(실시간 팀 공지 — 읽기 authenticated 전원 · 쓰기 leader/exec) */
 (function () {
   'use strict';
 
@@ -34,7 +35,8 @@
     budget: [],            /* budget_items (exec only) */
     prayers: [],           /* 현재 prayerMonth 공개 기도제목 */
     prayerAmens: [],       /* [{prayer_id,user_id}] 현재 prayerMonth */
-    execPrayers: []        /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
+    execPrayers: [],       /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
+    notices: []            /* team_notices: 팀 전체 실시간 공지 (고정·최신순 정렬은 notices()에서) */
   };
 
   var listeners = [];
@@ -109,6 +111,15 @@
   }
   function myCheckCount() { return Object.keys(D.myChecks).length; }
 
+  /* 팀 공지: 고정(is_pinned) 상단 → 최신순(created_at desc) */
+  function notices() {
+    return (D.notices || []).slice().sort(function (a, b) {
+      return ((b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0)) ||
+        String(b.created_at || '').localeCompare(String(a.created_at || '')) ||
+        ((b.sort_order || 0) - (a.sort_order || 0));
+    });
+  }
+
   /* 실시간 동기화 시작 시각 */
   function lastSync() { return S.lastSyncAt; }
 
@@ -117,6 +128,7 @@
     D.contis = {}; D.songs = {}; D.myChecks = {}; D.allChecks = []; D.comments = {};
     D.profiles = []; D.execDocs = []; D.budget = [];
     D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
+    D.notices = [];
   }
 
   function groupSongs(rows) {
@@ -154,7 +166,8 @@
         client.from('worship_contis').select('*').order('service_date', { ascending: true }),
         client.from('conti_songs').select('*'),
         client.from('practice_checks').select('*'),
-        client.from('conti_comments').select('*')
+        client.from('conti_comments').select('*'),
+        client.from('team_notices').select('*')
       ];
       var res = await Promise.all(jobs);
       for (var i = 0; i < res.length; i++) {
@@ -166,6 +179,7 @@
       var songRows = res[2].data || [];
       var checkRows = res[3].data || [];
       var commentRows = res[4].data || [];
+      var noticeRows = res[5].data || [];
 
       D.profiles = profRows;
       var me = null;
@@ -177,6 +191,7 @@
       contiRows.forEach(function (r) { D.contis[r.id] = r; });
       D.songs = groupSongs(songRows);
       D.comments = groupComments(commentRows);
+      D.notices = noticeRows;
       D.allChecks = checkRows;
       D.myChecks = {};
       checkRows.forEach(function (r) { if (r.user_id === uid && r.completed) D.myChecks[r.song_id] = true; });
@@ -383,6 +398,74 @@
     return true;
   }
 
+  /* ── 팀 공지 (team_notices · v3.3) ── */
+  function noticeErr(e) {
+    var m = (e && e.message) ? e.message : String(e);
+    if ((e && (e.code === '42501' || e.code === 'PGRST301')) || /row-level security|permission denied/i.test(m)) {
+      return '공지는 팀장·임원만 올리고 고칠 수 있어요';
+    }
+    if (/Failed to fetch|NetworkError/i.test(m)) return '인터넷 연결을 확인해 주세요';
+    return '오류: ' + m;
+  }
+  function noticeGuard() {
+    if (!S.user) { setErr('로그인 후 이용할 수 있어요'); return false; }
+    if (!isExec()) { setErr('공지는 팀장·임원만 올리고 고칠 수 있어요'); return false; }
+    return true;
+  }
+  function cleanNotice(body) {
+    var text = String(body == null ? '' : body).trim();
+    if (!text) { setErr('공지 내용을 적어 주세요'); return null; }
+    if (text.length > 500) { setErr('공지는 500자까지 쓸 수 있어요'); return null; }
+    return text;
+  }
+  async function loadNotices() {
+    if (!client || !S.user) return;
+    var r = await client.from('team_notices').select('*');
+    if (r.error) throw r.error;
+    D.notices = r.data || [];
+  }
+  async function addNotice(body) {
+    if (!noticeGuard()) return false;
+    var text = cleanNotice(body);
+    if (text == null) return false;
+    var r = await client.from('team_notices').insert({
+      body: text, is_pinned: false, sort_order: 0, author_name: authorLabel(), created_by: S.user.id
+    });
+    if (r.error) { setErr(noticeErr(r.error)); return false; }
+    try { await loadNotices(); } catch (e) { setErr(noticeErr(e)); return false; }
+    notify();
+    return true;
+  }
+  async function updateNotice(id, body) {
+    if (!noticeGuard()) return false;
+    var text = cleanNotice(body);
+    if (text == null) return false;
+    var r = await client.from('team_notices').update({ body: text }).eq('id', id);
+    if (r.error) { setErr(noticeErr(r.error)); return false; }
+    try { await loadNotices(); } catch (e) { setErr(noticeErr(e)); return false; }
+    notify();
+    return true;
+  }
+  async function toggleNoticePin(id) {
+    if (!noticeGuard()) return false;
+    var cur = null;
+    for (var i = 0; i < D.notices.length; i++) if (D.notices[i].id === id) cur = D.notices[i];
+    if (!cur) { setErr('공지를 찾을 수 없어요. 새로고침해 주세요'); return false; }
+    var r = await client.from('team_notices').update({ is_pinned: !cur.is_pinned }).eq('id', id);
+    if (r.error) { setErr(noticeErr(r.error)); return false; }
+    try { await loadNotices(); } catch (e) { setErr(noticeErr(e)); return false; }
+    notify();
+    return true;
+  }
+  async function deleteNotice(id) {
+    if (!noticeGuard()) return false;
+    var r = await client.from('team_notices').delete().eq('id', id);
+    if (r.error) { setErr(noticeErr(r.error)); return false; }
+    try { await loadNotices(); } catch (e) { setErr(noticeErr(e)); return false; }
+    notify();
+    return true;
+  }
+
   /* ── 임원 노트 (exec_notes) ── */
   async function saveExecDoc(doc) {
     if (!isExec()) return false;
@@ -586,7 +669,7 @@
        Realtime 구독에 함께 넣으면 그 채널의 이벤트 전체가 끊긴다 → 이 셋은 실시간 구독에서 제외하고
        로그인·새로고침·동작 시마다 조회한다. */
     var tables = ['worship_contis', 'conti_songs', 'practice_checks', 'conti_comments',
-      'prayer_requests', 'prayer_amens', 'prayer_exec_notes'];
+      'prayer_requests', 'prayer_amens', 'prayer_exec_notes', 'team_notices'];
     var ch = client.channel('rejoice-v3');
     channel = ch;
     tables.forEach(function (t) {
@@ -669,11 +752,13 @@
     /* data */
     contiDates: contiDates, contiRow: contiRow, contiFor: contiFor, songsFor: songsFor, commentsFor: commentsFor,
     myCheckCount: myCheckCount, myPrayer: myPrayer, myExecPrayer: myExecPrayer, amensFor: amensFor,
+    notices: notices,
     /* mutations */
     ensureConti: ensureConti, saveOrder: saveOrder, updateContiMeta: updateContiMeta,
     upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections,
     setCheck: setCheck, addComment: addComment, deleteComment: deleteComment,
     setRole: setRole, updateMyProfile: updateMyProfile,
+    addNotice: addNotice, updateNotice: updateNotice, toggleNoticePin: toggleNoticePin, deleteNotice: deleteNotice,
     saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,
     addBudgetItem: addBudgetItem, deleteBudgetItem: deleteBudgetItem,
     loadPrayers: loadPrayers, savePrayer: savePrayer, deletePrayer: deletePrayer,
