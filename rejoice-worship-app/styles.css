@@ -1741,3 +1741,45 @@ button,a,.btn,.tap-btn,.pad,[role="button"],.tabbtn,.icon-btn,.mini-btn,.chip,.t
   .print-area .pdfp-title{font-size:22pt;}
   .print-area .pdfp-sheet img{width:100%;height:auto;}
 }
+
+/* ══════════════════════════════════════════════════════════════
+   v4.0 · 회비 입금 체크 (운영 → 회비 입금 현황 · 시트 연동 / 내 회비 납부 현황)
+   ══════════════════════════════════════════════════════════════ */
+.dues-sum{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.dues-pill{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;white-space:nowrap;}
+.dues-pill b{font-weight:800;font-variant-numeric:tabular-nums;}
+.dues-pill.paid{background:var(--ok-soft);color:var(--ok);}
+.dues-pill.ex{background:#F1EEE7;color:var(--muted);}
+.dues-pill.un{background:var(--out-soft);color:var(--out);}
+.dues-sumline{font-size:11px;font-weight:600;color:var(--muted);margin-top:5px;}
+.dues-months{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:9px;}
+.dues-mchip{border:1px solid var(--line-2);background:#fff;border-radius:10px;padding:7px 2px;font-size:12px;font-weight:700;color:var(--ink-2);white-space:nowrap;}
+.dues-mchip.on{background:var(--navy);border-color:var(--navy);color:#FAF7F2;}
+.dues-list{margin-top:6px;}
+.dues-row{padding:10px 0;border-top:1px solid var(--line);}
+.dues-row:first-child{border-top:none;padding-top:8px;}
+.dues-main{display:flex;align-items:flex-start;gap:8px;}
+.dues-no{flex:none;width:22px;height:22px;border-radius:50%;background:var(--navy-soft);color:var(--navy-2);font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px;}
+.dues-who{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;}
+.dues-nm{font-size:13.5px;font-weight:700;color:var(--navy);line-height:1.35;}
+.dues-sub{font-size:11px;font-weight:600;color:var(--muted);}
+.dues-note{font-size:10.5px;font-weight:500;color:var(--gold-2);line-height:1.4;margin-top:1px;}
+.dues-sts{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px;}
+.dues-st{border:1px solid var(--line-2);background:#FFFDF9;border-radius:10px;padding:7px 2px;font-size:11.5px;font-weight:700;color:var(--ink-2);white-space:nowrap;}
+.dues-st.paid.on{background:var(--ok);border-color:var(--ok);color:#fff;}
+.dues-st.ex.on{background:#8A94A6;border-color:#8A94A6;color:#fff;}
+.dues-st.un.on{background:var(--out-soft);border-color:var(--out);color:var(--out);}
+.dues-drive{margin-top:12px;}
+.dues-my-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.dues-my-k{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.02em;}
+.dues-my-paid{font-size:16px;font-weight:800;color:var(--navy);}
+.dues-my-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px;}
+.dues-mcell{display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:11px;padding:7px 2px;border:1px solid var(--line);background:#FFFDF9;}
+.dues-mcell b{font-size:11.5px;font-weight:700;color:var(--ink-2);}
+.dues-mcell span{font-size:11px;font-weight:800;}
+.dues-mcell.paid{background:var(--ok-soft);border-color:#BFDECC;}
+.dues-mcell.paid span{color:var(--ok);}
+.dues-mcell.ex{background:#F1F2F4;border-color:#DDE1E7;}
+.dues-mcell.ex span{color:var(--muted);}
+.dues-mcell.un span{color:var(--out);}
+.dues-nomatch{border-radius:12px;background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;font-size:12.5px;font-weight:600;line-height:1.5;padding:11px 12px;}

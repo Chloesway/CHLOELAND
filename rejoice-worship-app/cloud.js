@@ -1,11 +1,13 @@
-/* REJOICE 찬양팀 2027 — cloud.js v3.7
+/* REJOICE 찬양팀 2027 — cloud.js v4.0
    Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화
    v3.3: team_notices(실시간 팀 공지 — 읽기 authenticated 전원 · 쓰기 leader/exec)
    v3.5: calendar_events(임원/팀원 분리 달력 — member는 scope='member'만 조회 · exec/leader는 member+exec · 쓰기는 exec/leader만)
    v3.6: 팀원 화면 미리보기 — realIsExec/realIsLeader(실제 DB 권한) vs isExec/isLeader(화면 권한 · 미리보기 중 false)
          previewAsMember는 sessionStorage('rejoice.v3.previewMember')에만 저장 · DB RLS·서버 권한은 전혀 바꾸지 않음
    v3.7: sheet_music(악보 전용 자료실 — SELECT authenticated · CUD is_exec()) · Storage 버킷 sheet-music(비공개 · 서명 URL 3600s)
-         conti_songs + capo · ment · sheet_id / worship_contis + subtitle · emphasis · service_tag · 콘티 생성·수정·복제·삭제·곡 순서 */
+         conti_songs + capo · ment · sheet_id / worship_contis + subtitle · emphasis · service_tag · 콘티 생성·수정·복제·삭제·곡 순서
+   v4.0: dues_members / dues_checks(회비 입금 체크 — exec만 SELECT·CUD · 팀원은 SECURITY DEFINER get_my_dues()로 본인 12개월만)
+         전용 Realtime 채널 rejoice-v3-dues (실제 임원만 구독) */
 (function () {
   'use strict';
 
@@ -43,7 +45,9 @@
     execPrayers: [],       /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
     notices: [],           /* team_notices: 팀 전체 실시간 공지 (고정·최신순 정렬은 notices()에서) */
     events: [],            /* calendar_events (v3.5): member는 scope='member'만 · exec는 member+exec 전부 */
-    sheets: []             /* sheet_music (v3.7): 악보 자료실 — 로그인한 팀원 전원 열람 */
+    sheets: [],            /* sheet_music (v3.7): 악보 자료실 — 로그인한 팀원 전원 열람 */
+    dues: { members: [], checks: [] },   /* v4.0: dues_members + dues_checks (실제 임원만) */
+    myDues: { loaded: false, matched: false, months: ['', '', '', '', '', '', '', '', '', '', '', ''], paid_count: 0 } /* v4.0: get_my_dues() 본인 것만 */
   };
 
   /* v3.7: 비공개 버킷 sheet-music 서명 URL 캐시 (path -> { url, exp }) — 1시간 유효 · 만료 10분 전 재발급 */
@@ -331,6 +335,8 @@
     D.profiles = []; D.execDocs = []; D.budget = [];
     D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
     D.notices = []; D.events = []; D.sheets = [];
+    D.dues = { members: [], checks: [] };
+    D.myDues = { loaded: false, matched: false, months: ['', '', '', '', '', '', '', '', '', '', '', ''], paid_count: 0 };
     sheetUrlMap = {};
   }
 
@@ -422,7 +428,11 @@
         D.budget = [];
       }
 
-      await loadPrayers(S.prayerMonth || currentMonth());
+      await Promise.all([
+        loadPrayers(S.prayerMonth || currentMonth()),
+        loadDues(),
+        loadMyDues()
+      ]);
       S.lastSyncAt = Date.now();
       S.loads = (S.loads || 0) + 1;
     } catch (e) {
@@ -1009,6 +1019,79 @@
     return true;
   }
 
+  /* ── v4.0 회비 입금 체크 (dues_members / dues_checks · 실제 임원만) ── */
+  function blankDuesMonths() { return ['', '', '', '', '', '', '', '', '', '', '', '']; }
+  function normDuesStatus(s) { return (s === 'O' || s === '-') ? s : ''; }
+  async function loadDues() {
+    if (!client || !S.user || !realIsExec()) { D.dues = { members: [], checks: [] }; return; }
+    try {
+      var rs = await Promise.all([
+        client.from('dues_members').select('*').order('sheet_row', { ascending: true }),
+        client.from('dues_checks').select('*')
+      ]);
+      if (rs[0].error) throw rs[0].error;
+      if (rs[1].error) throw rs[1].error;
+      D.dues = { members: rs[0].data || [], checks: rs[1].data || [] };
+    } catch (e) {
+      D.dues = { members: [], checks: [] };
+      S.error = (e && e.message) ? e.message : String(e);
+    }
+  }
+
+  /* 본인 12개월만 — SECURITY DEFINER public.get_my_dues() (다른 팀원 데이터는 서버가 절대 반환하지 않음) */
+  async function loadMyDues() {
+    if (!client || !S.user) { D.myDues = { loaded: false, matched: false, months: blankDuesMonths(), paid_count: 0 }; return; }
+    try {
+      var r = await client.rpc('get_my_dues');
+      if (r.error) throw r.error;
+      var j = r.data || {};
+      var months = Array.isArray(j.months) ? j.months.slice(0, 12).map(normDuesStatus) : [];
+      while (months.length < 12) months.push('');
+      D.myDues = { loaded: true, matched: !!j.matched, months: months, paid_count: Number(j.paid_count) || 0 };
+    } catch (e) {
+      D.myDues = { loaded: false, matched: false, months: blankDuesMonths(), paid_count: 0, error: (e && e.message) ? e.message : String(e) };
+    }
+  }
+
+  async function setDuesCheck(memberId, month, status) {
+    if (!isExec()) return false;
+    var m = Number(month), st = normDuesStatus(status);
+    if (!memberId || !(m >= 1 && m <= 12)) return false;
+    var now = new Date().toISOString();
+    var row = { member_id: memberId, month: m, status: st, updated_at: now, updated_by: S.user.id };
+    var r = await client.from('dues_checks').upsert(row, { onConflict: 'member_id,month' });
+    if (r.error) { setErr(r.error); return false; }
+    var found = false;
+    for (var i = 0; i < D.dues.checks.length; i++) {
+      if (D.dues.checks[i].member_id === memberId && Number(D.dues.checks[i].month) === m) {
+        D.dues.checks[i].status = st; D.dues.checks[i].updated_at = now; D.dues.checks[i].updated_by = S.user.id; found = true; break;
+      }
+    }
+    if (!found) D.dues.checks.push({ member_id: memberId, month: m, status: st, updated_at: now, updated_by: S.user.id });
+    notify();
+    return true;
+  }
+
+  /* 시트에서 불러오기 등 일괄 반영 — items: [{member_id, month, status}] */
+  async function setDuesBulk(items) {
+    if (!isExec()) return false;
+    if (!items || !items.length) return true;
+    var now = new Date().toISOString();
+    var rows = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {};
+      var m = Number(it.month);
+      if (!it.member_id || !(m >= 1 && m <= 12)) continue;
+      rows.push({ member_id: it.member_id, month: m, status: normDuesStatus(it.status), updated_at: now, updated_by: S.user.id });
+    }
+    if (!rows.length) return true;
+    var r = await client.from('dues_checks').upsert(rows, { onConflict: 'member_id,month' });
+    if (r.error) { setErr(r.error); return false; }
+    await loadDues();
+    notify();
+    return true;
+  }
+
   /* ── 기도제목 (prayer_requests / prayer_amens / prayer_exec_notes) ── */
   async function savePrayer(month, body) {
     if (!S.user) return false;
@@ -1154,6 +1237,7 @@
 
   var channel = null;
   var calChannel = null;
+  var duesChannel = null;
   var resubTimer = null;
   async function syncRealtimeAuth() {
     try {
@@ -1188,6 +1272,22 @@
       }
     });
     openCalendarChannel();
+    if (realIsExec()) openDuesChannel();
+  }
+
+  /* v4.0 dues_members · dues_checks 전용 채널 — SELECT RLS에 is_exec()가 들어가므로 메인 채널과 분리(실제 임원만 구독) */
+  async function openDuesChannel() {
+    if (!client || !S.user || !realIsExec()) return;
+    if (duesChannel) { try { client.removeChannel(duesChannel); } catch (e) {} duesChannel = null; }
+    var ch = client.channel('rejoice-v3-dues');
+    duesChannel = ch;
+    ['dues_members', 'dues_checks'].forEach(function (t) {
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, function (payload) {
+        S.events = (S.events || 0) + 1; S.lastEvent = t + ':' + (payload && payload.eventType);
+        scheduleSync();
+      });
+    });
+    ch.subscribe(function (status) { S.duesChannelStatus = status; });
   }
 
   /* v3.5 calendar_events 전용 채널 — SELECT RLS에 is_exec()가 들어가므로 메인 채널과 분리한다.
@@ -1228,6 +1328,7 @@
           S.role = 'guest'; S.profile = null; S.ready = false; clearPreview(); clearData();
           if (channel) { try { client.removeChannel(channel); } catch (e) {} channel = null; }
           if (calChannel) { try { client.removeChannel(calChannel); } catch (e) {} calChannel = null; }
+          if (duesChannel) { try { client.removeChannel(duesChannel); } catch (e) {} duesChannel = null; }
           notify();
         } else {
           (async function () {
@@ -1285,10 +1386,12 @@
     addCalendarEvent: addCalendarEvent, updateCalendarEvent: updateCalendarEvent, deleteCalendarEvent: deleteCalendarEvent,
     saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,
     addBudgetItem: addBudgetItem, deleteBudgetItem: deleteBudgetItem,
+    loadDues: loadDues, loadMyDues: loadMyDues, setDuesCheck: setDuesCheck, setDuesBulk: setDuesBulk,
     loadPrayers: loadPrayers, savePrayer: savePrayer, deletePrayer: deletePrayer,
     saveExecPrayer: saveExecPrayer, deleteExecPrayer: deleteExecPrayer, toggleAmen: toggleAmen,
     getChannel: function () { return channel; },
     getCalendarChannel: function () { return calChannel; },
+    getDuesChannel: function () { return duesChannel; },
     /* auth */
     signIn: signIn, signUp: signUp, signOut: signOut,
     clearError: clearError,

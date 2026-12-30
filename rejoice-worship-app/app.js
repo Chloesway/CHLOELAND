@@ -1,11 +1,13 @@
-/* REJOICE 찬양팀 2027 — app.js v3.9.0 (v3.9: 🎬 콘티연습실 1:1급 콘티 탭 재구현 — 로열 블루 #2563EB · 금요일 날짜 선택 칩 · 카톡 콘티 자동 분석 업로드 · 송리스트 카드 6테마 편집기 · 콘티 PDF 미리보기 · 연속재생 라이트 UI · 운영 연습현황/긴 버전설명 제거) */
+/* REJOICE 찬양팀 2027 — app.js v4.0.0 (v4.0: 💰 회비 입금 체크 — 운영 → 회비 입금 현황 · 시트 연동(월별 21명 O/‑/미납 체크 · CSV · TSV 복붙 · 시트 열기 · Apps Script 양방향) + 팀원 본인 납부 현황) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.9.0';
+  var APP_VERSION = '4.0.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
+  /* v4.0: 같은 폴더의 리조이스 회비 장부(2027) — 탭 「납부 체크」 F6:Q26 (21명 × 12개월) */
+  var DUES_SHEET_URL = 'https://docs.google.com/spreadsheets/d/125HJcDD2g081foZOKiEFSRBKBzsJC8LZVK2dyv0OpQg/edit';
   var K = {
     notices: 'rejoice.v2.notices',
     settings: 'rejoice.v2.settings',
@@ -204,7 +206,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {} };
+    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -3182,6 +3184,167 @@
       '<div class="bd-list">' + list + '</div>';
   }
 
+  /* ── v4.0: 회비 입금 체크 → 구글 드라이브 「리조이스 회비 장부(2027)」 시트 연동 ──
+     실제 21명 명단은 app.js에 하드코딩하지 않고 Supabase dues_members(임원만 SELECT)에서만 읽는다. */
+  function duesMembers() {
+    var d = (RC() && RC().D && RC().D.dues) || {};
+    return (d.members || []).slice().sort(function (a, b) { return (a.sheet_row || 0) - (b.sheet_row || 0); });
+  }
+  function duesCheckMap() {
+    var d = (RC() && RC().D && RC().D.dues) || {};
+    var map = {};
+    (d.checks || []).forEach(function (c) {
+      map[c.member_id + ':' + Number(c.month)] = (c.status === 'O' || c.status === '-') ? c.status : '';
+    });
+    return map;
+  }
+  function duesStatusOf(memberId, month, map) {
+    var v = map[memberId + ':' + Number(month)];
+    return (v === 'O' || v === '-') ? v : '';
+  }
+  function duesMonthSel() {
+    if (UI.duesMonth == null) {
+      var d = new Date();
+      UI.duesMonth = d.getFullYear() < 2027 ? 1 : (d.getMonth() + 1);
+    }
+    return UI.duesMonth;
+  }
+  function duesStatusLabel(s) { return s === 'O' ? '완납' : (s === '-' ? '면제' : '미납'); }
+  /* 시트 「납부 체크」 F6:Q26 그대로 — 21행(sheet_row 6~26) × 12열(1~12월) */
+  function duesGrid() {
+    var map = duesCheckMap();
+    return duesMembers().map(function (m) {
+      var row = [];
+      for (var mo = 1; mo <= 12; mo++) row.push(duesStatusOf(m.id, mo, map));
+      return row;
+    });
+  }
+  function duesCsvText() {
+    return duesGrid().map(function (r) { return r.join(','); }).join('\r\n') + '\r\n';
+  }
+  function duesTsvText() {
+    return duesGrid().map(function (r) { return r.join('\t'); }).join('\n');
+  }
+  function duesHookUrl() { return String(LS.settings.duesHook || '').trim(); }
+  /* 자동 업로드(선택): Apps Script 주소가 저장돼 있으면 체크할 때마다 해당 이름 행·월 칸을 시트에 기록 */
+  function duesAutoPush(sheetRow, month, status) {
+    var url = duesHookUrl();
+    if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) return false;
+    try {
+      fetch(url, {
+        method: 'POST', mode: 'no-cors', keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'setCell', row: Number(sheetRow), month: Number(month), status: status || '' })
+      }).catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* 팀장·임원 화면 — 운영 → 회비 입금 현황 · 시트 연동 */
+  function duesExecHtml() {
+    var ms = duesMembers();
+    var month = duesMonthSel();
+    if (!ms.length) return '<div class="empty-note">회비 명단을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>';
+    var map = duesCheckMap();
+    var paid = 0, ex = 0, un = 0;
+    ms.forEach(function (m) {
+      var st = duesStatusOf(m.id, month, map);
+      if (st === 'O') paid++; else if (st === '-') ex++; else un++;
+    });
+    var chipsHtml = '';
+    for (var mo = 1; mo <= 12; mo++) {
+      chipsHtml += '<button class="dues-mchip' + (mo === month ? ' on' : '') + '" type="button" data-act="dues-month" data-m="' + mo + '" role="tab" aria-selected="' + (mo === month) + '">' + mo + '월</button>';
+    }
+    var rows = ms.map(function (m) {
+      var st = duesStatusOf(m.id, month, map);
+      var sub = [m.gen ? m.gen + '기' : '', m.part || ''].filter(Boolean).join(' · ');
+      function stBtn(s, cls, label) {
+        return '<button class="dues-st ' + cls + (st === s ? ' on' : '') + '" type="button" data-act="dues-set" data-mid="' + esc(m.id) + '" data-m="' + month + '" data-s="' + s + '" aria-pressed="' + (st === s) + '">' + label + '</button>';
+      }
+      return '<div class="dues-row" data-mid="' + esc(m.id) + '" data-row="' + esc(m.sheet_row) + '">' +
+        '<div class="dues-main">' +
+          '<span class="dues-no">' + esc(m.no) + '</span>' +
+          '<div class="dues-who"><b class="dues-nm">' + esc(m.display_name) + '</b>' +
+            (sub ? '<span class="dues-sub">' + esc(sub) + '</span>' : '') +
+            (m.note ? '<span class="dues-note">' + esc(m.note) + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="dues-sts">' + stBtn('', 'un', '미납') + stBtn('O', 'paid', 'O 완납') + stBtn('-', 'ex', '- 면제') + '</div>' +
+      '</div>';
+    }).join('');
+    var hookOn = !!duesHookUrl();
+    var driveBox = '<div class="budget-drive dues-drive">' +
+        '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 리조이스 회비 장부(2027) · 탭 「납부 체크」 F6:Q26</div>' +
+        '<div class="budget-drive-acts">' +
+          '<button class="btn ghost sm" type="button" data-act="dues-csv">📥 CSV 내려받기</button>' +
+          '<button class="btn ghost sm" type="button" data-act="dues-copy">📋 시트 복붙 복사</button>' +
+          '<a class="btn gold sm block budget-drive-open" href="' + esc(DUES_SHEET_URL) + '" target="_blank" rel="noopener">↗ 회비 장부 시트 열기</a>' +
+        '</div>' +
+        '<button class="btn ghost sm block" type="button" data-act="dues-pull" style="margin-top:7px">↻ 시트에서 불러오기</button>' +
+        '<details class="acc budget-hook dues-hook">' +
+          '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + (hookOn ? '연결됨 · 체크할 때마다 시트에 자동 반영' : 'Apps Script 웹 앱 주소') + '</em></span><i></i></summary>' +
+          '<div class="acc-body">' +
+            '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">시트 → 확장 프로그램 → Apps Script에 「회비장부_드라이브_자동연동_스크립트」 코드를 붙여넣고 웹 앱으로 배포한 뒤, 그 주소(…/exec)를 여기에 붙여넣으면 O / - / 미납을 누를 때마다 시트 「납부 체크」의 해당 이름 행·월 칸에 자동으로 반영돼요.</div>' +
+            '<input class="sheet-inp" id="duesHook" type="url" inputmode="url" data-setting="duesHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(duesHookUrl()) + '">' +
+          '</div>' +
+        '</details>' +
+      '</div>';
+    return '<div class="dues-sum" id="duesSum">' +
+        '<span class="dues-pill paid">완납 <b>' + paid + '</b>명</span>' +
+        '<span class="dues-pill ex">면제 <b>' + ex + '</b>명</span>' +
+        '<span class="dues-pill un">미납 <b>' + un + '</b>명</span>' +
+      '</div>' +
+      '<div class="dues-sumline">2027년 ' + month + '월 기준 · 전체 ' + ms.length + '명</div>' +
+      '<div class="dues-months" role="tablist" aria-label="회비 월 선택">' + chipsHtml + '</div>' +
+      '<div class="dues-list" id="duesList">' + rows + '</div>' +
+      driveBox;
+  }
+
+  /* 팀원 화면 — 운영 → 내 회비 납부 현황 (public.get_my_dues() 본인 것만) */
+  function duesMyHtml() {
+    var md = (RC() && RC().D && RC().D.myDues) || {};
+    if (!md.loaded) return '<div class="empty-note">' + (md.error ? '내 회비 납부 현황을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' : '내 회비 납부 현황을 불러오는 중이에요…') + '</div>';
+    if (!md.matched) return '<div class="dues-nomatch">이름이 회비 명단과 일치하지 않아요 — 팀장에게 문의해 주세요</div>';
+    var mt = md.months || [];
+    var cells = '';
+    for (var mo = 1; mo <= 12; mo++) {
+      var st = (mt[mo - 1] === 'O' || mt[mo - 1] === '-') ? mt[mo - 1] : '';
+      cells += '<div class="dues-mcell' + (st === 'O' ? ' paid' : (st === '-' ? ' ex' : ' un')) + '"><b>' + mo + '월</b><span>' + duesStatusLabel(st) + '</span></div>';
+    }
+    return '<div class="dues-my-sum"><span class="dues-my-k">2027년 납부 현황</span><b class="dues-my-paid">완납 ' + (Number(md.paid_count) || 0) + '개월</b></div>' +
+      '<div class="dues-my-grid">' + cells + '</div>' +
+      '<div class="tiny muted" style="margin-top:8px;line-height:1.5">납부 확인이 안 된 달은 팀장에게 문의해 주세요.</div>';
+  }
+
+  /* ↻ 시트에서 불러오기 — Apps Script doGet(?mode=read) → 21×12 셀 → Supabase 일괄 반영 */
+  function duesPullFromSheet() {
+    var url = duesHookUrl();
+    if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) { toast('먼저 ⚡ 자동 업로드 연결에서 Apps Script 주소를 넣어 주세요'); return; }
+    if (!cloudOn() || !isExec()) return;
+    var c = RC();
+    toast('시트에서 불러오는 중…');
+    fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'mode=read', { method: 'GET', cache: 'no-store', credentials: 'omit' })
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function (j) {
+        var cells = j && (j.cells || (j.sheet && j.sheet.cells));
+        if (!j || !j.ok || !Array.isArray(cells)) throw new Error((j && j.error) || '응답 형식이 올바르지 않아요');
+        var ms = duesMembers();
+        if (!ms.length) throw new Error('회비 명단이 아직 준비되지 않았어요');
+        var items = [];
+        for (var i = 0; i < ms.length; i++) {
+          var ri = (Number(ms[i].sheet_row) || (6 + i)) - 6;
+          var row = cells[ri] || cells[i] || [];
+          for (var k = 0; k < 12; k++) {
+            var v = String(row[k] == null ? '' : row[k]).trim();
+            v = (v === 'O' || v === '-') ? v : '';
+            items.push({ member_id: ms[i].id, month: k + 1, status: v });
+          }
+        }
+        return c.setDuesBulk(items).then(function (ok) { cloudErr(); if (ok) toast('시트 「납부 체크」에서 ' + items.length + '칸을 불러왔어요'); });
+      })
+      .catch(function (e) { toast('시트에서 불러오지 못했어요: ' + ((e && e.message) || '연결 오류')); });
+  }
+
   /* ── 팀원 관리: 팀장만 임원 승인/해제 · 임원은 목록 보기만 ── */
   function rolesHtml() {
     var profs = (RC().D.profiles || []).slice().sort(function (a, b) { return String(a.display_name || '').localeCompare(String(b.display_name || '')); });
@@ -3299,9 +3462,20 @@
       '<div class="card">' + myProfileHtml() + '</div>' +
     '</div>' : '';
 
+    /* v4.0: 팀원 화면 — 내 회비 납부 현황 (본인 12개월만 · 다른 팀원 이름·전체 현황·시트 URL·업로드 버튼 0건) */
+    var duesMemberSec = (ll && cloudOn() && !isE) ? '<div class="sec">' +
+      '<div class="sh"><div><div class="sh-k">MY · 회비</div><div class="sh-t">내 회비 납부 현황</div></div><div class="sh-r">본인 것만</div></div>' +
+      '<div class="card" id="myDuesBox">' + duesMyHtml() + '</div>' +
+    '</div>' : '';
+
     var execSecs = '';
     if (isE) {
       execSecs = '' +
+        '<div class="sec">' +
+          '<div class="sh"><div><div class="sh-k">DUES · 회비 입금</div><div class="sh-t">회비 입금 현황 · 시트 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
+          '<div class="card" id="duesBox">' + duesExecHtml() + '</div>' +
+        '</div>' +
+
         '<div class="sec">' +
           '<div class="sh"><div><div class="sh-k">EXEC · 임원 노트</div><div class="sh-t">임원 전용 노트 · 회의록</div></div><div class="sh-r">임원만 보임 · DB 비공개</div></div>' +
           '<div class="card" id="execDocsBox">' + execDocsHtml() + '</div>' +
@@ -3393,7 +3567,7 @@
     var previewSec = realIsExec() ? previewCardHtml() : '';
 
     document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
-      previewSec + guestSec + scheduleSec + librarySec + profileSec + execSecs + installSec + aboutSec +
+      previewSec + guestSec + scheduleSec + librarySec + profileSec + duesMemberSec + execSecs + installSec + aboutSec +
       '</div>';
   }
 
@@ -3791,6 +3965,37 @@
         copyText(tsvText, '시트 「지출 내역」 A5 칸에 붙여넣기 하세요 (' + budgetRows().length + '건)');
         break;
       }
+
+      /* ── v4.0 회비 입금 체크 ── */
+      case 'dues-month': UI.duesMonth = Number(el.dataset.m) || 1; renderOps(); break;
+      case 'dues-set': {
+        if (!cloudOn() || !isExec()) break;
+        var dmid = el.dataset.mid, dm = Number(el.dataset.m) || duesMonthSel(), ds = el.dataset.s || '';
+        var dmem = null, dms = duesMembers();
+        for (var di = 0; di < dms.length; di++) if (dms[di].id === dmid) dmem = dms[di];
+        if (!dmem) break;
+        c.setDuesCheck(dmid, dm, ds).then(function (ok) {
+          cloudErr();
+          if (ok) {
+            toast(dmem.display_name + ' · ' + dm + '월 ' + duesStatusLabel(ds));
+            duesAutoPush(dmem.sheet_row, dm, ds);
+          }
+        });
+        break;
+      }
+      case 'dues-csv': {
+        var dgrid = duesGrid();
+        downloadBlob(new Blob(['\uFEFF' + duesCsvText()], { type: 'text/csv;charset=utf-8' }), '리조이스_회비납부체크_' + ymd(today0()) + '.csv');
+        toast(dgrid.length ? dgrid.length + '명 × 12개월을 CSV로 내려받았어요' : '회비 명단이 없어요');
+        break;
+      }
+      case 'dues-copy': {
+        var dtsv = duesTsvText();
+        if (!dtsv) { toast('복사할 명단이 없어요'); break; }
+        copyText(dtsv, '시트 「납부 체크」 F6 칸에 붙여넣기 하세요 (' + duesMembers().length + '명 × 12개월)');
+        break;
+      }
+      case 'dues-pull': duesPullFromSheet(); break;
 
       /* ── 역할 · 내 정보 ── */
       case 'role-toggle': {
@@ -4384,6 +4589,11 @@
       LS.settings.budgetHook = val;
       var he = document.querySelector('.budget-hook summary em');
       if (he) he.textContent = val ? '연결됨 · 지출 등록 시 시트에 자동 추가' : 'Apps Script 웹 앱 주소';
+    }
+    if (key === 'duesHook') {
+      LS.settings.duesHook = val;
+      var de = document.querySelector('.dues-hook summary em');
+      if (de) de.textContent = val ? '연결됨 · 체크할 때마다 시트에 자동 반영' : 'Apps Script 웹 앱 주소';
     }
     lsSet(K.settings, LS.settings);
   }

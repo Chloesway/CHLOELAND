@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v3.9
+# REJOICE 찬양팀 2027 — v4.0
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,32 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.0 변경 (💰 회비 입금 체크 — 운영 → 회비 입금 현황 · 시트 연동 · 양방향 · 팀원 본인 현황)
+- **구글 드라이브 「리조이스 회비 장부(2027)」** (`예산·회비` 폴더 · `daonsway@gmail.com`)
+  - `spreadsheetId`: `125HJcDD2g081foZOKiEFSRBKBzsJC8LZVK2dyv0OpQg`
+  - https://docs.google.com/spreadsheets/d/125HJcDD2g081foZOKiEFSRBKBzsJC8LZVK2dyv0OpQg/edit
+  - 탭 `납부 체크`: 5행 헤더 · **6~26행 21명 명단** · **F6:Q26 = 1~12월 납부 체크**(`O` 완납 · `-` 면제·휴식 · 빈칸 미납 · 시트 조건부서식 `=F6="O"` 그대로)
+- **DB `public.dues_members` · `public.dues_checks` + SECURITY DEFINER `public.get_my_dues()`** (`supabase/v4_0_dues.sql` · 시드 `v4_0_dues_seed.sql`은 로컬 전용 — 실제 이름은 공개 프런트·GitHub에 0건!)
+  - `dues_members`: `id · sheet_row(unique 6~26) · no · display_name · gen · part · note` — SELECT/CUD **`public.is_exec()`만** · anon 전면 차단
+  - `dues_checks`: `(member_id, month 1..12)` PK · `status check in ('','O','-')` · `updated_at · updated_by` — SELECT/CUD **`is_exec()`만**
+  - `get_my_dues()`: 로그인한 본인의 `profiles.display_name`이 명단과 같을 때만 `{matched, months[12], paid_count}` 반환 — 팀원은 `dues_members`·`dues_checks` 직접 SELECT 0건(타인 데이터 절대 불가)
+  - Realtime 전용 채널 `rejoice-v3-dues`(실제 임원만 구독 · `dues_members`·`dues_checks`)
+- **팀장·임원 화면 (`운영 → 회비 입금 현황 · 시트 연동`)**
+  - 요약 배지 **`완납 N명 · 면제 N명 · 미납 N명`** + **월 선택 칩 `1월`~`12월`**(2행 6열 · 기본 1월/현재 월)
+  - 21명 리스트: `번호 · 이름 · 기수/파트`(비고 있으면 작은 힌트) + **3버튼 `미납` / `O 완납` / `- 면제`** — 톡 누르면 Supabase 즉시 저장 + 새로고침·다른 임원 화면에도 실시간 반영
+  - **`📥 CSV 내려받기`** — `납부 체크` F6:Q26 그대로 21행×12열 UTF-8 BOM CSV (`리조이스_회비납부체크_YYYY-MM-DD.csv`)
+  - **`📋 시트 복붙 복사`** — 21행×12열 TSV → 시트 `납부 체크` **F6**에 한 번에 붙여넣기
+  - **`↗ 회비 장부 시트 열기`** — `리조이스 회비 장부(2027)` 바로 열기
+  - **`⚡ 자동 업로드 연결 (선택)`** (`LS.settings.duesHook`) — Apps Script 웹 앱 주소(`…/exec`)를 넣으면 체크할 때마다 `POST {action:'setCell', row, month, status}`로 시트 해당 행·월 칸에 즉시 기록
+  - **`↻ 시트에서 불러오기`** — 연결된 경우 Apps Script `GET ?mode=read`로 F6:Q26 현재 값 → Supabase 일괄 반영(미연결 시 안내 토스트)
+- **팀원 화면 (`운영 → 내 회비 납부 현황`)**
+  - `get_my_dues()`로 **본인 1~12월 납부 뱃지 그리드**(완납 초록 · 면제 회색 · 미납) + **`완납 N개월`** 요약만
+  - 이름이 명단과 다르면 `이름이 회비 명단과 일치하지 않아요 — 팀장에게 문의해 주세요`
+  - 팀원 화면에는 다른 팀원 이름 · 전체 완납 수 · 시트 URL · 업로드 버튼 **0건** (팀원 미리보기에서도 동일)
+- Apps Script 양방향 스크립트 안내문: `downloads/rejoice_app/회비장부_드라이브_자동연동_스크립트.md` (`doPost setCell/syncAll` · `doGet ?mode=read` · Chromium 스텁 검증 13/13)
+- 검증: RLS REST API `supabase/rls_test_v40.py` 36/36 · 로컬 e2e `test_v40_local.py` 71/71 · 실배포 `verify_live_v40.py` · 보드 `shots/live40_dues_board.png`
+- `sw.js` 캐시 `rejoice-v4.0.0` · `index.html` `?v=4.0.0` · `APP_VERSION = '4.0.0'`
 
 ## v3.9 변경 (🎬 콘티연습실 1:1급 콘티 탭 재구현 · 금요일 날짜 선택 칩 · 카톡 콘티 자동 등록 · 운영 정리)
 - **`콘티` 탭 전면 재구현** — 콘티 전용 스코프 `.conti-studio` · 라이트 `#F5F7FB` 바탕 · 순백 `#FFFFFF` 카드(1px `#E5E7EB`) · 로열 블루 **`#2563EB`**
@@ -109,7 +135,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 |---|---|
 | **팀장 `leader`** (이승연 님 · chloesway@kakao.com) | 완전 총괄 — 모든 임원 권한 + 「팀원 관리」에서 유일하게 임원 승인/변경 가능. 팀장 행 보호 |
 | **임원 `exec`** | 콘티·송리스트 카드·인쇄/PDF·연습 체크·의견·식비 장부·임원 노트·임원 기도 모음·JSON 백업·링크 설정·**달력 일정 CUD(팀원 전체 + 임원 전용)** |
-| **팀원 `member`** | 기도제목(공개·임원전용·🙏)만 등록/수정/삭제 · 콘티 읽기 전용 · **달력은 팀원 일정만 읽기** |
+| **팀원 `member`** | 기도제목(공개·임원전용·🙏)만 등록/수정/삭제 · 콘티 읽기 전용 · **달력은 팀원 일정만 읽기** · **회비는 `get_my_dues()`로 본인 1~12개월만** |
 | **게스트** | 로그인 전 — 연습실 5종·2027 연간 일정·순서표·생일 달력 (악보 자료실은 로그인 후) |
 
 - 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` · `guard_profile_role` 트리거).
@@ -117,8 +143,8 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 - Service Worker 캐시: `rejoice-v3.7.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
 
 ## Supabase 스키마 (요약)
-`profiles` · `worship_contis` · `conti_songs` · `practice_checks` · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items` · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개)
-- DDL/RLS/Realtime/시드: `supabase/v3_schema.sql` · `v3_prayer.sql` · `v3_prayer_v2.sql` · `v3_1_roles.sql` · `v3_3_notices.sql` · `v3_5_calendar.sql` · **`v3_7_sheets.sql`**
+`profiles` · `worship_contis` · `conti_songs` · `practice_checks` · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items` · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개) · **`dues_members` · `dues_checks`(v4.0)** + `get_my_dues()`
+- DDL/RLS/Realtime/시드: `supabase/v3_schema.sql` · `v3_prayer.sql` · `v3_prayer_v2.sql` · `v3_1_roles.sql` · `v3_3_notices.sql` · `v3_5_calendar.sql` · `v3_7_sheets.sql` · **`v4_0_dues.sql`** (+ 로컬 전용 `v4_0_dues_seed.sql`)
 - 팀장 지정: SQL Editor에서 `update public.profiles set role='leader' where id='<uid>';`
 - 첫 임원 승격: `select public.promote_to_exec('가입한 이메일');`
 
