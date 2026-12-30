@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.6 (v3.5 + 👁 팀원 화면 미리보기: 달력 임원/팀원 칩 · 운영 스위치 · 상단 골드 띠 · 실제 권한과 화면 분리) */
+/* REJOICE 찬양팀 2027 — app.js v3.6.1 (v3.6: 👁 팀원 화면 미리보기 · 달력은 열면 오늘 날짜로 바로 선택 · 2026.12~2027.12) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.6.0';
+  var APP_VERSION = '3.6.1';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -458,7 +458,8 @@
 
   /* ── v3.5 달력 상태 ── */
   function RS() { return window.RejoiceSheets || null; }
-  var CAL_MIN = '2027-01', CAL_MAX = '2027-12';
+  /* v3.6.1: 달력 범위 2026-12 ~ 2027-12 — 앱을 열면 오늘 날짜의 달·날짜가 바로 선택된다 */
+  var CAL_MIN = '2026-12', CAL_MAX = '2027-12';
   function pad2(n) { return String(n).padStart(2, '0'); }
   function ymOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
   function shiftYm(ym, delta) {
@@ -2313,7 +2314,7 @@
       '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
       '<div class="card" style="padding:13px">' +
         '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.6 — 👁 팀원 화면 미리보기(실제 권한은 그대로 · 달력 헤더 임원/팀원 칩 · 운영 스위치 · 상단 골드 띠) · 홈: 다음 일정 → 월간 달력(날짜를 누르면 그날 일정 · 찬양팀 순서 · 🎂 생일) → 실시간 팀 공지 · 임원/팀원 분리 달력(임원 전용 일정은 팀장·임원만 · 서버 RLS로 차단) · 구글 드라이브 「리조이스 순서정리표(2027)」「생일 달력(2027)」 실시간 연동 · 매달 마지막 주 주일 정기모임 · 홈 화면 앱(standalone) 스플래시/아이콘 · 3단계 권한 · 기도제목 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.6 — 달력은 열면 오늘 날짜로 바로 선택(2026.12 ~ 2027.12) · 👁 팀원 화면 미리보기(실제 권한은 그대로 · 달력 헤더 임원/팀원 칩 · 운영 스위치 · 상단 골드 띠) · 홈: 다음 일정 → 월간 달력(날짜를 누르면 그날 일정 · 찬양팀 순서 · 🎂 생일) → 실시간 팀 공지 · 임원/팀원 분리 달력(임원 전용 일정은 팀장·임원만 · 서버 RLS로 차단) · 구글 드라이브 「리조이스 순서정리표(2027)」「생일 달력(2027)」 실시간 연동 · 매달 마지막 주 주일 정기모임 · 홈 화면 앱(standalone) 스플래시/아이콘 · 3단계 권한 · 기도제목 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실</p>' +
       '</div>' +
     '</div>';
 
