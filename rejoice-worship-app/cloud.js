@@ -1,5 +1,5 @@
-/* REJOICE 찬양팀 2027 — cloud.js v3.0
-   Supabase Auth(이메일+비밀번호) · profiles(role: exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화 */
+/* REJOICE 찬양팀 2027 — cloud.js v3.1
+   Supabase Auth(이메일+비밀번호) · profiles(role: leader/exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화 */
 (function () {
   'use strict';
 
@@ -13,7 +13,7 @@
     session: null,
     user: null,
     profile: null,
-    role: 'guest',        /* 'guest' | 'member' | 'exec' */
+    role: 'guest',        /* 'guest' | 'member' | 'exec' | 'leader' */
     ready: false,         /* 첫 데이터 로드 완료 여부 */
     loading: false,
     error: null,
@@ -63,7 +63,9 @@
 
   function role() { return S.role; }
   function isLoggedIn() { return !!S.user; }
-  function isExec() { return S.role === 'exec'; }
+  function isLeader() { return S.role === 'leader'; }
+  function isExec() { return S.role === 'leader' || S.role === 'exec'; }   /* 팀장은 모든 임원 권한 자동 포함 */
+  function normalizeRole(r) { return r === 'leader' ? 'leader' : (r === 'exec' ? 'exec' : 'member'); }
   function profile() { return S.profile; }
   function displayName() {
     if (S.profile && S.profile.display_name) return S.profile.display_name;
@@ -171,7 +173,7 @@
       D.profiles = profRows;
       var me = null;
       for (var p = 0; p < profRows.length; p++) if (profRows[p].id === uid) me = profRows[p];
-      if (me) { S.profile = me; S.role = me.role === 'exec' ? 'exec' : 'member'; }
+      if (me) { S.profile = me; S.role = normalizeRole(me.role); }
       else { S.role = 'member'; }
 
       D.contis = {};
@@ -183,7 +185,7 @@
       checkRows.forEach(function (r) { if (r.user_id === uid && r.completed) D.myChecks[r.song_id] = true; });
       D.teeAll = teeRows;
 
-      if (S.role === 'exec') {
+      if (isExec()) {
         var ex = await Promise.all([
           client.from('exec_notes').select('*').order('updated_at', { ascending: false }),
           client.from('budget_items').select('*').order('item_date', { ascending: false })
@@ -329,6 +331,7 @@
 
   async function setCheck(songId, completed) {
     if (!S.user) return false;
+    if (!isExec()) { setErr('내 연습 체크는 팀장·임원만 할 수 있어요'); return false; }
     var r = await client.from('practice_checks').upsert({
       user_id: S.user.id, song_id: songId, completed: !!completed
     }, { onConflict: 'user_id,song_id' });
@@ -340,6 +343,7 @@
 
   async function addComment(date, body) {
     if (!S.user) return false;
+    if (!isExec()) { setErr('콘티 의견은 팀장·임원만 남길 수 있어요'); return false; }
     if (!D.contis[date]) { setErr('이 날짜에는 콘티가 없어서 의견을 달 수 없어요'); return false; }
     var text = String(body || '').trim();
     if (!text) return false;
@@ -352,6 +356,7 @@
   }
 
   async function deleteComment(id) {
+    if (!isExec()) { setErr('콘티 의견 삭제는 팀장·임원만 할 수 있어요'); return false; }
     var r = await client.from('conti_comments').delete().eq('id', id);
     if (r.error) { setErr(r.error); return false; }
     await refresh(true);
@@ -360,6 +365,7 @@
 
   async function saveMyTee(order) {
     if (!S.user) return false;
+    if (!isExec()) { setErr('맨투맨 사이즈 제출·수정은 팀장·임원이 관리해요'); return false; }
     var row = {
       user_id: S.user.id,
       member_name: order.member_name || displayName(),
@@ -398,8 +404,11 @@
   }
 
   async function setRole(userId, nextRole) {
-    if (!isExec()) return false;
+    if (!isLeader()) { setErr('임원 승인·해제는 팀장만 가능해요'); return false; }
     if (nextRole !== 'exec' && nextRole !== 'member') return false;
+    var target = null;
+    for (var ti = 0; ti < D.profiles.length; ti++) if (D.profiles[ti].id === userId) target = D.profiles[ti];
+    if (target && target.role === 'leader') { setErr('팀장 역할은 바꿀 수 없어요'); return false; }
     var r = await client.from('profiles').update({ role: nextRole }).eq('id', userId);
     if (r.error) { setErr(r.error); return false; }
     await refresh(true);
@@ -408,6 +417,7 @@
 
   async function updateMyProfile(meta) {
     if (!S.user) return false;
+    if (!isExec()) { setErr('내 이름·파트 수정은 팀장·임원만 할 수 있어요'); return false; }
     var patch = {};
     if (meta.display_name != null) patch.display_name = String(meta.display_name).trim();
     if (meta.part != null) patch.part = String(meta.part).trim();
@@ -549,7 +559,7 @@
       var r2 = await client.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
       if (!r2.error && r2.data) S.profile = r2.data;
     }
-    S.role = (S.profile && S.profile.role === 'exec') ? 'exec' : (S.user ? 'member' : 'guest');
+    S.role = S.user ? normalizeRole(S.profile && S.profile.role) : 'guest';
   }
 
   async function signIn(email, password) {
@@ -697,7 +707,7 @@
     onChange: onChange,
     configured: function () { return configured; },
     ready: function () { return S.ready; },
-    role: role, isLoggedIn: isLoggedIn, isExec: isExec, profile: profile,
+    role: role, isLoggedIn: isLoggedIn, isExec: isExec, isLeader: isLeader, profile: profile,
     displayName: displayName, authorLabel: authorLabel,
     lastSync: lastSync, currentMonth: currentMonth,
     /* data */

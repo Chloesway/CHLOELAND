@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v3.0 (Supabase Auth + RLS + Realtime / 게스트는 오프라인 로컬) */
+/* REJOICE 찬양팀 2027 — app.js v3.1 (팀장 leader / 임원 exec / 팀원 member 3단계 권한 · Supabase Auth + RLS + Realtime) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.0.0';
+  var APP_VERSION = '3.1.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -37,6 +37,7 @@
   function loggedIn() { var c = RC(); return !!(c && c.isLoggedIn()); }
   function cloudOn() { var c = RC(); return !!(c && c.isLoggedIn() && c.S && c.S.ready); }
   function isExec() { var c = RC(); return !!(c && c.isExec()); }
+  function isLeader() { var c = RC(); return !!(c && c.isLeader && c.isLeader()); }
   function myUid() { var c = RC(); return (c && c.S && c.S.user) ? c.S.user.id : null; }
   function cloudErr() { var c = RC(); if (c && c.S && c.S.error) { toast(c.S.error); c.clearError(); } }
 
@@ -477,7 +478,7 @@
     if (!loggedIn()) {
       guestCard = '<div class="pad" style="padding-top:12px">' +
         '<div class="card guest-card"><div class="guest-card-t"><span class="pill p-navy">게스트</span> 연습실 5종은 로그인 없이도 바로 써요</div>' +
-        '<p class="tiny muted" style="margin:5px 0 10px;line-height:1.5">팀 콘티 실시간 동기화 · 의견 · 연습 체크 · 기도제목 · 맨투맨 사이즈 제출은 로그인 후 이용할 수 있어요.</p>' +
+        '<p class="tiny muted" style="margin:5px 0 10px;line-height:1.5">팀 콘티 확인 · 기도제목 등록은 로그인 후 이용할 수 있어요.</p>' +
         '<button class="btn gold block" type="button" data-act="open-auth">팀원 로그인 · 회원가입</button></div>' +
         '</div>';
     }
@@ -572,7 +573,7 @@
     if (!cloudOn()) {
       if (!loggedIn()) {
         host.innerHTML = '<div class="pad" style="padding-top:14px">' +
-          loginNoticeHtml('로그인하면 팀 콘티가 열려요', '콘티 실시간 동기화 · 의견 · 연습 체크는 로그인 후 이용할 수 있어요.<br>연습실 5종(메트로놈·튜너·싱어·코드표·드럼)은 로그인 없이도 바로 써요.') + '</div>';
+          loginNoticeHtml('로그인하면 팀 콘티가 열려요', '콘티 실시간 동기화 · 곡 정보 확인은 로그인 후 이용할 수 있어요.<br>연습실 5종(메트로놈·튜너·싱어·코드표·드럼)은 로그인 없이도 바로 써요.') + '</div>';
       } else {
         host.innerHTML = '<div class="pad" style="padding-top:14px"><div class="card" style="padding:16px"><span class="small muted">팀 데이터를 불러오는 중…</span></div></div>';
       }
@@ -627,7 +628,9 @@
         (s.memo ? '<div class="song-memo">' + esc(s.memo).slice(0, 70) + '</div>' : '') +
       '</div>' +
       '<div class="song-side">' +
-        '<button class="ck gold' + (s.done ? ' on' : '') + '" type="button" data-act="song-done" data-id="' + s.id + '" aria-label="연습 완료 체크">' + ICON.check + '</button>' +
+        (isExec()
+          ? '<button class="ck gold' + (s.done ? ' on' : '') + '" type="button" data-act="song-done" data-id="' + s.id + '" aria-label="연습 완료 체크">' + ICON.check + '</button>'
+          : '<span class="ck gold ro' + (s.done ? ' on' : '') + '" aria-label="연습 체크 읽기 전용" title="연습 체크는 팀장·임원만 할 수 있어요">' + ICON.check + '</span>') +
       '</div>' +
     '</div>';
   }
@@ -642,11 +645,11 @@
 
     var memos = getMemos(date);
     var memoList = memos.length ? memos.map(function (m) {
-      var canDel = !cloudOn() || isE || (uidNow && m.user_id === uidNow);
+      var canDel = !cloudOn() || isE;
       return '<div class="memo-row"><div class="memo-txt">' +
         (cloudOn() ? '<b class="memo-author">' + esc(m.author_name || '팀원') + '</b> ' : '') + esc(m.text) + '</div>' +
         (canDel ? '<button class="mini-btn" type="button" data-act="memo-del" data-id="' + m.id + '" aria-label="메모 삭제">' + ICON.trash + '</button>' : '') + '</div>';
-    }).join('') : '<div class="empty-note" style="padding:8px 0 2px">콘티에 대한 메모·의견을 남겨 보세요 (예: 2절부터 올려주세요, 브릿지 두 번).</div>';
+    }).join('') : '<div class="empty-note" style="padding:8px 0 2px">' + (isE ? '콘티에 대한 메모·의견을 남겨 보세요 (예: 2절부터 올려주세요, 브릿지 두 번).' : '아직 남긴 메모·의견이 없어요.') + '</div>';
 
     var backupSec = isE ? (
       '<div class="sec">' +
@@ -662,10 +665,10 @@
     ) : '';
 
     return '' +
-      '<div class="sh" style="margin-top:16px"><div><div class="sh-k">SETLIST · 콘티</div><div class="sh-t">예배 찬양 콘티</div></div><div class="sh-r">' + songs.length + '곡 · 내 연습 ' + doneN + '/' + songs.length + '</div></div>' +
+      '<div class="sh" style="margin-top:16px"><div><div class="sh-k">SETLIST · 콘티</div><div class="sh-t">예배 찬양 콘티</div></div><div class="sh-r">' + songs.length + '곡' + (isE ? ' · 내 연습 ' + doneN + '/' + songs.length : ' · 읽기 전용') + '</div></div>' +
       '<div class="song-list" id="songList">' + list + '</div>' +
       '<div class="row-between" style="margin-top:10px">' +
-        '<span class="tiny muted">' + (isE ? '카드를 누르면 Key·BPM·송폼·유튜브를 고칠 수 있어요' : '카드를 누르면 곡 정보를 볼 수 있어요 · 오른쪽 ✓는 내 연습 체크') + '</span>' +
+        '<span class="tiny muted">' + (isE ? '카드를 누르면 Key·BPM·송폼·유튜브를 고칠 수 있어요' : '카드를 누르면 곡 정보를 볼 수 있어요 (읽기 전용)') + '</span>' +
         (isE ? '<button class="btn sm gold" type="button" data-act="song-add">+ 곡 추가</button>' : '') +
       '</div>' +
 
@@ -673,7 +676,9 @@
         '<div class="sh"><div><div class="sh-k">MEMO · 의견</div><div class="sh-t">콘티 메모 · 의견</div></div><div class="sh-r">' + memos.length + '개</div></div>' +
         '<div class="card" style="padding:13px">' +
           '<div class="memo-list">' + memoList + '</div>' +
-          '<div class="notice-add"><input id="memoInput" type="text" placeholder="이번 콘티 메모·의견 남기기" maxlength="160" enterkeyhint="done"><button class="btn sm" type="button" data-act="memo-add">추가</button></div>' +
+          (isE
+            ? '<div class="notice-add"><input id="memoInput" type="text" placeholder="이번 콘티 메모·의견 남기기" maxlength="160" enterkeyhint="done"><button class="btn sm" type="button" data-act="memo-add">추가</button></div>'
+            : '<div class="tiny muted" style="margin-top:8px">메모·의견 작성은 팀장·임원만 할 수 있어요 (읽기 전용)</div>') +
         '</div>' +
       '</div>' +
 
@@ -811,7 +816,9 @@
       (yt ? '<div class="card" style="padding:12px;margin-top:10px"><div class="tiny muted" style="font-weight:700">YouTube</div><a class="link-open" href="' + esc(song.yt) + '" target="_blank" rel="noopener">유튜브에서 열기 →</a></div>' : '') +
       '<div class="sheet-acts" style="margin-top:14px">' +
         '<button class="btn ghost" type="button" data-sheet="cancel" id="svClose">닫기</button>' +
-        (cloudOn() ? '<button class="btn ' + (song.done ? 'gold' : 'soft') + '" type="button" id="svDone">' + (song.done ? '✓ 연습 완료' : '연습 완료 체크') + '</button>' : '') +
+        (cloudOn() && isExec()
+          ? '<button class="btn ' + (song.done ? 'gold' : 'soft') + '" type="button" id="svDone">' + (song.done ? '✓ 연습 완료' : '연습 완료 체크') + '</button>'
+          : (cloudOn() ? '<span class="pill ' + (song.done ? 'p-ok' : 'p-navy') + '">' + (song.done ? '✓ 연습 완료' : '연습 체크 전') + ' · 읽기 전용</span>' : '')) +
       '</div>';
     openSheet('곡 정보', html, function (body) {
       body.querySelector('#svClose').addEventListener('click', closeSheet);
@@ -915,6 +922,7 @@
   }
 
   function addMemo() {
+    if (!isExec()) { toast('콘티 의견은 팀장·임원만 남길 수 있어요'); return; }
     var inp = document.getElementById('memoInput');
     var v = (inp.value || '').trim();
     if (!v) { toast('메모 내용을 적어 주세요'); inp.focus(); return; }
@@ -924,6 +932,7 @@
         cloudErr();
         if (ok) {
           toast('의견을 남겼어요');
+          renderConti();
           var mi = document.getElementById('memoInput'); if (mi) mi.focus();
         }
       });
@@ -1739,35 +1748,19 @@
       '<div class="sz-detail">' + teeDetailHtml() + '</div>';
   }
 
-  /* 팀원: 내 맨투맨 사이즈 제출 */
+  /* 팀원: 맨투맨 실측표 · 안내 읽기 전용 (제출 폼 없음) */
   function myTeeBoxHtml() {
     if (!loggedIn()) {
-      return loginNoticeHtml('로그인하고 맨투맨 사이즈를 제출해요', '팀원마다 자기 사이즈를 한 번 제출하면 임원이 자동으로 수합해요. (1인 부담 12,000원)');
+      return loginNoticeHtml('로그인하고 맨투맨 안내를 확인해요', '맨투맨 실측표와 안내를 볼 수 있어요. (1인 부담 12,000원)');
     }
     var c = RC();
     var mine = c.myTee();
-    var picked = UI.teePick || (mine && mine.size) || LS.tee.size || null;
-    var nm = (mine && mine.member_name) || (c.profile() && c.profile().display_name) || c.displayName() || '';
-    var qty = mine && mine.qty ? mine.qty : 1;
-    var note = mine && mine.note ? mine.note : '';
     var status = mine && mine.size
-      ? '<div class="tee-mine"><b>내 제출</b> <span class="pill p-navy">' + esc(mine.size) + '</span> × ' + esc(mine.qty || 1) + ' · ' +
+      ? '<div class="tee-mine"><b>내 사이즈</b> <span class="pill p-navy">' + esc(mine.size) + '</span> × ' + esc(mine.qty || 1) + ' · ' +
         (mine.paid ? '<span class="pill p-ok">입금 확인 ✓</span>' : '<span class="pill p-gold">입금 확인 대기</span>') + '</div>'
-      : '<div class="tee-mine muted">아직 제출하지 않았어요 — 아래에서 사이즈를 골라 제출해 주세요.</div>';
-    return teeSpecChips() +
-      (mine && mine.size ? teeSpecTable() : '') +
-      status +
-      '<div class="tee-form">' +
-        '<div class="field-lbl" style="margin-top:6px">내 사이즈</div>' + teeSizeChips(picked) +
-        '<div class="two-col">' +
-          '<div><label class="field-lbl" for="teeName">이름</label><input class="sheet-inp" id="teeName" type="text" maxlength="20" value="' + esc(nm) + '" placeholder="예: 이승연"></div>' +
-          '<div><label class="field-lbl" for="teeQty">수량</label><input class="sheet-inp" id="teeQty" type="number" min="1" max="10" inputmode="numeric" value="' + esc(qty) + '"></div>' +
-        '</div>' +
-        '<label class="field-lbl" for="teeNote">요청 메모 (선택)</label>' +
-        '<input class="sheet-inp" id="teeNote" type="text" maxlength="60" value="' + esc(note) + '" placeholder="예: 품 넉넉하게">' +
-        '<button class="btn gold block" type="button" data-act="tee-submit" style="margin-top:12px">' + (mine && mine.size ? '제출 내용 수정 저장' : '사이즈 제출하기') + '</button>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.45">입금 확인(paid)은 임원만 바꿀 수 있고, 팀원은 본인 제출만 보여요.</p>' +
-      '</div>';
+      : '';
+    return teeSpecChips() + teeSpecTable() + status +
+      '<div class="tiny muted" style="margin-top:10px;font-weight:600">사이즈 제출·수정은 팀장·임원이 관리해요</div>';
   }
 
   /* 임원: 전체 수합 · 입금 체크 */
@@ -1858,29 +1851,53 @@
     return '<div class="tiny muted" style="margin-bottom:8px">' + fmtFull(date) + ' 콘티 기준 · 팀원 ' + profs.length + '명</div>' + html;
   }
 
-  /* ── 임원 관리: 팀원 역할 관리 ── */
+  /* ── 팀원 관리: 팀장만 임원 승인/해제 · 임원은 목록 보기만 ── */
   function rolesHtml() {
     var profs = (RC().D.profiles || []).slice().sort(function (a, b) { return String(a.display_name || '').localeCompare(String(b.display_name || '')); });
-    return profs.map(function (p) {
+    var leader = isLeader();
+    var rows = profs.map(function (p) {
+      var isL = p.role === 'leader';
       var isE = p.role === 'exec';
       var self = p.id === myUid();
+      var pill = isL ? '<span class="pill p-gold">팀장</span>' : (isE ? '<span class="pill p-gold">임원</span>' : '<span class="pill p-navy">팀원</span>');
+      var acts;
+      if (isL) {
+        acts = '<span class="chip on" style="pointer-events:none;opacity:.92">' + ICON.lock + ' 보호</span>';
+      } else if (leader) {
+        acts = '<button class="chip' + (isE ? ' on' : '') + '" type="button" data-act="role-toggle" data-uid="' + esc(p.id) + '" data-next="' + (isE ? 'member' : 'exec') + '">' + (isE ? '팀원으로' : '임원으로 승인') + '</button>';
+      } else {
+        acts = '<span class="tiny muted">' + (isE ? '임원' : '팀원') + '</span>';
+      }
       return '<div class="role-row">' +
         '<div class="role-main"><b>' + esc(p.display_name || '이름 없음') + '</b>' + (p.part ? '<span class="tiny muted"> · ' + esc(p.part) + '</span>' : '') + (self ? ' <span class="pill p-gold">나</span>' : '') +
-        ' <span class="pill ' + (isE ? 'p-gold' : 'p-navy') + '">' + (isE ? '임원' : '팀원') + '</span></div>' +
-        '<button class="chip' + (isE ? ' on' : '') + '" type="button" data-act="role-toggle" data-uid="' + esc(p.id) + '" data-next="' + (isE ? 'member' : 'exec') + '">' + (isE ? '팀원으로' : '임원으로') + '</button>' +
+        ' ' + pill + '</div>' + acts +
       '</div>';
     }).join('');
+    var note = leader
+      ? '<div class="tiny muted" style="margin-top:8px;line-height:1.5">' + ICON.lock + ' 팀장만 임원을 승인·해제할 수 있어요. 팀장 역할은 보호되어 바꿀 수 없어요.</div>'
+      : '<div class="tiny muted" style="margin-top:8px;line-height:1.5">' + ICON.lock + ' 임원 승인·해제는 팀장만 가능해요</div>';
+    return rows + note;
   }
 
   /* ── 내 정보 (로그인 사용자) ── */
   function myProfileHtml() {
     var p = RC().profile() || {};
+    var roleTxt = isLeader() ? '팀장(leader)' : (isExec() ? '임원(exec)' : '팀원(member)');
+    var email = esc((RC().S.user && RC().S.user.email) || '');
+    if (!isExec()) {
+      return '<div class="two-col">' +
+          '<div><div class="field-lbl">이름 (표시 이름)</div><div class="small" style="font-weight:600;color:var(--navy)">' + esc(p.display_name || RC().displayName() || '—') + '</div></div>' +
+          '<div><div class="field-lbl">파트</div><div class="small" style="font-weight:600;color:var(--navy)">' + esc(p.part || '—') + '</div></div>' +
+        '</div>' +
+        '<div class="tiny muted" style="margin-top:8px">이메일: ' + email + ' · 역할: ' + roleTxt + '</div>' +
+        '<div class="tiny muted" style="margin-top:4px">이름·파트 수정은 팀장·임원만 할 수 있어요</div>';
+    }
     return '<div class="two-col">' +
         '<div><label class="field-lbl" for="myName">이름 (표시 이름)</label><input class="sheet-inp" id="myName" type="text" maxlength="20" value="' + esc(p.display_name || '') + '"></div>' +
         '<div><label class="field-lbl" for="myPart">파트</label><input class="sheet-inp" id="myPart" type="text" maxlength="20" value="' + esc(p.part || '') + '" placeholder="예: 보컬 · 건반"></div>' +
       '</div>' +
       '<button class="btn sm" type="button" data-act="myprofile-save" style="margin-top:8px">내 정보 저장</button>' +
-      '<div class="tiny muted" style="margin-top:8px">이메일: ' + esc((RC().S.user && RC().S.user.email) || '') + ' · 역할: ' + (isExec() ? '임원(exec)' : '팀원(member)') + '</div>';
+      '<div class="tiny muted" style="margin-top:8px">이메일: ' + email + ' · 역할: ' + roleTxt + '</div>';
   }
 
   function installBtnLabel() {
@@ -1937,7 +1954,7 @@
     '</div>';
 
     var teeSec = '<div class="sec">' +
-      '<div class="sh"><div><div class="sh-k">TEAM TEE · 단체복</div><div class="sh-t">맨투맨 단체복</div></div><div class="sh-r">' + (isE ? '임원 · 전체 수합' : (ll ? '내 사이즈 제출' : '로그인 후 제출')) + '</div></div>' +
+      '<div class="sh"><div><div class="sh-k">TEAM TEE · 단체복</div><div class="sh-t">맨투맨 단체복</div></div><div class="sh-r">' + (isE ? (isLeader() ? '팀장 · 전체 수합' : '임원 · 전체 수합') : (ll ? '실측표 · 안내' : '로그인 후 확인')) + '</div></div>' +
       '<div class="card" id="shirtBox">' + (isE ? teeExecHtml() : myTeeBoxHtml()) + '</div>' +
     '</div>';
 
@@ -1965,7 +1982,7 @@
         '</div>' +
 
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">ROLES · 팀원 관리</div><div class="sh-t">팀원 역할 (임원 ↔ 팀원)</div></div><div class="sh-r">' + ((RC().D.profiles || []).length) + '명</div></div>' +
+          '<div class="sh"><div><div class="sh-k">ROLES · 팀원 관리</div><div class="sh-t">팀원 역할 · 임원 승인 (팀장 전용)</div></div><div class="sh-r">' + ((RC().D.profiles || []).length) + '명 · ' + (isLeader() ? '승인 가능' : '보기 전용') + '</div></div>' +
           '<div class="card" id="rolesBox">' + rolesHtml() + '</div>' +
         '</div>' +
 
@@ -2038,7 +2055,7 @@
       '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
       '<div class="card" style="padding:13px">' +
         '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.0 — Supabase 로그인·역할(임원/팀원) 권한·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.1 — 3단계 권한(팀장 총괄 · 임원 승인/해제는 팀장만 · 팀원은 기도만 등록) · Supabase 로그인·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
       '</div>' +
     '</div>';
 
@@ -2306,8 +2323,11 @@
     var c = RC();
     if (c && c.isLoggedIn()) {
       var p = c.profile() || {};
+      var isL = c.isLeader();
       var isE = c.isExec();
-      host.innerHTML = '<span class="role-badge ' + (isE ? 'exec' : 'member') + '">' + (isE ? '임원' : '팀원') + '</span>' +
+      var badgeCls = isL ? 'leader' : (isE ? 'exec' : 'member');
+      var badgeTxt = isL ? '팀장' : (isE ? '임원' : '팀원');
+      host.innerHTML = '<span class="role-badge ' + badgeCls + '">' + badgeTxt + '</span>' +
         '<span class="who">' + esc(p.display_name || c.displayName()) + '</span>' +
         '<button class="icon-btn tb-logout" type="button" data-act="logout" aria-label="로그아웃" title="로그아웃">' + ICON.logout + '</button>' +
         (c.S.online === false ? '<span class="pill p-out">오프라인</span>' : '');
@@ -2330,7 +2350,7 @@
       '<label class="field-lbl" for="authPw">비밀번호</label><input class="sheet-inp" id="authPw" type="password" autocomplete="current-password" placeholder="6자 이상">' +
       '<div class="auth-msg" id="authMsg"></div>' +
       '<div class="sheet-acts"><button class="btn ghost" type="button" data-sheet="cancel" id="authCancel">취소</button><button class="btn gold" type="button" id="authGo">' + (m === 'signup' ? '가입하기' : '로그인') + '</button></div>' +
-      '<p class="tiny muted" style="margin:10px 0 0;line-height:1.5">회원가입하면 <b>팀원(member)</b>으로 시작해요. 임원 권한은 임원이 「운영 → 팀원 관리」에서 바꿀 수 있어요.</p>' +
+      '<p class="tiny muted" style="margin:10px 0 0;line-height:1.5">회원가입하면 <b>팀원(member)</b>으로 시작해요. 팀원은 기도제목만 등록할 수 있고, 임원 승인은 팀장이 「운영 → 팀원 관리」에서 해요.</p>' +
     '</div>';
     openSheet(m === 'signup' ? '회원가입' : '로그인', html, function (body) {
       var cur = m;
@@ -2381,6 +2401,7 @@
       case 'tee-pick': UI.teePick = el.dataset.size; renderOps(); break;
       case 'tee-submit': {
         if (!cloudOn()) break;
+        if (!isExec()) { toast('사이즈 제출·수정은 팀장·임원이 관리해요'); break; }
         var size = UI.teePick || (c.myTee() && c.myTee().size);
         if (!size) { toast('사이즈를 먼저 골라 주세요'); break; }
         var nm = (document.getElementById('teeName') || {}).value || '';
@@ -2446,14 +2467,15 @@
 
       /* ── 역할 · 내 정보 ── */
       case 'role-toggle': {
-        if (!cloudOn() || !isExec()) break;
+        if (!cloudOn() || !isLeader()) { toast('임원 승인·해제는 팀장만 가능해요'); break; }
         var ruid = el.dataset.uid, rnext = el.dataset.next;
-        if (ruid === myUid() && rnext === 'member') { toast('내 임원 권한은 스스로 내릴 수 없어요'); break; }
-        c.setRole(ruid, rnext).then(function (ok) { cloudErr(); if (ok) toast(rnext === 'exec' ? '임원으로 바꿨어요' : '팀원으로 바꿨어요'); });
+        if (ruid === myUid()) { toast('내 팀장 역할은 스스로 바꿀 수 없어요'); break; }
+        c.setRole(ruid, rnext).then(function (ok) { cloudErr(); if (ok) toast(rnext === 'exec' ? '임원으로 승인했어요' : '팀원으로 바꿨어요'); });
         break;
       }
       case 'myprofile-save': {
         if (!cloudOn()) break;
+        if (!isExec()) { toast('내 이름·파트 수정은 팀장·임원만 할 수 있어요'); break; }
         var nn = (document.getElementById('myName') || {}).value || '';
         var pp = (document.getElementById('myPart') || {}).value || '';
         c.updateMyProfile({ display_name: nn.trim(), part: pp.trim() }).then(function (ok) { cloudErr(); if (ok) toast('내 정보를 저장했어요'); });
@@ -2559,6 +2581,7 @@
       case 'song-open': openSongSheet(getDateKey(), el.dataset.id); break;
       case 'song-add': openSongSheet(getDateKey(), null); break;
       case 'song-done': {
+        if (!isExec()) { toast('내 연습 체크는 팀장·임원만 할 수 있어요'); break; }
         var sg = findSong(getDateKey(), el.dataset.id); if (!sg) break;
         if (cloudOn()) {
           RC().setCheck(sg.id, !sg.done).then(function (ok) { cloudErr(); if (ok) toast(!sg.done ? '내 연습 완료로 체크했어요' : '연습 체크를 풀었어요'); });
@@ -2570,8 +2593,8 @@
       case 'memo-del': {
         var date = getDateKey();
         if (cloudOn()) {
+          if (!isExec()) { toast('콘티 의견 삭제는 팀장·임원만 할 수 있어요'); break; }
           var memo = getMemos(date).filter(function (m) { return m.id === el.dataset.id; })[0];
-          if (memo && !isExec() && memo.user_id !== myUid()) { toast('내가 쓴 의견만 지울 수 있어요'); break; }
           RC().deleteComment(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('의견을 지웠어요'); });
           break;
         }

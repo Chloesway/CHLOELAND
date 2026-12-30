@@ -214,6 +214,7 @@ img,svg{display:block;}
 .ck svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;}
 .ck.on{background:var(--navy);border-color:var(--navy);color:var(--gold);}
 .ck.gold.on{background:var(--gold);border-color:var(--gold);color:var(--navy);}
+.ck.ro{opacity:.5;pointer-events:none;cursor:default;}
 
 /* ───────── segmented control ───────── */
 .seg{
@@ -939,6 +940,7 @@ img,svg{display:block;}
 .topbar-in{justify-content:flex-start;gap:10px;}
 .topbar-auth{margin-left:auto;display:flex;align-items:center;gap:6px;min-width:0;}
 .role-badge{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;letter-spacing:.02em;}
+.role-badge.leader{background:linear-gradient(135deg,#F3E2B4,#D8B77A);color:#0A2C59;border:2px solid #0A2C59;box-shadow:0 0 0 1.5px #E8D19B,0 1px 4px rgba(0,0,0,.28);font-weight:800;letter-spacing:.04em;padding:2px 9px;}
 .role-badge.exec{background:linear-gradient(135deg,#E8D19B,#C9A96E);color:#3B2E12;}
 .role-badge.member{background:rgba(250,247,242,.18);color:#FAF7F2;border:1px solid rgba(201,169,110,.55);}
 .role-badge.guest{background:rgba(250,247,242,.1);color:rgba(250,247,242,.78);border:1px solid rgba(250,247,242,.25);}
