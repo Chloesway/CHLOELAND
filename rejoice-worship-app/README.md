@@ -35,7 +35,7 @@ REJOICE 찬양팀 2027을 위한 설치형 웹앱(PWA)입니다. GitHub Pages에
 - 게스트 홈은 상단 **로그인 안내 1줄**(+로그인 버튼)과 다음 일정 카드만 — 별도 게스트 카드·공지 안내 카드 제거.
 - 바로 꺼내쓰기 버튼이 가리키던 기능은 그대로 보존: 자료실은 운영 탭, 이달의 기도제목은 기도 탭, 식비 계산기는 운영 탭(임원 이상), 코드 진행 사전은 연습실, 앱 설치·단톡 문구는 운영 탭.
 - `sw.js` 캐시 `rejoice-v3.4.0` · `index.html` `styles.css?v=3.4.0` / `cloud.js?v=3.4.0` / `app.js?v=3.4.0` 강제 갱신.
-- 소스·HTML·JS·CSS·JSON·DB(`team_notices`·`worship_contis`·`exec_notes` 등) 전수 확인: 맨투맨·단체복·실측표·비캔버스·488,750 0건.
+- 소스·HTML·JS·CSS·JSON·DB(`team_notices`·`worship_contis`·`exec_notes` 등) 전수 확인: 제거 대상 문구(의류·사이즈·견적 관련) 0건.
 
 ## v3.3 변경 (실시간 팀 공지 — Supabase team_notices)
 - 홈 공지사항을 Supabase `public.team_notices` 로 이전 — **팀장·임원이 공지를 올리면 모든 팀원 폰에 실시간으로 뜹니다.**
@@ -46,8 +46,8 @@ REJOICE 찬양팀 2027을 위한 설치형 웹앱(PWA)입니다. GitHub Pages에
 - 게스트: 로그인 후 팀 공지를 실시간으로 볼 수 있다는 안내 + 로그인 버튼.
 - Supabase: `team_notices` 표 + RLS(SELECT authenticated 전원 · INSERT/UPDATE/DELETE `is_exec()`만 · anon 차단) + Realtime publication + 시드 2건 — `supabase/v3_3_notices.sql`
 
-## v3.2 변경 (맨투맨 제거 · 상시 공지 중심)
-- 단체복(맨투맨) UI·문구를 앱 화면·안내에서 전면 제거 — 홈 기본 공지, 운영 탭 섹션, 자료실 회의 자료 설명, 메타 설명, 안내 문서까지 정리. 예전 기기 저장소에 남은 옛 공지도 로드 시 자동 정리.
+## v3.2 변경 (의류 주문 UI 제거 · 상시 공지 중심)
+- 의류 주문 UI·문구를 앱 화면·안내에서 전면 제거 — 홈 기본 공지, 운영 탭 섹션, 자료실 회의 자료 설명, 메타 설명, 안내 문서까지 정리. 예전 기기 저장소에 남은 옛 공지도 로드 시 자동 정리.
 - Supabase의 `tee_orders` 테이블·RLS 정책은 **그대로 보존**(DB 무변경) — 프런트엔드에서만 조회·UI를 걷어냄.
 - 홈 **상시 · 최신 공지 · 체크**: 매번 공지하는 항목을 더하고, 고정·완료 체크·수정·삭제.
 
