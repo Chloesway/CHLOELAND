@@ -19,7 +19,7 @@
 <link rel="apple-touch-startup-image" href="icons/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
 <link rel="preload" href="fonts/Pretendard-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=3.8.0">
+<link rel="stylesheet" href="styles.css?v=3.9.0">
 </head>
 <body>
 <div class="app" id="app">
@@ -40,7 +40,7 @@
 
   <main id="main" class="main">
     <section class="tab" id="tab-home" data-tab="home" aria-label="홈"></section>
-    <section class="tab" id="tab-conti" data-tab="conti" aria-label="콘티" hidden></section>
+    <section class="tab conti-studio" id="tab-conti" data-tab="conti" aria-label="콘티" hidden></section>
     <section class="tab" id="tab-practice" data-tab="practice" aria-label="연습실" hidden></section>
     <section class="tab" id="tab-prayer" data-tab="prayer" aria-label="기도" hidden></section>
     <section class="tab" id="tab-ops" data-tab="ops" aria-label="운영" hidden></section>
@@ -99,17 +99,16 @@
   <div class="viewer-body" id="viewerBody"></div>
 </section>
 
-<!-- 콘티 연속재생 플레이어 (전체 화면) -->
-<section class="player" id="player" hidden aria-label="콘티 연속재생 플레이어">
-  <header class="player-head">
-    <button class="icon-btn" type="button" data-act="player-close" aria-label="플레이어 닫기">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-    </button>
-    <div class="player-head-t"><span>CONTI PLAYER</span><b id="playerTitle">연속재생</b></div>
-    <span class="player-count" id="playerCount"></span>
-  </header>
-  <div class="player-body" id="playerBody"></div>
+<!-- 콘티 연속재생 플레이어 (전체 화면 · v3.9 라이트) -->
+<section class="conti-studio cs-player" id="player" hidden aria-label="콘티 연속재생 플레이어">
+  <div id="playerRoot"></div>
 </section>
+
+<!-- 콘티 송리스트 카드 편집기 (전체 화면 · v3.9) -->
+<section class="conti-studio cs-editor" id="cardEditor" hidden aria-label="송리스트 카드 편집기"></section>
+
+<!-- 콘티 PDF 미리보기 (전체 화면 · v3.9) -->
+<section class="conti-studio cs-pdf" id="pdfPreview" hidden aria-label="콘티 PDF 미리보기"></section>
 
 <!-- 인쇄 전용 영역 -->
 <div class="print-area" id="printArea" aria-hidden="true"></div>
@@ -133,9 +132,9 @@
 
 <script src="supabase-config.js" defer></script>
 <script src="vendor/supabase.js" defer></script>
-<script src="cloud.js?v=3.8.0" defer></script>
-<script src="sheets.js?v=3.8.0" defer></script>
-<script src="app.js?v=3.8.0" defer></script>
-<script src="practice.js?v=3.8.0" defer></script>
+<script src="cloud.js?v=3.9.0" defer></script>
+<script src="sheets.js?v=3.9.0" defer></script>
+<script src="app.js?v=3.9.0" defer></script>
+<script src="practice.js?v=3.9.0" defer></script>
 </body>
 </html>

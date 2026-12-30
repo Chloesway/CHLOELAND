@@ -583,6 +583,84 @@
     notify();
     return true;
   }
+  /* v3.9: 콘티 날짜 이동 (수정 시트에서 다른 금요일로 옮길 때) */
+  async function moveConti(date, newDate) {
+    if (!S.user) { setErr('로그인 후 이용할 수 있어요'); return false; }
+    if (!isExec()) { setErr('콘티는 팀장·임원만 수정할 수 있어요'); return false; }
+    var cur = D.contis[date];
+    if (!cur) { setErr('콘티를 찾을 수 없어요. 새로고침해 주세요'); return false; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(newDate || ''))) { setErr('날짜를 골라 주세요'); return false; }
+    if (newDate === date) return true;
+    if (D.contis[newDate]) { setErr('그 날짜에는 이미 콘티가 있어요 — 다른 날짜를 골라 주세요'); return false; }
+    var row = {
+      id: newDate, service_date: newDate, title: cur.title || '주일예배', team_name: cur.team_name || 'REJOICE 찬양팀',
+      service_tag: cur.service_tag || '금요모임', subtitle: cur.subtitle || '', emphasis: cur.emphasis || '',
+      memo: cur.memo || buildMemo([], ''), is_published: cur.is_published !== false
+    };
+    var ins = await client.from('worship_contis').insert(row);
+    if (ins.error) { setErr(contiErr(ins.error)); return false; }
+    var s1 = await client.from('conti_songs').update({ conti_id: newDate }).eq('conti_id', date);
+    if (s1.error) { await client.from('worship_contis').delete().eq('id', newDate); setErr(contiErr(s1.error)); return false; }
+    var s2 = await client.from('conti_comments').update({ conti_id: newDate }).eq('conti_id', date);
+    if (s2.error) { setErr(contiErr(s2.error)); }
+    var del = await client.from('worship_contis').delete().eq('id', date);
+    if (del.error) { setErr(contiErr(del.error)); return false; }
+    delete D.contis[date]; delete D.songs[date]; delete D.comments[date];
+    await loadAll();
+    if (!D.contis[newDate]) {
+      var rr = await client.from('worship_contis').select('*').eq('id', newDate).maybeSingle();
+      if (!rr.error && rr.data) D.contis[newDate] = rr.data;
+    }
+    notify();
+    return true;
+  }
+
+  /* v3.9: 카톡 콘티 붙여넣기 → 자동 분석 결과를 콘티로 바로 올리기 (없으면 INSERT · 있으면 덮어쓰기) */
+  async function importConti(date, payload) {
+    if (!S.user) { setErr('로그인 후 이용할 수 있어요'); return { ok: false }; }
+    if (!isExec()) { setErr('콘티는 팀장·임원만 올릴 수 있어요'); return { ok: false }; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) { setErr('날짜를 골라 주세요'); return { ok: false }; }
+    var existed = !!D.contis[date];
+    var tag = String((payload && payload.service_tag) || '').trim().slice(0, 20) || '금요모임';
+    var title = String((payload && payload.title) || '').trim().slice(0, 60) || tag;
+    var rows = (payload && payload.songs) || [];
+    var order = (payload && payload.order) || [];
+    var row = {
+      id: date, service_date: date, title: title, team_name: 'REJOICE 찬양팀',
+      service_tag: tag, subtitle: String((payload && payload.subtitle) || '').trim().slice(0, 120),
+      emphasis: String((payload && payload.emphasis) || '').trim().slice(0, 400),
+      memo: buildMemo(order, ''), is_published: true
+    };
+    var r = await client.from('worship_contis').upsert(row, { onConflict: 'id' });
+    if (r.error) { setErr(contiErr(r.error)); return { ok: false, existed: existed }; }
+    var del = await client.from('conti_songs').delete().eq('conti_id', date);
+    if (del.error) { setErr(contiErr(del.error)); return { ok: false, existed: existed }; }
+    if (rows.length) {
+      var copies = rows.map(function (s, i) {
+        return {
+          id: s.id || uid2(), conti_id: date, sort_order: i + 1, title: s.title,
+          song_key: s.song_key || null, bpm: s.bpm ? Math.round(Number(s.bpm)) : null,
+          song_form: Array.isArray(s.song_form) ? s.song_form : ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'],
+          markers: { sections: {} }, youtube_url: s.youtube_url || '', note: s.note || '',
+          capo: Math.max(0, Math.min(12, Math.round(Number(s.capo) || 0))), ment: s.ment || '', sheet_id: s.sheet_id || null
+        };
+      });
+      var r2 = await client.from('conti_songs').insert(copies);
+      if (r2.error) { setErr(contiErr(r2.error)); return { ok: false, existed: existed }; }
+    }
+    await loadAll();
+    if (!D.contis[date]) {
+      var rr = await client.from('worship_contis').select('*').eq('id', date).maybeSingle();
+      if (!rr.error && rr.data) D.contis[date] = rr.data;
+    }
+    if (!D.songs[date] || !D.songs[date].length) {
+      var rs = await client.from('conti_songs').select('*').eq('conti_id', date);
+      if (!rs.error && rs.data && rs.data.length) D.songs[date] = groupSongs(rs.data)[date] || [];
+    }
+    notify();
+    return { ok: true, existed: existed, id: date };
+  }
+
   async function deleteConti(date) {
     if (!S.user) { setErr('로그인 후 이용할 수 있어요'); return false; }
     if (!isExec()) { setErr('콘티는 팀장·임원만 삭제할 수 있어요'); return false; }
@@ -1198,6 +1276,7 @@
     /* mutations */
     ensureConti: ensureConti, saveOrder: saveOrder, updateContiMeta: updateContiMeta,
     createConti: createConti, updateContiInfo: updateContiInfo, duplicateConti: duplicateConti, deleteConti: deleteConti, reorderSongs: reorderSongs,
+    moveConti: moveConti, importConti: importConti,
     uploadSheet: uploadSheet, addSheetLink: addSheetLink, deleteSheet: deleteSheet,
     upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections,
     setCheck: setCheck, addComment: addComment, deleteComment: deleteComment,
