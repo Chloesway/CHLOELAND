@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v2.0 (vanilla JS, localStorage) */
+/* REJOICE 찬양팀 2027 — app.js v3.0 (Supabase Auth + RLS + Realtime / 게스트는 오프라인 로컬) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '2.0.0';
+  var APP_VERSION = '3.0.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   var K = {
     notices: 'rejoice.v2.notices',
@@ -31,6 +31,14 @@
     iosHint: 'rejoice.v1.iosHintDismissed'
   };
   var DATA_KEYS = ['notices', 'settings', 'conti', 'parts', 'sched', 'tee', 'checks', 'calc', 'iosHint', 'songs', 'memos'];
+
+  /* ───────────── v3.0 클라우드(Supabase) 헬퍼 ───────────── */
+  function RC() { return window.RejoiceCloud || null; }
+  function loggedIn() { var c = RC(); return !!(c && c.isLoggedIn()); }
+  function cloudOn() { var c = RC(); return !!(c && c.isLoggedIn() && c.S && c.S.ready); }
+  function isExec() { var c = RC(); return !!(c && c.isExec()); }
+  function myUid() { var c = RC(); return (c && c.S && c.S.user) ? c.S.user.id : null; }
+  function cloudErr() { var c = RC(); if (c && c.S && c.S.error) { toast(c.S.error); c.clearError(); } }
 
   /* ───────────────────────── helpers ───────────────────────── */
   function esc(s) {
@@ -119,7 +127,10 @@
     note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v15H5z"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/></svg>',
     backup: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M4.5 17.5h15"/><path d="M17.5 6.5 20 9"/></svg>',
     restore: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V5M8 8.5l4-4 4 4"/><path d="M4.5 17.5h15"/></svg>',
-    question: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.5 2.2c-.8.5-1.2 1-1.2 2"/><path d="M12 16.8v.4"/></svg>'
+    question: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.5 2.2c-.8.5-1.2 1-1.2 2"/><path d="M12 16.8v.4"/></svg>',
+    book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.2A1.7 1.7 0 0 1 6.2 3.5H11v17H6.2a1.7 1.7 0 0 1-1.7-1.7z"/><path d="M19.5 5.2a1.7 1.7 0 0 0-1.7-1.7H13v17h4.8a1.7 1.7 0 0 0 1.7-1.7z"/></svg>',
+    pray: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-1.2-2.4-4.4-4-4.4-8.2V6.2a1.3 1.3 0 0 1 2.6 0v3.6M14.4 21c1.2-2.4 4.4-4 4.4-8.2V6.2a1.3 1.3 0 0 0-2.6 0v3.6"/><path d="M12 3v9.6"/></svg>',
+    logout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5h3.2a1.8 1.8 0 0 1 1.8 1.8v11.4a1.8 1.8 0 0 1-1.8 1.8h-3.2"/><path d="M10 8.2 6.2 12l3.8 3.8M6.6 12H15"/></svg>'
   };
 
   /* ───────────────────────── v1 → v2 마이그레이션 ───────────────────────── */
@@ -167,6 +178,7 @@
   if (!LS.conti || typeof LS.conti !== 'object') LS.conti = {};
   if (!LS.songs || typeof LS.songs !== 'object') LS.songs = {};
   if (!LS.memos || typeof LS.memos !== 'object') LS.memos = {};
+  var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'rejoice' };
   var deferredPrompt = null;
@@ -461,14 +473,25 @@
       '</div>';
     }).join('') : '<div class="empty-note">공지나 체크할 일을 적어 두면 여기에 쌓여요.</div>';
 
-    document.getElementById('tab-home').innerHTML = hero +
+    var guestCard = '';
+    if (!loggedIn()) {
+      guestCard = '<div class="pad" style="padding-top:12px">' +
+        '<div class="card guest-card"><div class="guest-card-t"><span class="pill p-navy">게스트</span> 연습실 5종은 로그인 없이도 바로 써요</div>' +
+        '<p class="tiny muted" style="margin:5px 0 10px;line-height:1.5">팀 콘티 실시간 동기화 · 의견 · 연습 체크 · 기도제목 · 맨투맨 사이즈 제출은 로그인 후 이용할 수 있어요.</p>' +
+        '<button class="btn gold block" type="button" data-act="open-auth">팀원 로그인 · 회원가입</button></div>' +
+        '</div>';
+    }
+
+    document.getElementById('tab-home').innerHTML = guestCard + hero +
       '<div class="pad">' +
         '<div class="sec">' +
           '<div class="sh"><div><div class="sh-k">QUICK · 빠른 실행</div><div class="sh-t">바로 꺼내 쓰기</div></div></div>' +
           '<div class="quick">' +
-            '<button class="qbtn" type="button" data-act="quick-install"><span class="qbtn-ic">' + ICON.install + '</span><span class="qbtn-txt"><b>앱 설치하기</b><small>홈 화면에 추가</small></span></button>' +
+            '<button class="qbtn" type="button" data-act="open-library"><span class="qbtn-ic">' + ICON.book + '</span><span class="qbtn-txt"><b>자료실</b><small>교재 4종 · 플레이북</small></span></button>' +
+            '<button class="qbtn gold" type="button" data-act="quick-prayer"><span class="qbtn-ic">' + ICON.pray + '</span><span class="qbtn-txt"><b>이달의 기도제목</b><small>한 달에 한 번 · 함께 기도</small></span></button>' +
+            (isExec() ? '<button class="qbtn" type="button" data-act="quick-food"><span class="qbtn-ic">' + ICON.calc + '</span><span class="qbtn-txt"><b>식비 계산기</b><small>360만 · 43주 · 14명</small></span></button>' : '') +
             '<button class="qbtn gold" type="button" data-act="quick-code"><span class="qbtn-ic">' + ICON.music + '</span><span class="qbtn-txt"><b>코드 진행 사전</b><small>C · G키 10가지</small></span></button>' +
-            '<button class="qbtn" type="button" data-act="quick-food"><span class="qbtn-ic">' + ICON.calc + '</span><span class="qbtn-txt"><b>식비 계산기</b><small>360만 · 43주 · 14명</small></span></button>' +
+            '<button class="qbtn" type="button" data-act="quick-install"><span class="qbtn-ic">' + ICON.install + '</span><span class="qbtn-txt"><b>앱 설치하기</b><small>홈 화면에 추가</small></span></button>' +
             '<button class="qbtn gold" type="button" data-act="quick-share"><span class="qbtn-ic">' + ICON.share + '</span><span class="qbtn-txt"><b>단톡 공유 문구</b><small>복사해서 붙여넣기</small></span></button>' +
           '</div>' +
         '</div>' +
@@ -493,17 +516,30 @@
   }
 
   /* ───────────────────────── CONTI (콘티) ───────────────────────── */
+  function pickCloudDate() {
+    var c = RC(); if (!c) return '';
+    var ds = c.contiDates(); if (!ds.length) return '';
+    var t = ymd(today0()); var pick = '';
+    for (var i = 0; i < ds.length; i++) { if (ds[i] >= t) { pick = ds[i]; break; } }
+    if (!pick) pick = ds[ds.length - 1];
+    return pick;
+  }
   function getDateKey() {
-    if (!UI.contiDate) UI.contiDate = nextFridayStr();
+    if (!UI.contiDate) UI.contiDate = cloudOn() ? (pickCloudDate() || nextFridayStr()) : nextFridayStr();
     return UI.contiDate;
   }
   function getConti(date) {
+    if (cloudOn()) {
+      var cf = RC().contiFor(date);
+      return cf && cf.order ? cf.order : [];
+    }
     if (!LS.conti[date]) {
       LS.conti[date] = CONTI_TEMPLATE.map(function (t) { return { id: uid(), text: t, done: false }; });
     }
     return LS.conti[date];
   }
   function getSongs(date) {
+    if (cloudOn()) return RC().songsFor(date);
     if (!LS.songs[date]) {
       LS.songs[date] = SONG_TEMPLATE.map(function (s) {
         return { id: uid(), title: s.title, key: s.key, bpm: s.bpm, form: s.form.slice(), sections: {}, yt: '', memo: s.memo || '', done: false };
@@ -512,6 +548,7 @@
     return LS.songs[date];
   }
   function getMemos(date) {
+    if (cloudOn()) return RC().commentsFor(date);
     if (!LS.memos[date]) LS.memos[date] = [];
     return LS.memos[date];
   }
@@ -521,28 +558,57 @@
     return null;
   }
 
+  function loginNoticeHtml(title, desc) {
+    return '<div class="card login-note">' +
+      '<div class="login-note-ic">' + ICON.lock + '</div>' +
+      '<div class="login-note-t">' + esc(title) + '</div>' +
+      '<p>' + desc + '</p>' +
+      '<button class="btn gold block" type="button" data-act="open-auth">로그인 · 회원가입</button>' +
+      '</div>';
+  }
+
   function renderConti() {
+    var host = document.getElementById('tab-conti');
+    if (!cloudOn()) {
+      if (!loggedIn()) {
+        host.innerHTML = '<div class="pad" style="padding-top:14px">' +
+          loginNoticeHtml('로그인하면 팀 콘티가 열려요', '콘티 실시간 동기화 · 의견 · 연습 체크는 로그인 후 이용할 수 있어요.<br>연습실 5종(메트로놈·튜너·싱어·코드표·드럼)은 로그인 없이도 바로 써요.') + '</div>';
+      } else {
+        host.innerHTML = '<div class="pad" style="padding-top:14px"><div class="card" style="padding:16px"><span class="small muted">팀 데이터를 불러오는 중…</span></div></div>';
+      }
+      return;
+    }
     var date = getDateKey();
-    var segs = [['songs', '곡 목록'], ['order', '예배 순서'], ['parts', '파트 편성']];
+    var isE = isExec();
+    var segs = [['songs', '곡 목록'], ['order', '예배 순서']];
+    if (isE) segs.push(['parts', '파트 편성']);
+    if (UI.sub === 'parts' && !isE) UI.sub = 'songs';
     var seg = '<div class="seg" role="tablist">' + segs.map(function (t) {
       return '<button type="button" role="tab" aria-selected="' + (UI.sub === t[0]) + '" data-sub="' + t[0] + '" class="' + (UI.sub === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('') + '</div>';
 
     var d = parseYmd(date);
-    var dateRow = '<div class="card conti-date-card"><div class="date-row"><label for="contiDate">예배 날짜</label><input class="date-input" id="contiDate" type="date" value="' + date + '"><span class="pill p-gold">' + WD[d.getDay()] + '요일</span></div>' +
-      '<div class="conti-tools">' +
+    var cf = RC().contiFor(date);
+    var tools = '<div class="conti-tools">' +
         '<button class="tool-btn gold" type="button" data-act="open-player">' + ICON.play + '<span>연속재생</span></button>' +
-        '<button class="tool-btn" type="button" data-act="open-card">' + ICON.card + '<span>송리스트 카드</span></button>' +
-        '<button class="tool-btn" type="button" data-act="open-print">' + ICON.print + '<span>인쇄 · PDF</span></button>' +
+        (isE ? '<button class="tool-btn" type="button" data-act="open-card">' + ICON.card + '<span>송리스트 카드</span></button>' +
+        '<button class="tool-btn" type="button" data-act="open-print">' + ICON.print + '<span>인쇄 · PDF</span></button>' : '') +
         '<button class="tool-btn" type="button" data-act="copy-kakao">' + ICON.copy + '<span>카톡 요약</span></button>' +
-      '</div></div>';
+      '</div>';
+    var dateRow = '<div class="card conti-date-card"><div class="date-row"><label for="contiDate">예배 날짜</label><input class="date-input" id="contiDate" type="date" value="' + date + '"><span class="pill p-gold">' + WD[d.getDay()] + '요일</span>' + (cf ? '' : '<span class="pill p-out">콘티 없음</span>') + '</div>' + tools + '</div>';
 
     var body = '';
-    if (UI.sub === 'songs') body = contiSongsHtml(date);
+    if (!cf) {
+      body = '<div class="card" style="padding:16px">' +
+        '<div class="sh-t">' + fmtFull(date) + ' 콘티가 아직 없어요</div>' +
+        '<p class="small muted" style="margin:6px 0 12px;line-height:1.55">' + (isE ? '아래 버튼으로 이 날짜 콘티를 새로 만들면 팀원 화면에도 바로 나타나요.' : '임원이 콘티를 올리면 여기에 자동으로 나타나요.') + '</p>' +
+        (isE ? '<button class="btn gold" type="button" data-act="conti-create">+ 이 날짜 콘티 만들기</button>' : '') +
+        '</div>';
+    } else if (UI.sub === 'songs') body = contiSongsHtml(date);
     else if (UI.sub === 'order') body = orderContiHtml();
     else body = orderPartsHtml();
 
-    document.getElementById('tab-conti').innerHTML = '<div class="pad" style="padding-top:14px">' + dateRow + '</div>' + seg + '<div class="pad">' + body + '</div>';
+    host.innerHTML = '<div class="pad" style="padding-top:14px">' + dateRow + '</div>' + (cf ? seg : '') + '<div class="pad">' + body + '</div>';
   }
 
   function songCardHtml(s, i, date) {
@@ -568,66 +634,86 @@
 
   function contiSongsHtml(date) {
     var songs = getSongs(date);
+    var isE = isExec();
+    var uidNow = myUid();
     var doneN = songs.filter(function (s) { return s.done; }).length;
     var list = songs.length ? songs.map(function (s, i) { return songCardHtml(s, i, date); }).join('')
-      : '<div class="empty-note">아직 곡이 없어요 — 아래 「+ 곡 추가」로 이번 예배 찬양을 넣어 보세요.</div>';
+      : '<div class="empty-note">' + (isE ? '아직 곡이 없어요 — 아래 「+ 곡 추가」로 이번 예배 찬양을 넣어 보세요.' : '아직 올라온 곡이 없어요.') + '</div>';
 
     var memos = getMemos(date);
     var memoList = memos.length ? memos.map(function (m) {
-      return '<div class="memo-row"><div class="memo-txt">' + esc(m.text) + '</div><button class="mini-btn" type="button" data-act="memo-del" data-id="' + m.id + '" aria-label="메모 삭제">' + ICON.trash + '</button></div>';
+      var canDel = !cloudOn() || isE || (uidNow && m.user_id === uidNow);
+      return '<div class="memo-row"><div class="memo-txt">' +
+        (cloudOn() ? '<b class="memo-author">' + esc(m.author_name || '팀원') + '</b> ' : '') + esc(m.text) + '</div>' +
+        (canDel ? '<button class="mini-btn" type="button" data-act="memo-del" data-id="' + m.id + '" aria-label="메모 삭제">' + ICON.trash + '</button>' : '') + '</div>';
     }).join('') : '<div class="empty-note" style="padding:8px 0 2px">콘티에 대한 메모·의견을 남겨 보세요 (예: 2절부터 올려주세요, 브릿지 두 번).</div>';
 
+    var backupSec = isE ? (
+      '<div class="sec">' +
+        '<div class="sh"><div><div class="sh-k">BACKUP · 백업</div><div class="sh-t">콘티 · 데이터 JSON 백업 (임원)</div></div></div>' +
+        '<div class="card" style="padding:13px">' +
+          '<span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">팀 콘티는 서버(Supabase)에 실시간 저장돼요. 기기 설정·공지·일정은 이 기기에 저장돼서, 기기를 바꾸기 전에 <b>JSON 백업</b>을 해 두세요.</span>' +
+          '<div class="backup-row">' +
+            '<button class="btn sm" type="button" data-act="backup-export">' + ICON.backup + 'JSON 백업 저장</button>' +
+            '<button class="btn ghost sm" type="button" data-act="backup-import">' + ICON.restore + 'JSON 불러오기</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    ) : '';
+
     return '' +
-      '<div class="sh" style="margin-top:16px"><div><div class="sh-k">SETLIST · 콘티</div><div class="sh-t">예배 찬양 콘티</div></div><div class="sh-r">' + songs.length + '곡 · 연습 ' + doneN + '/' + songs.length + '</div></div>' +
+      '<div class="sh" style="margin-top:16px"><div><div class="sh-k">SETLIST · 콘티</div><div class="sh-t">예배 찬양 콘티</div></div><div class="sh-r">' + songs.length + '곡 · 내 연습 ' + doneN + '/' + songs.length + '</div></div>' +
       '<div class="song-list" id="songList">' + list + '</div>' +
       '<div class="row-between" style="margin-top:10px">' +
-        '<span class="tiny muted">카드를 누르면 Key·BPM·송폼·유튜브를 고칠 수 있어요</span>' +
-        '<button class="btn sm gold" type="button" data-act="song-add">+ 곡 추가</button>' +
+        '<span class="tiny muted">' + (isE ? '카드를 누르면 Key·BPM·송폼·유튜브를 고칠 수 있어요' : '카드를 누르면 곡 정보를 볼 수 있어요 · 오른쪽 ✓는 내 연습 체크') + '</span>' +
+        (isE ? '<button class="btn sm gold" type="button" data-act="song-add">+ 곡 추가</button>' : '') +
       '</div>' +
 
       '<div class="sec">' +
-        '<div class="sh"><div><div class="sh-k">MEMO · 메모</div><div class="sh-t">콘티 메모 · 의견</div></div><div class="sh-r">' + memos.length + '개</div></div>' +
+        '<div class="sh"><div><div class="sh-k">MEMO · 의견</div><div class="sh-t">콘티 메모 · 의견</div></div><div class="sh-r">' + memos.length + '개</div></div>' +
         '<div class="card" style="padding:13px">' +
           '<div class="memo-list">' + memoList + '</div>' +
           '<div class="notice-add"><input id="memoInput" type="text" placeholder="이번 콘티 메모·의견 남기기" maxlength="160" enterkeyhint="done"><button class="btn sm" type="button" data-act="memo-add">추가</button></div>' +
         '</div>' +
       '</div>' +
 
-      '<div class="sec">' +
-        '<div class="sh"><div><div class="sh-k">BACKUP · 백업</div><div class="sh-t">내 콘티 · 데이터 백업</div></div></div>' +
-        '<div class="card" style="padding:13px">' +
-          '<span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">서버가 없어 데이터는 <b>내 기기에만</b> 저장돼요. 기기를 바꾸거나 앱을 지우기 전에 <b>JSON 백업</b>을 해 두세요. 백업 파일을 단톡으로 보내면 팀원도 같은 콘티로 맞출 수 있어요.</span>' +
-          '<div class="backup-row">' +
-            '<button class="btn sm" type="button" data-act="backup-export">' + ICON.backup + 'JSON 백업 저장</button>' +
-            '<button class="btn ghost sm" type="button" data-act="backup-import">' + ICON.restore + 'JSON 불러오기</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
+      backupSec;
   }
 
   function orderContiHtml() {
     var date = getDateKey();
     var items = getConti(date);
+    var isE = isExec();
     var doneN = items.filter(function (i) { return i.done; }).length;
     var pct = items.length ? Math.round(doneN / items.length * 100) : 0;
     var list = items.length ? items.map(function (it, i) {
+      if (isE) {
+        return '<div class="oitem' + (it.done ? ' done' : '') + '">' +
+          '<span class="ono">' + (i + 1) + '</span>' +
+          '<button class="ck' + (it.done ? ' on' : '') + '" type="button" data-act="conti-toggle" data-id="' + it.id + '" aria-label="완료 체크">' + ICON.check + '</button>' +
+          '<div class="otxt" data-act="conti-edit" data-id="' + it.id + '">' + esc(it.text) + '</div>' +
+          '<button class="mini-btn" type="button" data-act="conti-del" data-id="' + it.id + '" aria-label="삭제">' + ICON.trash + '</button>' +
+        '</div>';
+      }
       return '<div class="oitem' + (it.done ? ' done' : '') + '">' +
         '<span class="ono">' + (i + 1) + '</span>' +
-        '<button class="ck' + (it.done ? ' on' : '') + '" type="button" data-act="conti-toggle" data-id="' + it.id + '" aria-label="완료 체크">' + ICON.check + '</button>' +
-        '<div class="otxt" data-act="conti-edit" data-id="' + it.id + '">' + esc(it.text) + '</div>' +
-        '<button class="mini-btn" type="button" data-act="conti-del" data-id="' + it.id + '" aria-label="삭제">' + ICON.trash + '</button>' +
+        '<span class="ck' + (it.done ? ' on' : '') + '">' + ICON.check + '</span>' +
+        '<div class="otxt">' + esc(it.text) + '</div>' +
       '</div>';
-    }).join('') : '<div class="empty-note">순서 항목이 없어요 — 아래에서 추가하거나 기본 순서로 되돌려 보세요.</div>';
+    }).join('') : '<div class="empty-note">예배 순서 항목이 아직 없어요.</div>';
+    var addRow = isE ? (
+      '<div class="notice-add"><input id="contiInput" type="text" placeholder="순서 추가 (예: 특송 · 기도)" maxlength="80" enterkeyhint="done"><button class="btn sm" type="button" data-act="conti-add">추가</button></div>' +
+      '<div class="row-between" style="margin-top:11px">' +
+        '<span class="tiny muted">날짜마다 따로 저장돼요 · 항목을 누르면 이름 수정</span>' +
+        '<button class="btn ghost sm" type="button" data-act="conti-reset">기본 순서로</button>' +
+      '</div>'
+    ) : '<div class="tiny muted" style="margin-top:11px">예배 순서 편집은 임원만 할 수 있어요.</div>';
     return '' +
       '<div class="sh" style="margin-top:16px"><div><div class="sh-k">ORDER · 예배 순서</div><div class="sh-t">예배 순서 체크리스트</div></div><div class="sh-r">' + doneN + ' / ' + items.length + ' 완료</div></div>' +
       '<div class="card">' +
         '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
         '<div class="order-list">' + list + '</div>' +
-        '<div class="notice-add"><input id="contiInput" type="text" placeholder="순서 추가 (예: 특송 · 기도)" maxlength="80" enterkeyhint="done"><button class="btn sm" type="button" data-act="conti-add">추가</button></div>' +
-        '<div class="row-between" style="margin-top:11px">' +
-          '<span class="tiny muted">날짜마다 따로 저장돼요 · 항목을 누르면 이름 수정</span>' +
-          '<button class="btn ghost sm" type="button" data-act="conti-reset">기본 순서로</button>' +
-        '</div>' +
+        addRow +
       '</div>' +
       '<div class="card card-nav" style="margin-top:10px">' +
         '<div class="row-gap" style="align-items:flex-start"><span class="pill p-navy">Tip</span><span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">인도자가 첫 곡 전에 순서를 한 번 읽어 주면 팀 전체가 같은 흐름으로 들어가요. 말씀·기도·봉헌 자리까지 체크해 두세요.</span></div>' +
@@ -710,7 +796,35 @@
   }
 
   /* ── 곡 상세 시트 ── */
+  function openSongView(date, songId) {
+    var songs = getSongs(date);
+    var song = null;
+    for (var i = 0; i < songs.length; i++) if (songs[i].id === songId) song = songs[i];
+    if (!song) return;
+    var yt = ytId(song.yt);
+    var html = '<div class="sv-head"><div class="sv-title">' + esc(song.title) + '</div><div class="song-meta">' +
+      (song.key ? '<span class="pill p-navy">Key ' + esc(song.key) + '</span>' : '') +
+      (song.bpm ? '<span class="pill p-gold">BPM ' + esc(song.bpm) + '</span>' : '') +
+      (yt ? '<span class="pill p-ok">YouTube</span>' : '') + '</div></div>' +
+      ((song.form && song.form.length) ? '<div class="form-line">' + song.form.map(function (f) { return '<span class="sf-chip">' + esc(f) + '</span>'; }).join('<span class="arrow">→</span>') + '</div>' : '') +
+      (song.memo ? '<div class="card" style="padding:12px;margin-top:10px"><div class="tiny muted" style="font-weight:700">멘트 · 기도</div><div class="small" style="margin-top:4px;line-height:1.55">' + esc(song.memo) + '</div></div>' : '') +
+      (yt ? '<div class="card" style="padding:12px;margin-top:10px"><div class="tiny muted" style="font-weight:700">YouTube</div><a class="link-open" href="' + esc(song.yt) + '" target="_blank" rel="noopener">유튜브에서 열기 →</a></div>' : '') +
+      '<div class="sheet-acts" style="margin-top:14px">' +
+        '<button class="btn ghost" type="button" data-sheet="cancel" id="svClose">닫기</button>' +
+        (cloudOn() ? '<button class="btn ' + (song.done ? 'gold' : 'soft') + '" type="button" id="svDone">' + (song.done ? '✓ 연습 완료' : '연습 완료 체크') + '</button>' : '') +
+      '</div>';
+    openSheet('곡 정보', html, function (body) {
+      body.querySelector('#svClose').addEventListener('click', closeSheet);
+      var dbtn = body.querySelector('#svDone');
+      if (dbtn) dbtn.addEventListener('click', function () {
+        var next = !song.done;
+        RC().setCheck(song.id, next).then(function () { closeSheet(); cloudErr(); toast(next ? '연습 완료로 체크했어요' : '연습 체크를 풀었어요'); });
+      });
+    });
+  }
+
   function openSongSheet(date, songId) {
+    if (!isExec()) { openSongView(date, songId); return; }
     var songs = getSongs(date);
     var isNew = !songId;
     var song = isNew ? { id: uid(), title: '', key: 'C', bpm: 80, form: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Ending'], sections: {}, yt: '', memo: '', done: false } : findSong(date, songId);
@@ -767,6 +881,10 @@
       body.querySelector('#sgCancel').addEventListener('click', closeSheet);
       var delBtn = body.querySelector('#sgDel');
       if (delBtn) delBtn.addEventListener('click', function () {
+        if (cloudOn()) {
+          RC().deleteSong(song.id).then(function (ok) { closeSheet(); cloudErr(); if (ok) toast('곡을 삭제했어요'); });
+          return;
+        }
         LS.songs[date] = songs.filter(function (s) { return s.id !== song.id; });
         lsSet(K.songs, LS.songs); closeSheet(); renderConti(); toast('곡을 삭제했어요');
       });
@@ -780,6 +898,15 @@
         body.querySelectorAll('#sgForms .fchip.on').forEach(function (b) { forms.push(b.dataset.f); });
         song.title = title; song.key = curKey; song.bpm = bpm; song.form = forms;
         song.yt = ytRaw; song.memo = body.querySelector('#sgMemo').value.trim(); song.done = curDone;
+        if (cloudOn()) {
+          RC().upsertSong(date, song).then(function (id) {
+            if (!id) { cloudErr(); return; }
+            RC().setCheck(song.id, curDone).then(function () {
+              closeSheet(); cloudErr(); toast(isNew ? '곡을 추가했어요 — 팀원 화면에도 바로 보여요' : '곡 정보를 저장했어요');
+            });
+          });
+          return;
+        }
         if (isNew) songs.push(song);
         lsSet(K.songs, LS.songs);
         closeSheet(); renderConti(); toast(isNew ? '곡을 추가했어요' : '곡 정보를 저장했어요');
@@ -792,10 +919,25 @@
     var v = (inp.value || '').trim();
     if (!v) { toast('메모 내용을 적어 주세요'); inp.focus(); return; }
     var date = getDateKey();
+    if (cloudOn()) {
+      RC().addComment(date, v).then(function (ok) {
+        cloudErr();
+        if (ok) {
+          toast('의견을 남겼어요');
+          var mi = document.getElementById('memoInput'); if (mi) mi.focus();
+        }
+      });
+      return;
+    }
     getMemos(date).push({ id: uid(), text: v, at: Date.now() });
     lsSet(K.memos, LS.memos);
     renderConti();
     var mi = document.getElementById('memoInput'); if (mi) mi.focus();
+  }
+
+  function cloudSaveOrder(items, okMsg) {
+    var d = getDateKey();
+    RC().saveOrder(d, items).then(function (ok) { cloudErr(); if (ok && okMsg) toast(okMsg); });
   }
 
   /* ───────────────────────── KAKAO SUMMARY ───────────────────────── */
@@ -1371,7 +1513,7 @@
     document.getElementById('subpage').hidden = false;
     renderSchedule();
   }
-  function closeSub() { document.getElementById('subpage').hidden = true; }
+  function closeSub() { document.getElementById('subpage').hidden = true; UI.subPage = null; }
 
   function renderSchedule() {
     var host = document.getElementById('subBody');
@@ -1442,7 +1584,7 @@
   }
 
   /* ───────────────────────── LIBRARY ───────────────────────── */
-  function renderLibrary() {
+  function libraryHtml() {
     var books = BOOKS.map(function (b) {
       var url = LS.settings.resources[b.key] || '';
       var act = url
@@ -1495,7 +1637,7 @@
         '<div class="verse-foot"><button class="btn" type="button" data-act="verse-copy" data-i="' + i + '">' + ICON.copy + '문구 복사</button></div></div>';
     }).join('');
 
-    document.getElementById('tab-library').innerHTML = '' +
+    return '' +
       '<div class="pad">' +
         '<div class="sh" style="margin-top:16px"><div><div class="sh-k">REJOICE 2027 · 교재</div><div class="sh-t">자료실</div></div><div class="sh-r">4종</div></div>' +
         '<div>' + books + '</div>' +
@@ -1519,6 +1661,22 @@
           verses +
         '</div>' +
       '</div>';
+  }
+
+  function openLibrary() {
+    document.getElementById('subTitle').textContent = '자료실';
+    document.getElementById('subRight').textContent = '교재 4종 · 플레이북';
+    document.getElementById('subpage').hidden = false;
+    document.getElementById('subBody').innerHTML = libraryHtml();
+    UI.subPage = 'library';
+  }
+  function renderLibrary() {
+    var sub = document.getElementById('subpage');
+    if (UI.subPage === 'library' && !sub.hidden) {
+      document.getElementById('subBody').innerHTML = libraryHtml();
+      return;
+    }
+    if (UI.tab === 'library') document.getElementById('tab-library').innerHTML = libraryHtml();
   }
 
   /* ───────────────────────── OPS · INSTALL ───────────────────────── */
@@ -1556,18 +1714,13 @@
     return '선택한 사이즈 <b>' + s.size + '</b> — 총길이 ' + s.len + 'cm · 가슴단면 ' + s.chest + 'cm · 어깨단면 ' + s.shoulder + 'cm · 소매길이 ' + s.sleeve + 'cm';
   }
 
-  function shirtBoxHtml() {
-    var rows = TEE_SIZES.map(function (s) {
-      return '<tr data-act="tee-size" data-size="' + s.size + '"' + (LS.tee.size === s.size ? ' class="sel"' : '') + '>' +
-        '<td>' + s.size + '</td><td>' + s.len + '</td><td>' + s.chest + '</td><td>' + s.shoulder + '</td><td>' + s.sleeve + '</td></tr>';
-    }).join('');
-    var tallyCells = TEE_SIZES.map(function (s) {
-      var k = s.size;
-      return '<div><span>' + k + '</span><div class="tctl"><button type="button" data-act="tally" data-key="' + k + '" data-dir="-1" aria-label="' + k + ' 빼기">−</button><b>' + (LS.tee.tally[k] || 0) + '</b><button type="button" data-act="tally" data-key="' + k + '" data-dir="1" aria-label="' + k + ' 더하기">+</button></div></div>';
-    }).join('');
-    var totalTally = TEE_SIZES.reduce(function (a, s) { return a + (LS.tee.tally[s.size] || 0); }, 0);
-    return '' +
-      '<div class="spec-chips">' +
+  function teeSizeChips(picked) {
+    return '<div class="kchips tee-chips">' + TEE_SIZES.map(function (s) {
+      return '<button type="button" class="kchip' + (picked === s.size ? ' on' : '') + '" data-act="tee-pick" data-size="' + s.size + '">' + s.size + '</button>';
+    }).join('') + '</div>';
+  }
+  function teeSpecChips() {
+    return '<div class="spec-chips">' +
         '<span class="spec">비캔버스 특양면 오버핏</span><span class="spec">멜란지 그레이</span>' +
         '<span class="spec gold">네이비 #0A2C59 1도 인쇄</span><span class="spec">S ~ 3XL</span>' +
       '</div>' +
@@ -1576,11 +1729,158 @@
         '<div><span>24장 주문가</span><b>488,750원</b></div>' +
         '<div><span>1인 부담</span><b>12,000원</b></div>' +
         '<div><span>예산 잔액</span><b>13,250원</b></div>' +
+      '</div>';
+  }
+  function teeSpecTable() {
+    var rows = TEE_SIZES.map(function (s) {
+      return '<tr><td>' + s.size + '</td><td>' + s.len + '</td><td>' + s.chest + '</td><td>' + s.shoulder + '</td><td>' + s.sleeve + '</td></tr>';
+    }).join('');
+    return '<table class="sztable"><thead><tr><th>사이즈</th><th>총길이</th><th>가슴단면</th><th>어깨단면</th><th>소매길이</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="sz-detail">' + teeDetailHtml() + '</div>';
+  }
+
+  /* 팀원: 내 맨투맨 사이즈 제출 */
+  function myTeeBoxHtml() {
+    if (!loggedIn()) {
+      return loginNoticeHtml('로그인하고 맨투맨 사이즈를 제출해요', '팀원마다 자기 사이즈를 한 번 제출하면 임원이 자동으로 수합해요. (1인 부담 12,000원)');
+    }
+    var c = RC();
+    var mine = c.myTee();
+    var picked = UI.teePick || (mine && mine.size) || LS.tee.size || null;
+    var nm = (mine && mine.member_name) || (c.profile() && c.profile().display_name) || c.displayName() || '';
+    var qty = mine && mine.qty ? mine.qty : 1;
+    var note = mine && mine.note ? mine.note : '';
+    var status = mine && mine.size
+      ? '<div class="tee-mine"><b>내 제출</b> <span class="pill p-navy">' + esc(mine.size) + '</span> × ' + esc(mine.qty || 1) + ' · ' +
+        (mine.paid ? '<span class="pill p-ok">입금 확인 ✓</span>' : '<span class="pill p-gold">입금 확인 대기</span>') + '</div>'
+      : '<div class="tee-mine muted">아직 제출하지 않았어요 — 아래에서 사이즈를 골라 제출해 주세요.</div>';
+    return teeSpecChips() +
+      (mine && mine.size ? teeSpecTable() : '') +
+      status +
+      '<div class="tee-form">' +
+        '<div class="field-lbl" style="margin-top:6px">내 사이즈</div>' + teeSizeChips(picked) +
+        '<div class="two-col">' +
+          '<div><label class="field-lbl" for="teeName">이름</label><input class="sheet-inp" id="teeName" type="text" maxlength="20" value="' + esc(nm) + '" placeholder="예: 이승연"></div>' +
+          '<div><label class="field-lbl" for="teeQty">수량</label><input class="sheet-inp" id="teeQty" type="number" min="1" max="10" inputmode="numeric" value="' + esc(qty) + '"></div>' +
+        '</div>' +
+        '<label class="field-lbl" for="teeNote">요청 메모 (선택)</label>' +
+        '<input class="sheet-inp" id="teeNote" type="text" maxlength="60" value="' + esc(note) + '" placeholder="예: 품 넉넉하게">' +
+        '<button class="btn gold block" type="button" data-act="tee-submit" style="margin-top:12px">' + (mine && mine.size ? '제출 내용 수정 저장' : '사이즈 제출하기') + '</button>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.45">입금 확인(paid)은 임원만 바꿀 수 있고, 팀원은 본인 제출만 보여요.</p>' +
+      '</div>';
+  }
+
+  /* 임원: 전체 수합 · 입금 체크 */
+  function teeExecHtml() {
+    var rows = (RC().D.teeAll || []).slice().sort(function (a, b) { return String(a.member_name || '').localeCompare(String(b.member_name || '')); });
+    var counts = {}; var totalQty = 0; var paidN = 0;
+    TEE_SIZES.forEach(function (s) { counts[s.size] = 0; });
+    rows.forEach(function (r) { if (r.size) counts[r.size] = (counts[r.size] || 0) + (r.qty || 1); totalQty += (r.qty || 1); if (r.paid) paidN++; });
+    var tallyCells = TEE_SIZES.map(function (s) {
+      return '<div><span>' + s.size + '</span><b class="tally-n">' + (counts[s.size] || 0) + '</b></div>';
+    }).join('');
+    var list = rows.length ? rows.map(function (r) {
+      return '<div class="tee-row">' +
+        '<div class="tee-row-main"><b>' + esc(r.member_name || '이름 없음') + '</b>' +
+          '<span class="pill p-navy">' + esc(r.size || '—') + '</span><span class="tiny muted">× ' + esc(r.qty || 1) + '</span>' +
+          (r.note ? '<span class="tiny muted tee-note">' + esc(r.note) + '</span>' : '') + '</div>' +
+        '<div class="tee-row-acts">' +
+          '<button class="chip' + (r.paid ? ' on' : '') + '" type="button" data-act="tee-paid" data-uid="' + esc(r.user_id) + '" data-next="' + (r.paid ? '0' : '1') + '">' + (r.paid ? '✓ 입금' : '입금 확인') + '</button>' +
+          '<button class="mini-btn" type="button" data-act="tee-del" data-uid="' + esc(r.user_id) + '" aria-label="제출 삭제">' + ICON.trash + '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') : '<div class="empty-note">아직 제출한 팀원이 없어요.</div>';
+    return teeSpecChips() +
+      '<div class="row-between" style="margin-top:12px"><span class="small muted" style="font-weight:600">사이즈 수합 <b style="color:var(--navy)">' + totalQty + '벌</b> · 제출 ' + rows.length + '명 · 입금 확인 ' + paidN + '명</span></div>' +
+      '<div class="tally tally-static">' + tallyCells + '</div>' +
+      '<div class="tee-list" style="margin-top:10px">' + list + '</div>' +
+      '<details class="acc" style="margin-top:10px"><summary><span><b>실측표 S~3XL</b><em>총길이 · 가슴단면 · 어깨단면 · 소매</em></span><i></i></summary><div class="acc-body">' + teeSpecTable() + '</div></details>';
+  }
+
+  /* ── 임원 관리: 임원 노트 ── */
+  function execDocsHtml() {
+    var docs = (RC().D.execDocs || []);
+    var list = docs.length ? docs.map(function (d) {
+      return '<div class="edoc">' +
+        '<div class="edoc-top"><b>' + esc(d.title || '제목 없음') + '</b>' +
+          '<span class="tiny muted">' + esc(String(d.updated_at || '').slice(0, 10)) + '</span></div>' +
+        (d.body ? '<div class="edoc-body">' + esc(d.body) + '</div>' : '') +
+        '<div class="edoc-acts"><button class="mini-btn" type="button" data-act="edoc-del" data-id="' + esc(d.id) + '" aria-label="삭제">' + ICON.trash + '</button></div>' +
+      '</div>';
+    }).join('') : '<div class="empty-note">임원 전용 회의록·메모가 없어요. 「+ 임원 노트」로 추가해 보세요.</div>';
+    return list + '<button class="btn sm gold" type="button" data-act="edoc-add" style="margin-top:10px">+ 임원 노트 추가</button>';
+  }
+
+  /* ── 임원 관리: 식비 예산(장부) ── */
+  function budgetHtml() {
+    var items = (RC().D.budget || []);
+    var total = items.reduce(function (a, b) { return a + (Number(b.amount) || 0); }, 0);
+    var list = items.length ? items.map(function (b) {
+      return '<div class="brow">' +
+        '<div class="brow-main"><span class="tiny muted">' + esc(b.item_date || '') + '</span> <span class="pill p-gold">' + esc(b.category || '기타') + '</span> <b>' + esc(b.title || '') + '</b>' +
+          (b.memo ? ' <span class="tiny muted">' + esc(b.memo) + '</span>' : '') + '</div>' +
+        '<div class="brow-acts"><b class="bamount">' + num(b.amount || 0) + '원</b>' +
+          '<button class="mini-btn" type="button" data-act="bitem-del" data-id="' + esc(b.id) + '" aria-label="삭제">' + ICON.trash + '</button></div>' +
+      '</div>';
+    }).join('') : '<div class="empty-note">기록된 지출이 없어요.</div>';
+    var today = ymd(today0());
+    return '<div class="row-between"><span class="small muted" style="font-weight:600">총 <b style="color:var(--navy)">' + num(total) + '원</b> · ' + items.length + '건</span></div>' +
+      '<div class="budget-form">' +
+        '<div class="two-col">' +
+          '<div><label class="field-lbl" for="biDate">날짜</label><input class="sheet-inp" id="biDate" type="date" value="' + today + '"></div>' +
+          '<div><label class="field-lbl" for="biCat">분류</label><input class="sheet-inp" id="biCat" type="text" maxlength="12" value="금요 식비" placeholder="예: 금요 식비"></div>' +
+        '</div>' +
+        '<label class="field-lbl" for="biTitle">내용</label><input class="sheet-inp" id="biTitle" type="text" maxlength="60" placeholder="예: 1/15 새내기 MT 1주차">' +
+        '<div class="two-col">' +
+          '<div><label class="field-lbl" for="biAmount">금액(원)</label><input class="sheet-inp" id="biAmount" type="text" inputmode="numeric" placeholder="예: 83721"></div>' +
+          '<div><label class="field-lbl" for="biMemo">메모</label><input class="sheet-inp" id="biMemo" type="text" maxlength="60" placeholder="선택"></div>' +
+        '</div>' +
+        '<button class="btn gold block" type="button" data-act="bitem-add" style="margin-top:10px">+ 지출 기록 추가</button>' +
       '</div>' +
-      '<table class="sztable"><thead><tr><th>사이즈</th><th>총길이</th><th>가슴단면</th><th>어깨단면</th><th>소매길이</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="sz-detail">' + teeDetailHtml() + '</div>' +
-      '<div class="row-between" style="margin-top:13px"><span class="small muted" style="font-weight:600">사이즈 수합 <b style="color:var(--navy)">' + totalTally + '벌</b></span><button class="btn ghost sm" type="button" data-act="tally-reset">수합 초기화</button></div>' +
-      '<div class="tally">' + tallyCells + '</div>';
+      '<div class="bd-list">' + list + '</div>';
+  }
+
+  /* ── 임원 관리: 팀원별 연습 체크 현황 ── */
+  function practiceStatusHtml() {
+    var date = getDateKey();
+    var songs = RC().songsFor(date);
+    var profs = RC().D.profiles || [];
+    var checks = RC().D.allChecks || [];
+    var nameOf = {};
+    profs.forEach(function (p) { nameOf[p.id] = p.display_name || '이름 없음'; });
+    if (!songs.length) return '<div class="empty-note">' + fmtMD(date) + ' 콘티에 곡이 없어요.</div>';
+    var html = songs.map(function (sg) {
+      var done = checks.filter(function (c) { return c.song_id === sg.id && c.completed; });
+      var chips = done.map(function (c) { return '<span class="pill p-ok">✓ ' + esc(nameOf[c.user_id] || '팀원') + '</span>'; }).join(' ');
+      return '<div class="pstat"><div class="pstat-top"><b>' + esc(sg.title) + '</b><span class="tiny muted">' + done.length + '/' + profs.length + '명 완료</span></div>' +
+        '<div class="pstat-chips">' + (chips || '<span class="tiny muted">아직 체크한 팀원이 없어요</span>') + '</div></div>';
+    }).join('');
+    return '<div class="tiny muted" style="margin-bottom:8px">' + fmtFull(date) + ' 콘티 기준 · 팀원 ' + profs.length + '명</div>' + html;
+  }
+
+  /* ── 임원 관리: 팀원 역할 관리 ── */
+  function rolesHtml() {
+    var profs = (RC().D.profiles || []).slice().sort(function (a, b) { return String(a.display_name || '').localeCompare(String(b.display_name || '')); });
+    return profs.map(function (p) {
+      var isE = p.role === 'exec';
+      var self = p.id === myUid();
+      return '<div class="role-row">' +
+        '<div class="role-main"><b>' + esc(p.display_name || '이름 없음') + '</b>' + (p.part ? '<span class="tiny muted"> · ' + esc(p.part) + '</span>' : '') + (self ? ' <span class="pill p-gold">나</span>' : '') +
+        ' <span class="pill ' + (isE ? 'p-gold' : 'p-navy') + '">' + (isE ? '임원' : '팀원') + '</span></div>' +
+        '<button class="chip' + (isE ? ' on' : '') + '" type="button" data-act="role-toggle" data-uid="' + esc(p.id) + '" data-next="' + (isE ? 'member' : 'exec') + '">' + (isE ? '팀원으로' : '임원으로') + '</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* ── 내 정보 (로그인 사용자) ── */
+  function myProfileHtml() {
+    var p = RC().profile() || {};
+    return '<div class="two-col">' +
+        '<div><label class="field-lbl" for="myName">이름 (표시 이름)</label><input class="sheet-inp" id="myName" type="text" maxlength="20" value="' + esc(p.display_name || '') + '"></div>' +
+        '<div><label class="field-lbl" for="myPart">파트</label><input class="sheet-inp" id="myPart" type="text" maxlength="20" value="' + esc(p.part || '') + '" placeholder="예: 보컬 · 건반"></div>' +
+      '</div>' +
+      '<button class="btn sm" type="button" data-act="myprofile-save" style="margin-top:8px">내 정보 저장</button>' +
+      '<div class="tiny muted" style="margin-top:8px">이메일: ' + esc((RC().S.user && RC().S.user.email) || '') + ' · 역할: ' + (isExec() ? '임원(exec)' : '팀원(member)') + '</div>';
   }
 
   function installBtnLabel() {
@@ -1606,6 +1906,8 @@
   }
 
   function renderOps() {
+    var isE = isExec();
+    var ll = loggedIn();
     var n = calcNums();
     var standalone = isStandalone();
     var stateTxt, stateCls;
@@ -1624,11 +1926,47 @@
       return '<div class="setrow"><label for="set_' + b.key + '">' + b.title + '</label><input id="set_' + b.key + '" type="url" inputmode="url" data-setting="res:' + b.key + '" placeholder="https://..." value="' + esc(LS.settings.resources[b.key] || '') + '"></div>';
     }).join('');
 
-    document.getElementById('tab-ops').innerHTML = '' +
-      '<div class="pad">' +
+    var scheduleSec = '<div class="sec">' +
+      '<div class="sh"><div><div class="sh-k">CALENDAR · 2027</div><div class="sh-t">일정 한눈에 보기</div></div></div>' +
+      '<button class="btn ghost block" type="button" data-act="open-schedule">' + ICON.calendar + '2027 전체 일정 열기</button>' +
+    '</div>';
+
+    var librarySec = '<div class="sec">' +
+      '<div class="sh"><div><div class="sh-k">LIBRARY · 자료실</div><div class="sh-t">자료실 · 교재 4종 · 플레이북</div></div></div>' +
+      '<button class="btn ghost block" type="button" data-act="open-library">' + ICON.book + '자료실 열기</button>' +
+    '</div>';
+
+    var teeSec = '<div class="sec">' +
+      '<div class="sh"><div><div class="sh-k">TEAM TEE · 단체복</div><div class="sh-t">맨투맨 단체복</div></div><div class="sh-r">' + (isE ? '임원 · 전체 수합' : (ll ? '내 사이즈 제출' : '로그인 후 제출')) + '</div></div>' +
+      '<div class="card" id="shirtBox">' + (isE ? teeExecHtml() : myTeeBoxHtml()) + '</div>' +
+    '</div>';
+
+    var profileSec = (ll && cloudOn()) ? '<div class="sec">' +
+      '<div class="sh"><div><div class="sh-k">MY · 내 정보</div><div class="sh-t">내 표시 이름 · 파트</div></div></div>' +
+      '<div class="card">' + myProfileHtml() + '</div>' +
+    '</div>' : '';
+
+    var execSecs = '';
+    if (isE) {
+      execSecs = '' +
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">CALENDAR · 2027</div><div class="sh-t">일정 한눈에 보기</div></div></div>' +
-          '<button class="btn ghost block" type="button" data-act="open-schedule">' + ICON.calendar + '2027 전체 일정 열기</button>' +
+          '<div class="sh"><div><div class="sh-k">EXEC · 임원 노트</div><div class="sh-t">임원 전용 노트 · 회의록</div></div><div class="sh-r">임원만 보임 · DB 비공개</div></div>' +
+          '<div class="card" id="execDocsBox">' + execDocsHtml() + '</div>' +
+        '</div>' +
+
+        '<div class="sec">' +
+          '<div class="sh"><div><div class="sh-k">BUDGET · 식비 예산</div><div class="sh-t">식비 지출 장부 (DB 저장)</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
+          '<div class="card" id="budgetBox">' + budgetHtml() + '</div>' +
+        '</div>' +
+
+        '<div class="sec">' +
+          '<div class="sh"><div><div class="sh-k">PRACTICE · 연습 현황</div><div class="sh-t">팀원별 연습 체크 현황</div></div><div class="sh-r">실시간</div></div>' +
+          '<div class="card" id="practiceStatBox">' + practiceStatusHtml() + '</div>' +
+        '</div>' +
+
+        '<div class="sec">' +
+          '<div class="sh"><div><div class="sh-k">ROLES · 팀원 관리</div><div class="sh-t">팀원 역할 (임원 ↔ 팀원)</div></div><div class="sh-r">' + ((RC().D.profiles || []).length) + '명</div></div>' +
+          '<div class="card" id="rolesBox">' + rolesHtml() + '</div>' +
         '</div>' +
 
         '<div class="sec">' +
@@ -1650,14 +1988,9 @@
         '</div>' +
 
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">TEAM TEE · 단체복</div><div class="sh-t">맨투맨 단체복 안내</div></div><div class="sh-r">확정안</div></div>' +
-          '<div class="card" id="shirtBox">' + shirtBoxHtml() + '</div>' +
-        '</div>' +
-
-        '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">BACKUP · 데이터</div><div class="sh-t">백업 · 복원</div></div></div>' +
+          '<div class="sh"><div><div class="sh-k">BACKUP · 데이터</div><div class="sh-t">백업 · 복원 (임원)</div></div></div>' +
           '<div class="card" style="padding:13px">' +
-            '<span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">공지 · 콘티 · 곡 · 일정 · 메모 · 설정을 한 파일(JSON)로 저장해요. 기기를 바꾸거나 앱을 지우기 전에 백업해 두세요.</span>' +
+            '<span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">공지 · 일정 · 설정 등 이 기기 데이터를 한 파일(JSON)로 저장해요. 팀 콘티·기도제목은 Supabase에 실시간 저장돼요.</span>' +
             '<div class="backup-row">' +
               '<button class="btn sm" type="button" data-act="backup-export">' + ICON.backup + 'JSON 백업 저장</button>' +
               '<button class="btn ghost sm" type="button" data-act="backup-import">' + ICON.restore + 'JSON 불러오기</button>' +
@@ -1665,48 +1998,54 @@
           '</div>' +
         '</div>' +
 
-        '<div class="sec" id="installSec" style="scroll-margin-top:76px">' +
-          '<div class="sh"><div><div class="sh-k">INSTALL · 앱 설치</div><div class="sh-t">홈 화면에 앱처럼 설치</div></div></div>' +
-          '<div class="install-card">' +
-            '<div class="install-top">' +
-              '<div class="install-ic"><img src="icons/icon-192.png" alt="REJOICE 앱 아이콘"></div>' +
-              '<div><h3>REJOICE 찬양팀 2027</h3><p>한 번 설치하면 인터넷 없이도 열리고, 홈 화면 아이콘으로 바로 들어가요.</p></div>' +
-            '</div>' +
-            '<button class="install-btn" type="button" data-act="install" id="installBtn">' + ICON.install + '<span>' + installBtnLabel() + '</span></button>' +
-            '<div class="install-state' + stateCls + '"><i></i>' + stateTxt + '</div>' +
-          '</div>' +
-          '<div class="card qr-card">' +
-            '<img class="qr-img" src="assets/qr.png" alt="REJOICE 앱 설치 QR 코드">' +
-            '<div class="qr-side">' +
-              '<b>팀원에게 링크 · QR 공유</b>' +
-              '<p>카메라로 QR을 찍거나 링크를 복사해 단톡에 붙여 주세요.</p>' +
-              '<div class="urlbox">' + APP_URL + '</div>' +
-              '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-act="copy-link">링크 복사</button><button class="btn ghost sm" type="button" data-act="quick-share">단톡 문구 복사</button></div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="card" id="guideCard" style="scroll-margin-top:76px">' +
-            '<div class="row-between" style="margin-bottom:2px"><div class="sh-t" style="font-size:15px">설치 방법</div><span class="tiny muted">OS에 맞게 따라 하기</span></div>' +
-            osTabs +
-            '<div class="steps">' + stepsHtml(UI.os) + '</div>' +
-          '</div>' +
-        '</div>' +
-
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">LINKS · 팀 전용</div><div class="sh-t">링크 설정</div></div></div>' +
+          '<div class="sh"><div><div class="sh-k">LINKS · 팀 전용</div><div class="sh-t">링크 설정 (임원)</div></div></div>' +
           '<div class="card">' +
             '<span class="small" style="color:var(--ink-2);font-weight:500;line-height:1.5">팀 전용 링크는 공개 앱에 넣지 않았어요. 여기에 붙여 넣으면 <b>이 기기에만</b> 저장돼요.</span>' +
             '<div class="setrow"><label for="set_sheet">순서정리표 (구글 시트)</label><input id="set_sheet" type="url" inputmode="url" data-setting="sheet" placeholder="https://docs.google.com/spreadsheets/..." value="' + esc(sheetUrl) + '"></div>' +
             resInputs +
           '</div>' +
-        '</div>' +
+        '</div>';
+    }
 
-        '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
-          '<div class="card" style="padding:13px">' +
-            '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
-            '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v2.0 — 콘티(곡별 상세·연속재생·송리스트 카드·인쇄·메모·백업) · 연습실(메트로놈·튜너·싱어 건반·코드표·드럼) · 일정은 홈 「전체 일정」에서 열려요.</p>' +
-          '</div>' +
+    var installSec = '<div class="sec" id="installSec" style="scroll-margin-top:76px">' +
+      '<div class="sh"><div><div class="sh-k">INSTALL · 앱 설치</div><div class="sh-t">홈 화면에 앱처럼 설치</div></div></div>' +
+      '<div class="install-card">' +
+        '<div class="install-top">' +
+          '<div class="install-ic"><img src="icons/icon-192.png" alt="REJOICE 앱 아이콘"></div>' +
+          '<div><h3>REJOICE 찬양팀 2027</h3><p>한 번 설치하면 인터넷 없이도 열리고, 홈 화면 아이콘으로 바로 들어가요.</p></div>' +
         '</div>' +
+        '<button class="install-btn" type="button" data-act="install" id="installBtn">' + ICON.install + '<span>' + installBtnLabel() + '</span></button>' +
+        '<div class="install-state' + stateCls + '"><i></i>' + stateTxt + '</div>' +
+      '</div>' +
+      '<div class="card qr-card">' +
+        '<img class="qr-img" src="assets/qr.png" alt="REJOICE 앱 설치 QR 코드">' +
+        '<div class="qr-side">' +
+          '<b>팀원에게 링크 · QR 공유</b>' +
+          '<p>카메라로 QR을 찍거나 링크를 복사해 단톡에 붙여 주세요.</p>' +
+          '<div class="urlbox">' + APP_URL + '</div>' +
+          '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-act="copy-link">링크 복사</button><button class="btn ghost sm" type="button" data-act="quick-share">단톡 문구 복사</button></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card" id="guideCard" style="scroll-margin-top:76px">' +
+        '<div class="row-between" style="margin-bottom:2px"><div class="sh-t" style="font-size:15px">설치 방법</div><span class="tiny muted">OS에 맞게 따라 하기</span></div>' +
+        osTabs +
+        '<div class="steps">' + stepsHtml(UI.os) + '</div>' +
+      '</div>' +
+    '</div>';
+
+    var aboutSec = '<div class="sec">' +
+      '<div class="sh"><div><div class="sh-k">ABOUT · 앱 정보</div><div class="sh-t">버전 · 업데이트</div></div></div>' +
+      '<div class="card" style="padding:13px">' +
+        '<div class="row-between"><span class="small" style="color:var(--ink-2);font-weight:600">REJOICE 찬양팀 2027 <b style="color:var(--navy)">v' + APP_VERSION + '</b></span><button class="btn ghost sm" type="button" data-act="check-update">업데이트 확인</button></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0;line-height:1.5">v3.0 — Supabase 로그인·역할(임원/팀원) 권한·실시간 동기화 · 기도제목 탭 · 연습실 5종 · 송리스트 카드 · 연속재생 · 자료실 · 43주 일정</p>' +
+      '</div>' +
+    '</div>';
+
+    var guestSec = !ll ? '<div class="sec">' + loginNoticeHtml('로그인하면 더 많은 기능을 써요', '팀 콘티 · 기도제목 · 맨투맨 사이즈 제출 · 내 연습 체크가 로그인 후 열려요.') + '</div>' : '';
+
+    document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
+      guestSec + scheduleSec + librarySec + teeSec + profileSec + execSecs + installSec + aboutSec +
       '</div>';
   }
 
@@ -1798,11 +2137,13 @@
     else if (name === 'practice') {
       if (window.RejoicePractice) window.RejoicePractice.render();
     }
+    else if (name === 'prayer') renderPrayer();
     else if (name === 'library') renderLibrary();
     else if (name === 'ops') renderOps();
   }
   function renderAll() {
-    renderHome(); renderConti(); renderLibrary(); renderOps();
+    renderHome(); renderConti(); renderPrayer(); renderLibrary(); renderOps();
+    renderAuthBar();
     if (UI.tab === 'practice' && window.RejoicePractice) window.RejoicePractice.render();
   }
   function setTab(name) {
@@ -1817,10 +2158,17 @@
   }
 
   function addConti() {
+    if (!isExec()) { toast('예배 순서 편집은 임원만 할 수 있어요'); return; }
     var inp = document.getElementById('contiInput');
     var v = (inp.value || '').trim();
     if (!v) { toast('순서 항목을 적어 주세요'); inp.focus(); return; }
     var date = getDateKey();
+    if (cloudOn()) {
+      var cur = getConti(date).map(function (it) { return { id: it.id, text: it.text, done: !!it.done }; });
+      cur.push({ id: uid(), text: v, done: false });
+      cloudSaveOrder(cur, '순서를 추가했어요');
+      return;
+    }
     getConti(date).push({ id: uid(), text: v, done: false });
     lsSet(K.conti, LS.conti);
     renderConti();
@@ -1830,6 +2178,315 @@
     for (var i = 0; i < LS.notices.length; i++) if (LS.notices[i].id === id) return i;
     return -1;
   }
+
+  /* ───────────────────────── PRAYER (기도제목) ───────────────────────── */
+  function prayerMonth() {
+    if (!PRAYER_MONTH) {
+      var c = RC();
+      PRAYER_MONTH = (c && c.S && c.S.prayerMonth) ? c.S.prayerMonth : (new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'));
+    }
+    return PRAYER_MONTH;
+  }
+  function fmtMonthKo(m) { var p = String(m).split('-'); return p[0] + '년 ' + parseInt(p[1], 10) + '월'; }
+  function shiftMonth(m, delta) {
+    var p = String(m).split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1 + delta, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function prayerSummaryText(month) {
+    var c = RC();
+    var prayers = (c.D.prayers || []);
+    var execs = (c.D.execPrayers || []);
+    var lines = ['🙏 REJOICE 찬양팀 ' + fmtMonthKo(month) + ' 기도제목', ''];
+    if (prayers.length) {
+      prayers.forEach(function (p, i) {
+        var am = c.amensFor(p.id);
+        lines.push((i + 1) + '. ' + (p.author_name || '팀원') + (am.count ? ' (🙏 ' + am.count + ')' : ''));
+        lines.push('   ' + String(p.body || '').replace(/\n/g, '\n   '));
+      });
+    } else lines.push('(아직 올라온 기도제목이 없어요)');
+    if (execs.length) {
+      lines.push('');
+      lines.push('🔒 임원에게만 공유된 기도제목');
+      execs.forEach(function (p, i) {
+        lines.push((i + 1) + '. ' + (p.author_name || '팀원'));
+        lines.push('   ' + String(p.body || '').replace(/\n/g, '\n   '));
+      });
+    }
+    lines.push('');
+    lines.push('— REJOICE 찬양팀 2027');
+    return lines.join('\n');
+  }
+
+  function renderPrayer() {
+    var host = document.getElementById('tab-prayer');
+    if (!host) return;
+    if (!loggedIn()) {
+      host.innerHTML = '<div class="pad" style="padding-top:14px">' +
+        loginNoticeHtml('로그인하고 이달의 기도제목을 함께 나눠요', '한 달에 한 번, 팀원마다 기도제목 1건을 올려요.<br>① 팀 전체 공개 / ② 임원에게만 보이기 — 두 칸으로 나눠 올릴 수 있어요.') + '</div>';
+      return;
+    }
+    if (!cloudOn()) {
+      host.innerHTML = '<div class="pad" style="padding-top:14px"><div class="card" style="padding:16px"><span class="small muted">기도제목을 불러오는 중…</span></div></div>';
+      return;
+    }
+    var c = RC();
+    var month = prayerMonth();
+    if (c.S.prayerMonth !== month) {
+      c.loadPrayers(month).then(function () { renderPrayer(); });
+    }
+    var isE = isExec();
+    var mine = c.myPrayer(month);
+    var mineExec = c.myExecPrayer(month);
+    var prayers = (c.D.prayers || []).slice().sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)); });
+    var execNotes = c.D.execPrayers || [];
+
+    var monthBar = '<div class="card month-bar">' +
+      '<button class="icon-btn" type="button" data-act="prayer-prev" aria-label="이전 달">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>' +
+      '<div class="month-t"><b>' + fmtMonthKo(month) + '</b><small>한 달에 팀원당 기도제목 1건</small></div>' +
+      '<button class="icon-btn" type="button" data-act="prayer-next" aria-label="다음 달">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button></div>';
+
+    var myForm = '<div class="card pray-form">' +
+      '<div class="pray-form-h"><span class="pill p-navy">① 팀 전체 기도제목</span><span class="tiny muted">팀원 모두 열람 · 한 달 1건</span></div>' +
+      '<textarea id="prayerBody" rows="3" maxlength="1000" placeholder="이번 달 기도제목을 적어 주세요 (팀원 모두 볼 수 있어요)">' + esc(mine ? mine.body : '') + '</textarea>' +
+      '<div class="row-between" style="margin-top:8px">' +
+        '<span class="tiny muted">' + (mine ? '이미 올렸어요 — 고쳐 쓰고 저장하면 바로 수정돼요' : '아직 안 올렸어요') + '</span>' +
+        '<div class="row-gap">' + (mine ? '<button class="btn ghost sm" type="button" data-act="prayer-del" data-id="' + esc(mine.id) + '">삭제</button>' : '') +
+        '<button class="btn gold sm" type="button" data-act="prayer-save">' + (mine ? '수정 저장' : '기도제목 올리기') + '</button></div>' +
+      '</div>' +
+    '</div>';
+
+    var execForm = '<div class="card pray-form pray-exec-form">' +
+      '<div class="pray-form-h"><span class="pill p-gold">② 임원에게만 보이기</span><span class="tiny muted">' + ICON.lock + ' 본인 + 임원만 열람</span></div>' +
+      '<textarea id="prayerExecBody" rows="3" maxlength="1000" placeholder="임원에게만 나눌 기도제목 (선택 · 비공개)">' + esc(mineExec ? mineExec.body : '') + '</textarea>' +
+      '<div class="row-between" style="margin-top:8px">' +
+        '<span class="tiny muted">' + (mineExec ? '비공개 기도제목 저장됨' : '비워 두면 안 올라가요') + '</span>' +
+        '<div class="row-gap">' + (mineExec ? '<button class="btn ghost sm" type="button" data-act="prayer-exec-del">삭제</button>' : '') +
+        '<button class="btn sm" type="button" data-act="prayer-exec-save">' + (mineExec ? '수정 저장' : '임원에게만 올리기') + '</button></div>' +
+      '</div>' +
+    '</div>';
+
+    var list = prayers.length ? prayers.map(function (p) {
+      var am = c.amensFor(p.id);
+      var isMine = p.user_id === myUid();
+      var canDel = isMine || isE;
+      return '<div class="pray-card' + (isMine ? ' mine' : '') + '">' +
+        '<div class="pray-top"><b class="pray-name">' + esc(p.author_name || '팀원') + '</b>' + (isMine ? ' <span class="pill p-navy">내 글</span>' : '') + '</div>' +
+        '<div class="pray-body">' + esc(p.body) + '</div>' +
+        '<div class="pray-foot">' +
+          '<button class="amen-btn' + (am.mine ? ' on' : '') + '" type="button" data-act="prayer-amen" data-id="' + esc(p.id) + '">🙏 함께 기도했어요 <b>' + am.count + '</b></button>' +
+          (canDel ? '<button class="mini-btn" type="button" data-act="prayer-del" data-id="' + esc(p.id) + '" aria-label="삭제">' + ICON.trash + '</button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('') : '<div class="empty-note">이 달에는 아직 올라온 팀 기도제목이 없어요.</div>';
+
+    var execSection = '';
+    if (isE) {
+      var el = execNotes.length ? execNotes.map(function (p) {
+        return '<div class="pray-card exec-only-card">' +
+          '<div class="pray-top"><b class="pray-name">' + esc(p.author_name || '팀원') + '</b> <span class="pill p-gold">' + ICON.lock + ' 임원 전용 · 비공개</span></div>' +
+          '<div class="pray-body">' + esc(p.body) + '</div>' +
+        '</div>';
+      }).join('') : '<div class="empty-note">이 달에 임원에게만 올라온 기도제목이 없어요.</div>';
+      execSection = '<div class="sec"><div class="sh"><div><div class="sh-k">EXEC ONLY · 임원 전용</div><div class="sh-t">임원 전용 기도제목 모음</div></div><div class="sh-r">' + execNotes.length + '건 · 팀원에게 비공개</div></div>' + el + '</div>';
+    }
+    var sumBtn = isE ? '<button class="btn ghost block" type="button" data-act="prayer-copy" style="margin-top:10px">' + ICON.copy + '이달의 기도제목 카톡 요약 복사</button>' : '';
+
+    host.innerHTML = '<div class="pad" style="padding-top:14px">' + monthBar + myForm + execForm + sumBtn +
+      '<div class="sec"><div class="sh" style="margin-top:16px"><div><div class="sh-k">PRAYER · 이달의 기도제목</div><div class="sh-t">' + fmtMonthKo(month) + ' 함께 나눈 기도제목</div></div><div class="sh-r">' + prayers.length + '건</div></div>' + list + '</div>' +
+      execSection + '</div>';
+  }
+
+  /* ───────────────────────── AUTH (헤더 바 · 로그인 시트) ───────────────────────── */
+  function renderAuthBar() {
+    var host = document.getElementById('topbarAuth');
+    if (!host) return;
+    var c = RC();
+    if (c && c.isLoggedIn()) {
+      var p = c.profile() || {};
+      var isE = c.isExec();
+      host.innerHTML = '<span class="role-badge ' + (isE ? 'exec' : 'member') + '">' + (isE ? '임원' : '팀원') + '</span>' +
+        '<span class="who">' + esc(p.display_name || c.displayName()) + '</span>' +
+        '<button class="icon-btn tb-logout" type="button" data-act="logout" aria-label="로그아웃" title="로그아웃">' + ICON.logout + '</button>' +
+        (c.S.online === false ? '<span class="pill p-out">오프라인</span>' : '');
+    } else {
+      host.innerHTML = '<span class="role-badge guest">게스트</span><button class="tb-login" type="button" data-act="open-auth">' + ICON.lock + '로그인</button>';
+    }
+  }
+
+  function openAuthSheet(mode) {
+    var c = RC();
+    if (!c || !c.configured()) { toast('지금은 로그인 서버에 연결할 수 없어요 (오프라인)'); return; }
+    var m = mode === 'signup' ? 'signup' : 'signin';
+    var html = '<div class="auth-box">' +
+      '<div class="auth-tabs"><button type="button" id="atSignin" class="' + (m === 'signin' ? 'on' : '') + '">로그인</button><button type="button" id="atSignup" class="' + (m === 'signup' ? 'on' : '') + '">회원가입</button></div>' +
+      '<label class="field-lbl" for="authEmail">이메일</label><input class="sheet-inp" id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">' +
+      '<div class="auth-signup" ' + (m === 'signup' ? '' : 'hidden') + '>' +
+        '<label class="field-lbl" for="authName">이름 (표시 이름)</label><input class="sheet-inp" id="authName" type="text" maxlength="20" placeholder="예: 이승연">' +
+        '<label class="field-lbl" for="authPart">파트 (선택)</label><input class="sheet-inp" id="authPart" type="text" maxlength="20" placeholder="예: 보컬 · 건반 · 드럼">' +
+      '</div>' +
+      '<label class="field-lbl" for="authPw">비밀번호</label><input class="sheet-inp" id="authPw" type="password" autocomplete="current-password" placeholder="6자 이상">' +
+      '<div class="auth-msg" id="authMsg"></div>' +
+      '<div class="sheet-acts"><button class="btn ghost" type="button" data-sheet="cancel" id="authCancel">취소</button><button class="btn gold" type="button" id="authGo">' + (m === 'signup' ? '가입하기' : '로그인') + '</button></div>' +
+      '<p class="tiny muted" style="margin:10px 0 0;line-height:1.5">회원가입하면 <b>팀원(member)</b>으로 시작해요. 임원 권한은 임원이 「운영 → 팀원 관리」에서 바꿀 수 있어요.</p>' +
+    '</div>';
+    openSheet(m === 'signup' ? '회원가입' : '로그인', html, function (body) {
+      var cur = m;
+      function setMode(next) {
+        cur = next;
+        body.querySelector('#atSignin').classList.toggle('on', cur === 'signin');
+        body.querySelector('#atSignup').classList.toggle('on', cur === 'signup');
+        body.querySelector('.auth-signup').hidden = cur !== 'signup';
+        body.querySelector('#authGo').textContent = cur === 'signup' ? '가입하기' : '로그인';
+        body.querySelector('#authMsg').textContent = '';
+      }
+      body.querySelector('#atSignin').addEventListener('click', function () { setMode('signin'); });
+      body.querySelector('#atSignup').addEventListener('click', function () { setMode('signup'); });
+      body.querySelector('#authCancel').addEventListener('click', closeSheet);
+      body.querySelector('#authGo').addEventListener('click', function () {
+        var email = body.querySelector('#authEmail').value.trim();
+        var pw = body.querySelector('#authPw').value;
+        var msg = body.querySelector('#authMsg');
+        if (!email || email.indexOf('@') < 0) { msg.textContent = '이메일을 정확히 적어 주세요'; return; }
+        if (!pw || pw.length < 6) { msg.textContent = '비밀번호는 6자 이상으로 적어 주세요'; return; }
+        var goBtn = body.querySelector('#authGo');
+        goBtn.disabled = true;
+        var pro = cur === 'signup'
+          ? c.signUp(email, pw, body.querySelector('#authName').value, body.querySelector('#authPart').value)
+          : c.signIn(email, pw);
+        pro.then(function (ok) {
+          goBtn.disabled = false;
+          if (ok) { closeSheet(); toast(cur === 'signup' ? '가입 완료 — 로그인됐어요' : '로그인됐어요'); }
+          else { msg.textContent = (c.S && c.S.error) || '로그인에 실패했어요'; c.clearError(); }
+        });
+      });
+    });
+  }
+
+  /* ───────────────────────── v3 handlers (auth · prayer · tee · exec) ───────────────────────── */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act;
+    if (!act) return;
+    var c = RC();
+    switch (act) {
+      case 'open-library': openLibrary(); break;
+      case 'quick-prayer': setTab('prayer'); break;
+      case 'logout': if (c) c.signOut().then(function () { toast('로그아웃했어요'); }); break;
+
+      /* ── 맨투맨 단체복 ── */
+      case 'tee-pick': UI.teePick = el.dataset.size; renderOps(); break;
+      case 'tee-submit': {
+        if (!cloudOn()) break;
+        var size = UI.teePick || (c.myTee() && c.myTee().size);
+        if (!size) { toast('사이즈를 먼저 골라 주세요'); break; }
+        var nm = (document.getElementById('teeName') || {}).value || '';
+        var qty = (document.getElementById('teeQty') || {}).value || 1;
+        var note = (document.getElementById('teeNote') || {}).value || '';
+        if (!nm.trim()) { toast('이름을 적어 주세요'); break; }
+        c.saveMyTee({ size: size, member_name: nm.trim(), qty: qty, note: note.trim() }).then(function (ok) {
+          cloudErr();
+          if (ok) { LS.tee.size = size; lsSet(K.tee, LS.tee); toast('맨투맨 사이즈를 제출했어요'); }
+        });
+        break;
+      }
+      case 'tee-paid': {
+        if (cloudOn() && isExec()) c.setTeePaid(el.dataset.uid, el.dataset.next === '1').then(function (ok) { cloudErr(); if (ok) toast('입금 확인을 바꿨어요'); });
+        break;
+      }
+      case 'tee-del': {
+        if (cloudOn() && isExec()) c.deleteTee(el.dataset.uid).then(function (ok) { cloudErr(); if (ok) toast('제출을 삭제했어요'); });
+        break;
+      }
+
+      /* ── 임원 노트 ── */
+      case 'edoc-add': {
+        if (!cloudOn() || !isExec()) break;
+        var dh = '<label class="field-lbl" for="edTitle">제목</label><input class="sheet-inp" id="edTitle" type="text" maxlength="80" placeholder="예: 1차 임원회의 회의록">' +
+          '<label class="field-lbl" for="edBody">내용</label><textarea id="edBody" rows="6" maxlength="4000" placeholder="임원만 보는 메모 · 회의록"></textarea>' +
+          '<div class="sheet-acts"><button class="btn ghost" type="button" id="edCancel">취소</button><button class="btn gold" type="button" id="edSave">저장</button></div>';
+        openSheet('임원 노트 추가', dh, function (body) {
+          body.querySelector('#edCancel').addEventListener('click', closeSheet);
+          body.querySelector('#edSave').addEventListener('click', function () {
+            var t = body.querySelector('#edTitle').value.trim();
+            var b = body.querySelector('#edBody').value.trim();
+            if (!t) { toast('제목을 적어 주세요'); return; }
+            c.saveExecDoc({ title: t, body: b }).then(function (ok) { cloudErr(); if (ok) { closeSheet(); toast('임원 노트를 저장했어요'); } });
+          });
+        });
+        break;
+      }
+      case 'edoc-del': {
+        if (cloudOn() && isExec()) c.deleteExecDoc(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('임원 노트를 삭제했어요'); });
+        break;
+      }
+
+      /* ── 식비 지출 장부 ── */
+      case 'bitem-add': {
+        if (!cloudOn() || !isExec()) break;
+        var bt = (document.getElementById('biTitle') || {}).value || '';
+        var ba = (document.getElementById('biAmount') || {}).value || '';
+        if (!bt.trim()) { toast('내용을 적어 주세요'); break; }
+        var amt = Number(String(ba).replace(/[^0-9]/g, ''));
+        if (!amt) { toast('금액을 숫자로 적어 주세요'); break; }
+        c.addBudgetItem({
+          item_date: (document.getElementById('biDate') || {}).value || ymd(today0()),
+          category: (document.getElementById('biCat') || {}).value || '기타',
+          title: bt.trim(), amount: amt, memo: (document.getElementById('biMemo') || {}).value || ''
+        }).then(function (ok) { cloudErr(); if (ok) toast('지출을 기록했어요'); });
+        break;
+      }
+      case 'bitem-del': {
+        if (cloudOn() && isExec()) c.deleteBudgetItem(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('지출 기록을 삭제했어요'); });
+        break;
+      }
+
+      /* ── 역할 · 내 정보 ── */
+      case 'role-toggle': {
+        if (!cloudOn() || !isExec()) break;
+        var ruid = el.dataset.uid, rnext = el.dataset.next;
+        if (ruid === myUid() && rnext === 'member') { toast('내 임원 권한은 스스로 내릴 수 없어요'); break; }
+        c.setRole(ruid, rnext).then(function (ok) { cloudErr(); if (ok) toast(rnext === 'exec' ? '임원으로 바꿨어요' : '팀원으로 바꿨어요'); });
+        break;
+      }
+      case 'myprofile-save': {
+        if (!cloudOn()) break;
+        var nn = (document.getElementById('myName') || {}).value || '';
+        var pp = (document.getElementById('myPart') || {}).value || '';
+        c.updateMyProfile({ display_name: nn.trim(), part: pp.trim() }).then(function (ok) { cloudErr(); if (ok) toast('내 정보를 저장했어요'); });
+        break;
+      }
+
+      /* ── 기도제목 ── */
+      case 'prayer-prev': PRAYER_MONTH = shiftMonth(prayerMonth(), -1); renderPrayer(); break;
+      case 'prayer-next': PRAYER_MONTH = shiftMonth(prayerMonth(), 1); renderPrayer(); break;
+      case 'prayer-save': {
+        if (!cloudOn()) break;
+        var pb = (document.getElementById('prayerBody') || {}).value || '';
+        if (!pb.trim()) { toast('기도제목 내용을 적어 주세요'); break; }
+        c.savePrayer(prayerMonth(), pb).then(function (ok) { cloudErr(); if (ok) toast('기도제목을 올렸어요'); });
+        break;
+      }
+      case 'prayer-exec-save': {
+        if (!cloudOn()) break;
+        var eb = (document.getElementById('prayerExecBody') || {}).value || '';
+        if (!eb.trim()) { toast('기도제목 내용을 적어 주세요'); break; }
+        c.saveExecPrayer(prayerMonth(), eb).then(function (ok) { cloudErr(); if (ok) toast('임원에게만 보이도록 올렸어요'); });
+        break;
+      }
+      case 'prayer-exec-del': { if (cloudOn()) c.deleteExecPrayer(prayerMonth()).then(function (ok) { cloudErr(); if (ok) toast('삭제했어요'); }); break; }
+      case 'prayer-del': {
+        if (!cloudOn()) break;
+        c.deletePrayer(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('기도제목을 삭제했어요'); });
+        break;
+      }
+      case 'prayer-amen': { if (cloudOn()) c.toggleAmen(el.dataset.id).then(function () { cloudErr(); }); break; }
+      case 'prayer-copy': { if (cloudOn() && isExec()) copyText(prayerSummaryText(prayerMonth()), '이달의 기도제목 요약을 복사했어요'); break; }
+    }
+  });
 
   /* ───────────────────────── event wiring ───────────────────────── */
   document.getElementById('tabbar').addEventListener('click', function (e) {
@@ -1903,11 +2560,21 @@
       case 'song-add': openSongSheet(getDateKey(), null); break;
       case 'song-done': {
         var sg = findSong(getDateKey(), el.dataset.id); if (!sg) break;
+        if (cloudOn()) {
+          RC().setCheck(sg.id, !sg.done).then(function (ok) { cloudErr(); if (ok) toast(!sg.done ? '내 연습 완료로 체크했어요' : '연습 체크를 풀었어요'); });
+          break;
+        }
         sg.done = !sg.done; lsSet(K.songs, LS.songs); renderConti(); break;
       }
       case 'memo-add': addMemo(); break;
       case 'memo-del': {
         var date = getDateKey();
+        if (cloudOn()) {
+          var memo = getMemos(date).filter(function (m) { return m.id === el.dataset.id; })[0];
+          if (memo && !isExec() && memo.user_id !== myUid()) { toast('내가 쓴 의견만 지울 수 있어요'); break; }
+          RC().deleteComment(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('의견을 지웠어요'); });
+          break;
+        }
         LS.memos[date] = getMemos(date).filter(function (m) { return m.id !== el.dataset.id; });
         lsSet(K.memos, LS.memos); renderConti(); break;
       }
@@ -1943,29 +2610,59 @@
 
       /* ── conti order ── */
       case 'conti-toggle': {
+        if (!isExec()) { toast('예배 순서 체크는 임원만 할 수 있어요'); break; }
         var items = getConti(getDateKey());
+        if (cloudOn()) {
+          var nextItems = items.map(function (it) { return it.id === el.dataset.id ? { id: it.id, text: it.text, done: !it.done } : { id: it.id, text: it.text, done: !!it.done }; });
+          cloudSaveOrder(nextItems); break;
+        }
         for (var a = 0; a < items.length; a++) if (items[a].id === el.dataset.id) items[a].done = !items[a].done;
         lsSet(K.conti, LS.conti); renderConti(); break;
       }
       case 'conti-edit': {
+        if (!isExec()) { toast('예배 순서 편집은 임원만 할 수 있어요'); break; }
         var items2 = getConti(getDateKey());
         var target = null;
         for (var b = 0; b < items2.length; b++) if (items2[b].id === el.dataset.id) target = items2[b];
         if (!target) break;
         fieldSheet({ title: '순서 항목 수정', label: '항목 이름 (곡 제목을 덧붙여도 좋아요)', value: target.text, required: true, saveLabel: '수정',
-          save: function (v) { target.text = v; lsSet(K.conti, LS.conti); renderConti(); toast('수정했어요'); } });
+          save: function (v) {
+            if (cloudOn()) {
+              var edited = items2.map(function (it) { return { id: it.id, text: it.id === target.id ? v : it.text, done: !!it.done }; });
+              closeSheet(); cloudSaveOrder(edited, '수정했어요');
+              return;
+            }
+            target.text = v; lsSet(K.conti, LS.conti); renderConti(); toast('수정했어요');
+          } });
         break;
       }
       case 'conti-del': {
+        if (!isExec()) { toast('예배 순서 편집은 임원만 할 수 있어요'); break; }
         var items3 = getConti(getDateKey());
+        if (cloudOn()) {
+          cloudSaveOrder(items3.filter(function (it) { return it.id !== el.dataset.id; }).map(function (it) { return { id: it.id, text: it.text, done: !!it.done }; }), '삭제했어요');
+          break;
+        }
         LS.conti[getDateKey()] = items3.filter(function (it) { return it.id !== el.dataset.id; });
         lsSet(K.conti, LS.conti); renderConti(); break;
       }
       case 'conti-add': addConti(); break;
       case 'conti-reset': {
-        LS.conti[getDateKey()] = CONTI_TEMPLATE.map(function (t) { return { id: uid(), text: t, done: false }; });
+        if (!isExec()) { toast('예배 순서 편집은 임원만 할 수 있어요'); break; }
+        var resetItems = CONTI_TEMPLATE.map(function (t) { return { id: uid(), text: t, done: false }; });
+        if (cloudOn()) { cloudSaveOrder(resetItems, '기본 순서로 되돌렸어요'); break; }
+        LS.conti[getDateKey()] = resetItems;
         lsSet(K.conti, LS.conti); renderConti(); toast('기본 순서로 되돌렸어요'); break;
       }
+      case 'conti-create': {
+        if (!cloudOn() || !isExec()) break;
+        var cd = getDateKey();
+        RC().ensureConti(cd, CONTI_TEMPLATE.map(function (t) { return { id: uid(), text: t, done: false }; })).then(function () {
+          cloudErr(); toast('콘티를 만들었어요 — 팀원 화면에도 바로 보여요');
+        });
+        break;
+      }
+      case 'open-auth': openAuthSheet('signin'); break;
 
       /* ── parts ── */
       case 'part-toggle': {
@@ -2142,11 +2839,35 @@
   };
 
   /* ───────────────────────── boot ───────────────────────── */
+  function cloudChanged() {
+    var c = RC();
+    renderAuthBar();
+    if (c && c.isLoggedIn() && c.ready) {
+      if (UI.contiDate && !c.contiRow(UI.contiDate)) {
+        var ds = c.contiDates();
+        if (ds.length) UI.contiDate = pickCloudDate() || UI.contiDate;
+      }
+    }
+    var ae = document.activeElement;
+    var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && document.getElementById('sheet').hidden;
+    if (typing) return;
+    if (!document.getElementById('player').hidden) return;
+    renderAll();
+  }
+
+  renderAuthBar();
   renderHome();
   renderConti();
+  renderPrayer();
   renderLibrary();
   renderOps();
   setTab('home');
+  if (window.RejoiceCloud) {
+    window.RejoiceCloud.onChange(cloudChanged);
+    window.RejoiceCloud.init();
+  } else {
+    renderAuthBar();
+  }
 
   if (isIOS() && !isStandalone() && !lsGet(K.iosHint, false)) {
     setTimeout(function () { if (sheetEl.hidden) openIosSheet(); }, 1400);

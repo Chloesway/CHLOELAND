@@ -1,0 +1,722 @@
+/* REJOICE 찬양팀 2027 — cloud.js v3.0
+   Supabase Auth(이메일+비밀번호) · profiles(role: exec/member) · RLS 기반 데이터 · Realtime 실시간 동기화 */
+(function () {
+  'use strict';
+
+  var cfg = window.REJOICE_SUPABASE || {};
+  var client = null;
+  var configured = !!(cfg.url && cfg.anonKey && window.supabase && window.supabase.createClient);
+
+  var S = {
+    configured: configured,
+    client: client,
+    session: null,
+    user: null,
+    profile: null,
+    role: 'guest',        /* 'guest' | 'member' | 'exec' */
+    ready: false,         /* 첫 데이터 로드 완료 여부 */
+    loading: false,
+    error: null,
+    reconnects: 0,
+    lastSyncAt: 0,
+    prayerMonth: null,
+    online: navigator.onLine !== false
+  };
+
+  var D = {
+    contis: {},            /* date -> row */
+    songs: {},             /* date -> [row] (sort_order asc) */
+    myChecks: {},          /* song_id -> true */
+    allChecks: [],         /* rows (exec: 전체 / member: 본인) */
+    comments: {},          /* date -> [row] (created_at asc) */
+    profiles: [],          /* exec: 전체 / member: 본인만 */
+    teeAll: [],            /* rows (exec: 전체 / member: 본인) */
+    execDocs: [],          /* exec_notes (exec only) */
+    budget: [],            /* budget_items (exec only) */
+    prayers: [],           /* 현재 prayerMonth 공개 기도제목 */
+    prayerAmens: [],       /* [{prayer_id,user_id}] 현재 prayerMonth */
+    execPrayers: []        /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
+  };
+
+  var listeners = [];
+  function onChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+  function notify() {
+    for (var i = 0; i < listeners.length; i++) {
+      try { listeners[i](); } catch (e) {}
+    }
+  }
+
+  /* ───────────── helpers ───────────── */
+  function uid2() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function parseMemo(memo) {
+    if (memo) {
+      try {
+        var o = JSON.parse(memo);
+        if (o && typeof o === 'object' && Array.isArray(o.order)) return { order: o.order, note: o.note || '' };
+      } catch (e) {}
+    }
+    return { order: null, note: memo || '' };
+  }
+  function buildMemo(order, note) {
+    return JSON.stringify({ order: order || [], note: note || '' });
+  }
+
+  function role() { return S.role; }
+  function isLoggedIn() { return !!S.user; }
+  function isExec() { return S.role === 'exec'; }
+  function profile() { return S.profile; }
+  function displayName() {
+    if (S.profile && S.profile.display_name) return S.profile.display_name;
+    if (S.user && S.user.email) return String(S.user.email).split('@')[0];
+    return '';
+  }
+  function authorLabel() {
+    var p = S.profile || {};
+    var n = p.display_name || displayName();
+    return p.part ? n + ' · ' + p.part : n;
+  }
+
+  /* ───────────── data accessors (동기) ───────────── */
+  function contiDates() {
+    return Object.keys(D.contis).sort();
+  }
+  function contiRow(date) { return D.contis[date] || null; }
+  function contiFor(date) {
+    var row = D.contis[date];
+    if (!row) return null;
+    var m = parseMemo(row.memo);
+    return { row: row, order: m.order, note: m.note, title: row.title || '주일예배', team_name: row.team_name || 'REJOICE 찬양팀' };
+  }
+  function songsFor(date) {
+    var rows = D.songs[date] || [];
+    return rows.map(function (r) {
+      var mk = (r.markers && typeof r.markers === 'object') ? r.markers : {};
+      return {
+        id: r.id, title: r.title || '', key: r.song_key || '', bpm: r.bpm || '',
+        form: Array.isArray(r.song_form) ? r.song_form.slice() : [],
+        sections: (mk.sections && typeof mk.sections === 'object') ? mk.sections : {},
+        yt: r.youtube_url || '', memo: r.note || '',
+        done: !!D.myChecks[r.id], sort_order: r.sort_order || 0
+      };
+    });
+  }
+  function commentsFor(date) {
+    var rows = D.comments[date] || [];
+    return rows.map(function (r) {
+      return { id: r.id, text: r.body, at: r.created_at ? Date.parse(r.created_at) : 0, user_id: r.user_id, author_name: r.author_name || '팀원' };
+    });
+  }
+  function myCheckCount() { return Object.keys(D.myChecks).length; }
+
+  /* 실시간 동기화 시작 시각 */
+  function lastSync() { return S.lastSyncAt; }
+
+  /* ───────────── data loading ───────────── */
+  function clearData() {
+    D.contis = {}; D.songs = {}; D.myChecks = {}; D.allChecks = []; D.comments = {};
+    D.profiles = []; D.teeAll = []; D.execDocs = []; D.budget = [];
+    D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
+  }
+
+  function groupSongs(rows) {
+    var out = {};
+    (rows || []).forEach(function (r) {
+      if (!out[r.conti_id]) out[r.conti_id] = [];
+      out[r.conti_id].push(r);
+    });
+    Object.keys(out).forEach(function (k) {
+      out[k].sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0) || String(a.id).localeCompare(String(b.id)); });
+    });
+    return out;
+  }
+  function groupComments(rows) {
+    var out = {};
+    (rows || []).forEach(function (r) {
+      if (!out[r.conti_id]) out[r.conti_id] = [];
+      out[r.conti_id].push(r);
+    });
+    Object.keys(out).forEach(function (k) {
+      out[k].sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)); });
+    });
+    return out;
+  }
+
+  var allSeq = 0;
+  async function loadAll() {
+    if (!client || !S.user) return;
+    var mySeq = ++allSeq;
+    S.loading = true; S.error = null;
+    try {
+      var uid = S.user.id;
+      var jobs = [
+        client.from('profiles').select('*'),
+        client.from('worship_contis').select('*').order('service_date', { ascending: true }),
+        client.from('conti_songs').select('*'),
+        client.from('practice_checks').select('*'),
+        client.from('conti_comments').select('*'),
+        client.from('tee_orders').select('*')
+      ];
+      var res = await Promise.all(jobs);
+      for (var i = 0; i < res.length; i++) {
+        if (res[i].error) throw res[i].error;
+      }
+      if (mySeq !== allSeq) return;
+      var profRows = res[0].data || [];
+      var contiRows = res[1].data || [];
+      var songRows = res[2].data || [];
+      var checkRows = res[3].data || [];
+      var commentRows = res[4].data || [];
+      var teeRows = res[5].data || [];
+
+      D.profiles = profRows;
+      var me = null;
+      for (var p = 0; p < profRows.length; p++) if (profRows[p].id === uid) me = profRows[p];
+      if (me) { S.profile = me; S.role = me.role === 'exec' ? 'exec' : 'member'; }
+      else { S.role = 'member'; }
+
+      D.contis = {};
+      contiRows.forEach(function (r) { D.contis[r.id] = r; });
+      D.songs = groupSongs(songRows);
+      D.comments = groupComments(commentRows);
+      D.allChecks = checkRows;
+      D.myChecks = {};
+      checkRows.forEach(function (r) { if (r.user_id === uid && r.completed) D.myChecks[r.song_id] = true; });
+      D.teeAll = teeRows;
+
+      if (S.role === 'exec') {
+        var ex = await Promise.all([
+          client.from('exec_notes').select('*').order('updated_at', { ascending: false }),
+          client.from('budget_items').select('*').order('item_date', { ascending: false })
+        ]);
+        if (!ex[0].error) D.execDocs = ex[0].data || [];
+        if (!ex[1].error) D.budget = ex[1].data || [];
+      } else {
+        D.execDocs = [];
+        D.budget = [];
+      }
+
+      await loadPrayers(S.prayerMonth || currentMonth());
+      S.lastSyncAt = Date.now();
+      S.loads = (S.loads || 0) + 1;
+    } catch (e) {
+      S.error = (e && e.message) ? e.message : String(e);
+    } finally {
+      if (mySeq === allSeq) { S.loading = false; S.ready = true; }
+    }
+  }
+
+  function currentMonth() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  var praySeq = 0;
+  async function loadPrayers(month) {
+    if (!client || !S.user) return;
+    var mySeq = ++praySeq;
+    var m = month || S.prayerMonth || currentMonth();
+    S.prayerMonth = m;
+    try {
+      var pr = await client.from('prayer_requests').select('*').eq('month_key', m).order('created_at', { ascending: true });
+      if (pr.error) throw pr.error;
+      var prayers = pr.data || [];
+      var amens = [];
+      if (prayers.length) {
+        var ids = prayers.map(function (x) { return x.id; });
+        var pa = await client.from('prayer_amens').select('prayer_id,user_id').in('prayer_id', ids);
+        if (!pa.error) amens = pa.data || [];
+      }
+      var pe = await client.from('prayer_exec_notes').select('*').eq('month_key', m).order('updated_at', { ascending: true });
+      if (mySeq !== praySeq) return;
+      D.prayers = prayers;
+      D.prayerAmens = amens;
+      D.execPrayers = pe.error ? [] : (pe.data || []);
+    } catch (e) {
+      S.error = (e && e.message) ? e.message : String(e);
+    }
+  }
+
+  /* ───────────── mutations ───────────── */
+  async function refresh(silent) {
+    await loadAll();
+    notify();
+    if (!silent) { /* noop */ }
+  }
+
+  async function ensureConti(date, defaultOrder) {
+    if (D.contis[date]) return;
+    var row = {
+      id: date, service_date: date, title: '주일예배', team_name: 'REJOICE 찬양팀',
+      memo: buildMemo(defaultOrder || [], ''), is_published: true
+    };
+    var r = await client.from('worship_contis').upsert(row, { onConflict: 'id' });
+    if (r.error) { setErr(r.error); return; }
+    await loadAll(); notify();
+  }
+
+  async function saveOrder(date, items, note) {
+    if (!isExec()) { setErr('임원만 콘티를 편집할 수 있어요'); return false; }
+    if (!D.contis[date]) await ensureConti(date, items);
+    var cur = parseMemo((D.contis[date] || {}).memo);
+    var memo = buildMemo(items, note == null ? cur.note : note);
+    var r = await client.from('worship_contis').update({ memo: memo }).eq('id', date);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function updateContiMeta(date, meta) {
+    if (!isExec()) return false;
+    var cur = parseMemo((D.contis[date] || {}).memo);
+    var r = await client.from('worship_contis').upsert({
+      id: date, service_date: date,
+      title: meta.title != null ? meta.title : ((D.contis[date] || {}).title || '주일예배'),
+      team_name: meta.team_name != null ? meta.team_name : ((D.contis[date] || {}).team_name || 'REJOICE 찬양팀'),
+      memo: buildMemo(cur.order || [], meta.note != null ? meta.note : cur.note),
+      is_published: meta.is_published != null ? meta.is_published : true
+    }, { onConflict: 'id' });
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function upsertSong(date, song) {
+    if (!isExec()) { setErr('임원만 곡을 편집할 수 있어요'); return false; }
+    if (!D.contis[date]) await ensureConti(date);
+    var list = D.songs[date] || [];
+    var maxOrder = 0;
+    list.forEach(function (s) { if ((s.sort_order || 0) > maxOrder) maxOrder = s.sort_order || 0; });
+    var existing = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === song.id) existing = list[i];
+    var row = {
+      id: song.id || uid2(),
+      conti_id: date,
+      sort_order: existing ? existing.sort_order : (maxOrder + 1),
+      title: song.title || '제목 없는 곡',
+      song_key: song.key || null,
+      bpm: song.bpm ? Math.round(Number(song.bpm)) : null,
+      song_form: Array.isArray(song.form) ? song.form : [],
+      markers: { sections: (song.sections && typeof song.sections === 'object') ? song.sections : {} },
+      youtube_url: song.yt || '',
+      note: song.memo || ''
+    };
+    var r = await client.from('conti_songs').upsert(row, { onConflict: 'id' });
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return row.id;
+  }
+
+  async function deleteSong(id) {
+    if (!isExec()) { setErr('임원만 곡을 삭제할 수 있어요'); return false; }
+    var r = await client.from('conti_songs').delete().eq('id', id);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function saveSections(songId, date, sections) {
+    var list = D.songs[date] || [];
+    var target = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === songId) target = list[i];
+    if (!target) return false;
+    var mk = (target.markers && typeof target.markers === 'object') ? target.markers : {};
+    mk.sections = sections || {};
+    var r = await client.from('conti_songs').update({ markers: mk }).eq('id', songId);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function setCheck(songId, completed) {
+    if (!S.user) return false;
+    var r = await client.from('practice_checks').upsert({
+      user_id: S.user.id, song_id: songId, completed: !!completed
+    }, { onConflict: 'user_id,song_id' });
+    if (r.error) { setErr(r.error); return false; }
+    if (completed) D.myChecks[songId] = true; else delete D.myChecks[songId];
+    await refresh(true);
+    return true;
+  }
+
+  async function addComment(date, body) {
+    if (!S.user) return false;
+    if (!D.contis[date]) { setErr('이 날짜에는 콘티가 없어서 의견을 달 수 없어요'); return false; }
+    var text = String(body || '').trim();
+    if (!text) return false;
+    var r = await client.from('conti_comments').insert({
+      conti_id: date, user_id: S.user.id, author_name: authorLabel(), body: text
+    });
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function deleteComment(id) {
+    var r = await client.from('conti_comments').delete().eq('id', id);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function saveMyTee(order) {
+    if (!S.user) return false;
+    var row = {
+      user_id: S.user.id,
+      member_name: order.member_name || displayName(),
+      size: order.size || null,
+      qty: Math.max(1, Math.min(10, Math.round(Number(order.qty) || 1))),
+      note: order.note || ''
+    };
+    var cur = myTee();
+    if (cur) row.paid = cur.paid; /* 기존 paid 유지(일반 팀원은 어차피 트리거가 보호) */
+    var r = await client.from('tee_orders').upsert(row, { onConflict: 'user_id' });
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  function myTee() {
+    if (!S.user) return null;
+    for (var i = 0; i < D.teeAll.length; i++) if (D.teeAll[i].user_id === S.user.id) return D.teeAll[i];
+    return null;
+  }
+
+  async function setTeePaid(userId, paid) {
+    if (!isExec()) return false;
+    var r = await client.from('tee_orders').update({ paid: !!paid }).eq('user_id', userId);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function deleteTee(userId) {
+    if (!isExec()) return false;
+    var r = await client.from('tee_orders').delete().eq('user_id', userId);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function setRole(userId, nextRole) {
+    if (!isExec()) return false;
+    if (nextRole !== 'exec' && nextRole !== 'member') return false;
+    var r = await client.from('profiles').update({ role: nextRole }).eq('id', userId);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  async function updateMyProfile(meta) {
+    if (!S.user) return false;
+    var patch = {};
+    if (meta.display_name != null) patch.display_name = String(meta.display_name).trim();
+    if (meta.part != null) patch.part = String(meta.part).trim();
+    var r = await client.from('profiles').update(patch).eq('id', S.user.id);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  /* ── 임원 노트 (exec_notes) ── */
+  async function saveExecDoc(doc) {
+    if (!isExec()) return false;
+    var row = { title: doc.title || '제목', body: doc.body || '', updated_by: S.user.id };
+    var r;
+    if (doc.id) r = await client.from('exec_notes').update(row).eq('id', doc.id);
+    else r = await client.from('exec_notes').insert(row);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+  async function deleteExecDoc(id) {
+    if (!isExec()) return false;
+    var r = await client.from('exec_notes').delete().eq('id', id);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  /* ── 식비 예산 (budget_items) ── */
+  async function addBudgetItem(item) {
+    if (!isExec()) return false;
+    var row = {
+      item_date: item.item_date || new Date().toISOString().slice(0, 10),
+      category: item.category || '기타',
+      title: item.title || '',
+      amount: Math.max(0, Math.round(Number(item.amount) || 0)),
+      memo: item.memo || '',
+      created_by: S.user.id
+    };
+    var r = await client.from('budget_items').insert(row);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+  async function deleteBudgetItem(id) {
+    if (!isExec()) return false;
+    var r = await client.from('budget_items').delete().eq('id', id);
+    if (r.error) { setErr(r.error); return false; }
+    await refresh(true);
+    return true;
+  }
+
+  /* ── 기도제목 (prayer_requests / prayer_amens / prayer_exec_notes) ── */
+  async function savePrayer(month, body) {
+    if (!S.user) return false;
+    var text = String(body || '').trim();
+    if (!text) { setErr('기도제목 내용을 적어 주세요'); return false; }
+    if (text.length > 1000) { setErr('1000자까지 쓸 수 있어요'); return false; }
+    var r = await client.from('prayer_requests').upsert({
+      month_key: month || currentMonth(), user_id: S.user.id, author_name: authorLabel(), body: text
+    }, { onConflict: 'month_key,user_id' });
+    if (r.error) { setErr(r.error); return false; }
+    await loadPrayers(month || currentMonth()); await loadAll(); notify();
+    return true;
+  }
+  async function deletePrayer(id) {
+    if (!S.user) return false;
+    var r = await client.from('prayer_requests').delete().eq('id', id);
+    if (r.error) { setErr(r.error); return false; }
+    await loadPrayers(S.prayerMonth); await loadAll(); notify();
+    return true;
+  }
+  async function saveExecPrayer(month, body) {
+    if (!S.user) return false;
+    var text = String(body || '').trim();
+    if (!text) { setErr('기도제목 내용을 적어 주세요'); return false; }
+    if (text.length > 1000) { setErr('1000자까지 쓸 수 있어요'); return false; }
+    var r = await client.from('prayer_exec_notes').upsert({
+      month_key: month || currentMonth(), user_id: S.user.id, author_name: authorLabel(), body: text
+    }, { onConflict: 'month_key,user_id' });
+    if (r.error) { setErr(r.error); return false; }
+    await loadPrayers(month || currentMonth()); notify();
+    return true;
+  }
+  async function deleteExecPrayer(month) {
+    if (!S.user) return false;
+    var m = month || S.prayerMonth || currentMonth();
+    var r = await client.from('prayer_exec_notes').delete().eq('month_key', m).eq('user_id', S.user.id);
+    if (r.error) { setErr(r.error); return false; }
+    await loadPrayers(m); notify();
+    return true;
+  }
+  async function toggleAmen(prayerId) {
+    if (!S.user) return false;
+    var mine = false;
+    for (var i = 0; i < D.prayerAmens.length; i++) if (D.prayerAmens[i].prayer_id === prayerId && D.prayerAmens[i].user_id === S.user.id) mine = true;
+    var r;
+    if (mine) r = await client.from('prayer_amens').delete().eq('prayer_id', prayerId).eq('user_id', S.user.id);
+    else r = await client.from('prayer_amens').insert({ prayer_id: prayerId, user_id: S.user.id });
+    if (r.error) { setErr(r.error); return false; }
+    await loadPrayers(S.prayerMonth); notify();
+    return true;
+  }
+  function amensFor(prayerId) {
+    var n = 0, mine = false;
+    for (var i = 0; i < D.prayerAmens.length; i++) {
+      if (D.prayerAmens[i].prayer_id === prayerId) {
+        n++;
+        if (S.user && D.prayerAmens[i].user_id === S.user.id) mine = true;
+      }
+    }
+    return { count: n, mine: mine };
+  }
+  function myPrayer(month) {
+    if (!S.user) return null;
+    for (var i = 0; i < D.prayers.length; i++) if (D.prayers[i].user_id === S.user.id) return D.prayers[i];
+    return null;
+  }
+  function myExecPrayer(month) {
+    if (!S.user) return null;
+    for (var i = 0; i < D.execPrayers.length; i++) if (D.execPrayers[i].user_id === S.user.id) return D.execPrayers[i];
+    return null;
+  }
+
+  function setErr(e) {
+    S.error = (e && e.message) ? e.message : String(e);
+    notify();
+  }
+  function clearError() { S.error = null; }
+
+  /* ───────────── auth ───────────── */
+  async function loadProfile() {
+    if (!client || !S.user) return;
+    var r = await client.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
+    if (!r.error && r.data) S.profile = r.data;
+    if (!S.profile) {
+      /* 트리거가 늦었을 경우를 대비한 1회 재시도 */
+      await new Promise(function (res) { setTimeout(res, 600); });
+      var r2 = await client.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
+      if (!r2.error && r2.data) S.profile = r2.data;
+    }
+    S.role = (S.profile && S.profile.role === 'exec') ? 'exec' : (S.user ? 'member' : 'guest');
+  }
+
+  async function signIn(email, password) {
+    clearError();
+    var r = await client.auth.signInWithPassword({ email: email.trim(), password: password });
+    if (r.error) { S.error = translateAuthError(r.error.message); notify(); return false; }
+    return true;
+  }
+  async function signUp(email, password, displayName, part) {
+    clearError();
+    var r = await client.auth.signUp({
+      email: email.trim(), password: password,
+      options: { data: { display_name: (displayName || '').trim(), part: (part || '').trim() } }
+    });
+    if (r.error) { S.error = translateAuthError(r.error.message); notify(); return false; }
+    if (!r.data.session) {
+      /* 확인 메일 설정이 켜져 있는 경우 */
+      S.error = '가입 확인 메일을 보냈어요. 메일의 확인 링크를 누른 뒤 로그인해 주세요.';
+      notify();
+      return false;
+    }
+    return true;
+  }
+  async function signOut() {
+    try { await client.auth.signOut(); } catch (e) {}
+    S.session = null; S.user = null; S.profile = null; S.role = 'guest'; S.ready = false;
+    clearData();
+    notify();
+  }
+  function translateAuthError(msg) {
+    var m = String(msg || '');
+    if (/Invalid login credentials/i.test(m)) return '이메일 또는 비밀번호가 맞지 않아요';
+    if (/Email not confirmed/i.test(m)) return '이메일 확인이 아직 안 됐어요. 확인 메일의 링크를 눌러 주세요';
+    if (/User already registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요';
+    if (/Password should be at least/i.test(m)) return '비밀번호는 6자 이상이어야 해요';
+    if (/Unable to validate email/i.test(m)) return '이메일 형식을 확인해 주세요';
+    if (/rate limit/i.test(m)) return '잠시 요청이 많아요. 1분 뒤 다시 시도해 주세요';
+    if (/Failed to fetch|NetworkError/i.test(m)) return '인터넷 연결을 확인해 주세요';
+    return '오류: ' + m;
+  }
+
+  /* ───────────── realtime ───────────── */
+  var syncTimer = null;
+  function scheduleSync() {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(async function () {
+      if (!S.user) return;
+      await loadAll();
+      notify();
+    }, 260);
+  }
+
+  var channel = null;
+  var resubTimer = null;
+  async function syncRealtimeAuth() {
+    try {
+      if (client && client.realtime && client.realtime.setAuth && S.session && S.session.access_token) {
+        await client.realtime.setAuth(S.session.access_token);
+      }
+    } catch (e) {}
+  }
+  async function subscribeRealtime() {
+    if (!client || !S.user) return;
+    /* 반드시 로그인 토큰으로 realtime 인증을 끝낸 뒤 채널을 연다 (anon 토큰으로 join되면 RLS 때문에 이벤트가 안 옴) */
+    await syncRealtimeAuth();
+    if (channel) { try { client.removeChannel(channel); } catch (e) {} channel = null; }
+    /* 주의: profiles · exec_notes · budget_items는 RLS 정책(security definer is_exec()) 때문에
+       Realtime 구독에 함께 넣으면 그 채널의 이벤트 전체가 끊긴다 → 이 셋은 실시간 구독에서 제외하고
+       로그인·새로고침·동작 시마다 조회한다. */
+    var tables = ['worship_contis', 'conti_songs', 'practice_checks', 'conti_comments', 'tee_orders',
+      'prayer_requests', 'prayer_amens', 'prayer_exec_notes'];
+    var ch = client.channel('rejoice-v3');
+    channel = ch;
+    tables.forEach(function (t) {
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, function (payload) { S.events = (S.events || 0) + 1; S.lastEvent = t + ':' + (payload && payload.eventType); scheduleSync(); });
+    });
+    ch.subscribe(function (status, err) {
+      S.channelStatus = status;
+      if (status === 'SUBSCRIBED') { S.reconnects = 0; }
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        if (S.user && channel === ch) {
+          if (resubTimer) clearTimeout(resubTimer);
+          resubTimer = setTimeout(function () { if (S.user) subscribeRealtime(); }, 2500);
+        }
+      }
+    });
+  }
+
+  /* ───────────── init ───────────── */
+  async function init() {
+    if (!configured) { S.ready = true; notify(); return; }
+    client = window.supabase.createClient(cfg.url, cfg.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'rejoice.v3.auth' }
+    });
+    S.client = client;
+
+    try {
+      var s = await client.auth.getSession();
+      S.session = s.data && s.data.session ? s.data.session : null;
+      S.user = S.session ? S.session.user : null;
+    } catch (e) { S.user = null; }
+
+    client.auth.onAuthStateChange(function (evt, session) {
+      var prev = S.user ? S.user.id : null;
+      S.session = session || null;
+      S.user = session ? session.user : null;
+      var next = S.user ? S.user.id : null;
+      if (next !== prev) {
+        if (!S.user) {
+          S.role = 'guest'; S.profile = null; S.ready = false; clearData();
+          if (channel) { try { client.removeChannel(channel); } catch (e) {} channel = null; }
+          notify();
+        } else {
+          (async function () {
+            await syncRealtimeAuth();
+            await loadProfile();
+            notify();
+            await loadAll();
+            notify();
+            await subscribeRealtime();
+          })();
+        }
+      }
+    });
+
+    if (S.user) {
+      await syncRealtimeAuth();
+      await loadProfile();
+      notify();
+      await loadAll();
+      notify();
+      await subscribeRealtime();
+    }
+    S.ready = true;
+    notify();
+  }
+
+  window.addEventListener('online', function () { S.online = true; if (S.user) refresh(true); });
+  window.addEventListener('offline', function () { S.online = false; notify(); });
+
+  /* ───────────── export ───────────── */
+  window.RejoiceCloud = {
+    S: S, D: D,
+    init: init,
+    onChange: onChange,
+    configured: function () { return configured; },
+    ready: function () { return S.ready; },
+    role: role, isLoggedIn: isLoggedIn, isExec: isExec, profile: profile,
+    displayName: displayName, authorLabel: authorLabel,
+    lastSync: lastSync, currentMonth: currentMonth,
+    /* data */
+    contiDates: contiDates, contiRow: contiRow, contiFor: contiFor, songsFor: songsFor, commentsFor: commentsFor,
+    myCheckCount: myCheckCount, myTee: myTee, myPrayer: myPrayer, myExecPrayer: myExecPrayer, amensFor: amensFor,
+    /* mutations */
+    ensureConti: ensureConti, saveOrder: saveOrder, updateContiMeta: updateContiMeta,
+    upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections,
+    setCheck: setCheck, addComment: addComment, deleteComment: deleteComment,
+    saveMyTee: saveMyTee, setTeePaid: setTeePaid, deleteTee: deleteTee,
+    setRole: setRole, updateMyProfile: updateMyProfile,
+    saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,
+    addBudgetItem: addBudgetItem, deleteBudgetItem: deleteBudgetItem,
+    loadPrayers: loadPrayers, savePrayer: savePrayer, deletePrayer: deletePrayer,
+    saveExecPrayer: saveExecPrayer, deleteExecPrayer: deleteExecPrayer, toggleAmen: toggleAmen,
+    getChannel: function () { return channel; },
+    /* auth */
+    signIn: signIn, signUp: signUp, signOut: signOut,
+    clearError: clearError,
+    refresh: refresh
+  };
+})();

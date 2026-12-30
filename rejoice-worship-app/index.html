@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>REJOICE 찬양팀 2027</title>
-<meta name="description" content="REJOICE 찬양팀 2027 — 콘티·송리스트 카드·연습실(메트로놈·튜너·건반·코드표·드럼), 2027 일정, 자료실, 식비 계산기와 앱 설치 안내.">
+<meta name="description" content="REJOICE 찬양팀 2027 — 로그인·역할(임원/팀원) 권한·실시간 콘티 동기화, 기도제목, 연습실(메트로놈·튜너·건반·코드표·드럼), 송리스트 카드, 2027 일정, 자료실, 맨투맨 단체복, 앱 설치 안내.">
 <meta name="theme-color" content="#0F1D36">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
@@ -23,6 +23,7 @@
     <div class="topbar-in">
       <img class="brand-logo" src="assets/logo-gold.svg" alt="REJOICE Worship">
       <div class="brand-year"><span>2027</span><small>WORSHIP TEAM</small></div>
+      <div class="topbar-auth" id="topbarAuth"></div>
     </div>
   </header>
 
@@ -30,8 +31,9 @@
     <section class="tab" id="tab-home" data-tab="home" aria-label="홈"></section>
     <section class="tab" id="tab-conti" data-tab="conti" aria-label="콘티" hidden></section>
     <section class="tab" id="tab-practice" data-tab="practice" aria-label="연습실" hidden></section>
+    <section class="tab" id="tab-prayer" data-tab="prayer" aria-label="기도" hidden></section>
+    <section class="tab" id="tab-ops" data-tab="ops" aria-label="운영" hidden></section>
     <section class="tab" id="tab-library" data-tab="library" aria-label="자료실" hidden></section>
-    <section class="tab" id="tab-ops" data-tab="ops" aria-label="운영 · 설치" hidden></section>
     <footer class="foot">
       <div class="foot-verse">Rejoice in the Lord always · 빌립보서 4:4</div>
       <div class="foot-copy">© 2027 REJOICE Worship Team · 이승연</div>
@@ -51,9 +53,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 12h2.2l2-5.4 3 11 2.2-8 1.8 4.4 1.4-2h4.2"/></svg>
       <span>연습실</span>
     </button>
-    <button class="tabbtn" data-tab="library" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.2A1.7 1.7 0 0 1 6.2 3.5H11v17H6.2a1.7 1.7 0 0 1-1.7-1.7z"/><path d="M19.5 5.2a1.7 1.7 0 0 0-1.7-1.7H13v17h4.8a1.7 1.7 0 0 0 1.7-1.7z"/></svg>
-      <span>자료실</span>
+    <button class="tabbtn" data-tab="prayer" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5c-1.1-2.2-4-3.7-4-7.6V6.3a1.2 1.2 0 0 1 2.4 0v3.4M14.4 20.5c1.1-2.2 4-3.7 4-7.6V6.3a1.2 1.2 0 0 0-2.4 0v3.4"/><path d="M12 3.2v9"/></svg>
+      <span>기도</span>
     </button>
     <button class="tabbtn" data-tab="ops" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 20 7.4v5.2c0 4.4-3.3 7.1-8 8-4.7-.9-8-3.6-8-8V7.4z"/><path d="m8.6 12.2 2.4 2.4 4.4-4.6"/></svg>
@@ -62,7 +64,7 @@
   </nav>
 </div>
 
-<!-- 전체 일정 등 하위 화면 -->
+<!-- 전체 일정 · 자료실 등 하위 화면 -->
 <section class="subpage" id="subpage" hidden aria-label="하위 화면">
   <header class="subhead">
     <button class="icon-btn" id="subBack" type="button" aria-label="뒤로 가기">
@@ -106,6 +108,9 @@
 
 <input type="file" id="backupFile" accept="application/json,.json" hidden>
 
+<script src="supabase-config.js" defer></script>
+<script src="vendor/supabase.js" defer></script>
+<script src="cloud.js" defer></script>
 <script src="app.js" defer></script>
 <script src="practice.js" defer></script>
 </body>

@@ -1,11 +1,14 @@
-/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache) v2.0.0 */
-const CACHE = 'rejoice-v2.0.0';
+/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache) v3.0.0 */
+const CACHE = 'rejoice-v3.0.0';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './cloud.js',
   './practice.js',
+  './supabase-config.js',
+  './vendor/supabase.js',
   './manifest.webmanifest',
   './fonts/Pretendard-Regular.woff2',
   './fonts/Pretendard-SemiBold.woff2',
