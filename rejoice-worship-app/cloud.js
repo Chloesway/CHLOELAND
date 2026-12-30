@@ -11,7 +11,7 @@
    v4.1: updateSongKey(전조한 키를 conti_songs.song_key에 저장 — exec만 · 실시간 반영)
    v4.2: 가입 승인(profiles.approval_status · pending/approved/rejected · is_approved RLS · set_user_approval RPC · 승인 전 데이터 로드/구독 차단)
          회계 탭 — finance_settings(연 예산) · budget_items.receipt_path + 비공개 Storage 버킷 receipts(서명 URL 3600s · exec만) · 영수증 업로드/삭제
-         연습 체크(practice_checks) 호출 제거 */
+         practice_checks 호출 제거 */
 (function () {
   'use strict';
 
