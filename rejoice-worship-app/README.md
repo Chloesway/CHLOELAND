@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v3.7
+# REJOICE 찬양팀 2027 — v3.8
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,21 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v3.8 변경 (📊 식비 지출 장부 → 구글 드라이브 연동 · 파일 생성)
+- 구글 드라이브 **`예산·회비`** 폴더(`1dungSzRzpOo0x8bs4wTOtnptSlLLklc-`, `daonsway@gmail.com`)에 **`리조이스 식비 지출 장부(2027)`** 시트 생성
+  - `spreadsheetId`: `18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE`
+  - https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit
+  - 탭 `지출 내역`: 1행 제목(병합) · 2행 `연 예산 3,600,000 | 총 지출 =SUM(D5:D1000) | 남은 잔액 =B2-D2 | 건수 =COUNTA(C5:C1000)` · 4행 헤더(`날짜 · 분류 · 내용 · 금액(원) · 메모 · 등록일시`, 네이비 #0A2C59 + 흰색 굵게, 4행 고정) · `#,##0` 서식 · 열 너비 정리 · 공유는 폴더 상속 그대로(변경 없음)
+- **`운영 → 식비 지출 장부`** 를 「드라이브 연동」으로 확장(팀장·임원 전용 섹션 안 — 팀원에게는 보이지 않음)
+  - **`📥 CSV 내려받기`** — UTF-8 BOM CSV(한글 안 깨짐 · 엑셀/구글 시트 바로 업로드) · 파일명 `리조이스_식비지출장부_YYYY-MM-DD.csv`
+  - **`📋 시트 복붙 복사`** — TSV(6열) 클립보드 복사 → 시트 `지출 내역` **A5** 칸에 붙여넣기 한 번
+  - **`↗ 드라이브 시트 열기`** — 생성한 `리조이스 식비 지출 장부(2027)` 바로 열기
+  - **`⚡ 자동 업로드 연결 (선택)`** — Apps Script 웹 앱 주소(`…/exec`)를 저장해 두면 지출 등록 직후 `POST`(text/plain, no-cors)로 시트 5행부터 자동 한 줄 추가 · 로컬 설정 `LS.settings.budgetHook`(이 기기에만 저장)
+  - 내보내기 순서: 날짜 오름차순 · 같은 날은 등록 순 · 금액은 쉼표 없는 숫자 · 등록일시는 `YYYY-MM-DD HH:MM`
+- 완전 자동 업로드용 Apps Script 안내문: `downloads/rejoice_app/식비장부_드라이브_자동연동_스크립트.md` (`doPost(e)` + 3줄 설정)
+- DB 변경 없음(Supabase `budget_items` 그대로) · `CHLOELAND-deploy/rejoice-worship-app/` 폴더만 커밋
+- `sw.js` 캐시 `rejoice-v3.8.0` · `index.html` `?v=3.8.0` · `APP_VERSION = '3.8.0'`.
 
 ## v3.7 변경 (🎼 악보 전용 자료실 · 콘티연습실형 콘티 목록→상세 · 송리스트 카드 테마 4종)
 - **자료실 = 오직 `악보 자료실`만** (교재 4종 · 실전 합주 플레이북 · 제1차 임원회의 자료 · 말씀 복사 카드 전부 제거)

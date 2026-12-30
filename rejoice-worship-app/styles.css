@@ -991,6 +991,16 @@ img,svg{display:block;}
 .edoc-acts{display:flex;justify-content:flex-end;margin-top:4px;}
 
 .budget-form{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#FFFDF9;}
+/* v3.8: 식비 지출 장부 → 구글 드라이브 연동 */
+.budget-drive{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);}
+.budget-drive-k{font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--muted);margin-bottom:7px;line-height:1.35;}
+.budget-drive-acts{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.budget-drive-acts .btn{padding:9px 6px;font-size:12px;white-space:nowrap;min-width:0;}
+.budget-drive-open{grid-column:1 / -1;}
+.budget-hook{margin-top:9px;border-radius:12px;box-shadow:none;background:#FFFDF9;}
+.budget-hook summary{padding:10px 12px;}
+.budget-hook summary b{font-size:12.5px;}
+.budget-hook .acc-body{padding:9px 12px 12px;}
 .bd-list{margin-top:8px;}
 .brow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 2px;border-top:1px solid var(--line);}
 .brow-main{font-size:12.5px;line-height:1.5;min-width:0;word-break:break-word;}

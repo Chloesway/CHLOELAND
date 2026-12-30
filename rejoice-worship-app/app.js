@@ -1,9 +1,11 @@
-/* REJOICE 찬양팀 2027 — app.js v3.7.1 (v3.7: 🎼 악보 전용 자료실 · 콘티연습실형 콘티 목록→상세 · 콘티 정보/복제/삭제 · 곡 순서 · 카포·곡 위 멘트 · 송리스트 카드 테마 4종) */
+/* REJOICE 찬양팀 2027 — app.js v3.8.0 (v3.7: 🎼 악보 전용 자료실 · 콘티연습실형 콘티 · v3.8: 📊 식비 지출 장부 → 구글 드라이브 시트 연동 — CSV 내려받기 · 시트 복붙 복사 · 드라이브 시트 열기 · 자동 업로드 웹훅) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '3.7.1';
+  var APP_VERSION = '3.8.0';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
+  /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
+  var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
   var K = {
     notices: 'rejoice.v2.notices',
     settings: 'rejoice.v2.settings',
@@ -2327,6 +2329,57 @@
     return list + '<button class="btn sm gold" type="button" data-act="edoc-add" style="margin-top:10px">+ 임원 노트 추가</button>';
   }
 
+  /* ── v3.8: 식비 지출 장부 → 구글 드라이브 시트 연동 ── */
+  function budgetStamp(iso) {
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  /* 시트 「지출 내역」 5행부터 차례대로 쌓이도록 날짜 오름차순(같은 날은 등록 순) */
+  function budgetRows() {
+    return (RC().D.budget || []).slice().sort(function (a, b) {
+      var da = String(a.item_date || ''), db = String(b.item_date || '');
+      if (da !== db) return da < db ? -1 : 1;
+      return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+    }).map(function (b) {
+      return [
+        String(b.item_date || ''),
+        String(b.category || '기타'),
+        String(b.title || ''),
+        String(Math.round(Number(b.amount) || 0)),
+        String(b.memo || ''),
+        budgetStamp(b.created_at)
+      ];
+    });
+  }
+  function budgetCsvCell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function budgetCsvText() {
+    var lines = [['날짜', '분류', '내용', '금액(원)', '메모', '등록일시'].join(',')];
+    budgetRows().forEach(function (r) { lines.push(r.map(budgetCsvCell).join(',')); });
+    return lines.join('\r\n') + '\r\n';
+  }
+  function budgetTsvText() {
+    return budgetRows().map(function (r) {
+      return r.map(function (v) { return String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t');
+    }).join('\n');
+  }
+  function budgetHookUrl() { return String(LS.settings.budgetHook || '').trim(); }
+  /* 자동 업로드(선택): Apps Script 웹 앱 주소가 저장돼 있으면 지출 등록 직후 한 줄 POST (응답은 읽지 않음) */
+  function budgetAutoPush(item) {
+    var url = budgetHookUrl();
+    if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) return;
+    try {
+      fetch(url, {
+        method: 'POST', mode: 'no-cors', keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ item_date: item.item_date, category: item.category, title: item.title, amount: item.amount, memo: item.memo || '' })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   /* ── 임원 관리: 식비 예산(장부) ── */
   function budgetHtml() {
     var items = (RC().D.budget || []);
@@ -2340,7 +2393,24 @@
       '</div>';
     }).join('') : '<div class="empty-note">기록된 지출이 없어요.</div>';
     var today = ymd(today0());
+    var hookOn = !!budgetHookUrl();
+    var driveBox = '<div class="budget-drive">' +
+        '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 리조이스 식비 지출 장부(2027)</div>' +
+        '<div class="budget-drive-acts">' +
+          '<button class="btn ghost sm" type="button" data-act="budget-csv">📥 CSV 내려받기</button>' +
+          '<button class="btn ghost sm" type="button" data-act="budget-copy">📋 시트 복붙 복사</button>' +
+          '<a class="btn gold sm block budget-drive-open" href="' + esc(BUDGET_SHEET_URL) + '" target="_blank" rel="noopener">↗ 드라이브 시트 열기</a>' +
+        '</div>' +
+        '<details class="acc budget-hook">' +
+          '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + (hookOn ? '연결됨 · 지출 등록 시 시트에 자동 추가' : 'Apps Script 웹 앱 주소') + '</em></span><i></i></summary>' +
+          '<div class="acc-body">' +
+            '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">시트 → 확장 프로그램 → Apps Script에 「식비장부_드라이브_자동연동_스크립트」 코드를 붙여넣고 웹 앱으로 배포한 뒤, 그 주소(…/exec)를 여기에 붙여넣으면 지출을 등록할 때마다 시트에 자동으로 한 줄씩 추가돼요.</div>' +
+            '<input class="sheet-inp" id="budgetHook" type="url" inputmode="url" data-setting="budgetHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetHookUrl()) + '">' +
+          '</div>' +
+        '</details>' +
+      '</div>';
     return '<div class="row-between"><span class="small muted" style="font-weight:600">총 <b style="color:var(--navy)">' + num(total) + '원</b> · ' + items.length + '건</span></div>' +
+      driveBox +
       '<div class="budget-form">' +
         '<div class="two-col">' +
           '<div><label class="field-lbl" for="biDate">날짜</label><input class="sheet-inp" id="biDate" type="date" value="' + today + '"></div>' +
@@ -2500,7 +2570,7 @@
         '</div>' +
 
         '<div class="sec">' +
-          '<div class="sh"><div><div class="sh-k">BUDGET · 식비 예산</div><div class="sh-t">식비 지출 장부 (DB 저장)</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
+          '<div class="sh"><div><div class="sh-k">BUDGET · 식비 예산</div><div class="sh-t">식비 지출 장부 · 드라이브 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
           '<div class="card" id="budgetBox">' + budgetHtml() + '</div>' +
         '</div>' +
 
@@ -2963,15 +3033,28 @@
         if (!bt.trim()) { toast('내용을 적어 주세요'); break; }
         var amt = Number(String(ba).replace(/[^0-9]/g, ''));
         if (!amt) { toast('금액을 숫자로 적어 주세요'); break; }
-        c.addBudgetItem({
+        var bItem = {
           item_date: (document.getElementById('biDate') || {}).value || ymd(today0()),
           category: (document.getElementById('biCat') || {}).value || '기타',
           title: bt.trim(), amount: amt, memo: (document.getElementById('biMemo') || {}).value || ''
-        }).then(function (ok) { cloudErr(); if (ok) toast('지출을 기록했어요'); });
+        };
+        c.addBudgetItem(bItem).then(function (ok) { cloudErr(); if (ok) { toast('지출을 기록했어요'); budgetAutoPush(bItem); } });
         break;
       }
       case 'bitem-del': {
         if (cloudOn() && isExec()) c.deleteBudgetItem(el.dataset.id).then(function (ok) { cloudErr(); if (ok) toast('지출 기록을 삭제했어요'); });
+        break;
+      }
+      case 'budget-csv': {
+        var csvRows = budgetRows();
+        downloadBlob(new Blob(['\uFEFF' + budgetCsvText()], { type: 'text/csv;charset=utf-8' }), '리조이스_식비지출장부_' + ymd(today0()) + '.csv');
+        toast(csvRows.length ? csvRows.length + '건을 CSV로 내려받았어요' : '빈 장부 CSV를 내려받았어요');
+        break;
+      }
+      case 'budget-copy': {
+        var tsvText = budgetTsvText();
+        if (!tsvText) { toast('복사할 지출 내역이 없어요'); break; }
+        copyText(tsvText, '시트 「지출 내역」 A5 칸에 붙여넣기 하세요 (' + budgetRows().length + '건)');
         break;
       }
 
@@ -3473,6 +3556,11 @@
   function applySetting(key, val) {
     if (val && !/^https?:\/\//i.test(val)) { toast('https://로 시작하는 주소를 넣어 주세요'); return; }
     if (key === 'sheet') LS.settings.sheetUrl = val;
+    if (key === 'budgetHook') {
+      LS.settings.budgetHook = val;
+      var he = document.querySelector('.budget-hook summary em');
+      if (he) he.textContent = val ? '연결됨 · 지출 등록 시 시트에 자동 추가' : 'Apps Script 웹 앱 주소';
+    }
     lsSet(K.settings, LS.settings);
   }
 
