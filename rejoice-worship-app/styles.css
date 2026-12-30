@@ -1160,3 +1160,134 @@ button,a,.btn,.tap-btn,.pad,[role="button"],.tabbtn,.icon-btn,.mini-btn,.chip,.t
 .cal-day.today.sel{border-color:var(--gold);box-shadow:0 4px 10px rgba(15,29,54,.22), inset 0 0 0 2px #E3C98F;}
 .cal-day.today.sel .cd-num{color:#fff;font-weight:800;}
 .cal-day.today:not(.sel) .cd-num{font-weight:800;}
+
+/* ══════════════════════════════════════════════════════════════
+   v3.7 · 악보 전용 자료실(자료실) · 콘티연습실형 콘티(목록→상세) · 송리스트 카드 테마 4종
+   ══════════════════════════════════════════════════════════════ */
+
+/* 검색창 */
+.sch-search{position:relative;}
+.sch-search input{width:100%;border:1px solid var(--line-2);background:#FFFDF9;border-radius:13px;padding:11px 13px 11px 36px;font-size:14px;font-weight:600;color:var(--ink);outline:none;}
+.sch-search::before{content:'';position:absolute;left:13px;top:50%;width:12px;height:12px;margin-top:-9px;border:2px solid var(--gold-2);border-radius:50%;pointer-events:none;}
+.sch-search::after{content:'';position:absolute;left:25px;top:50%;width:6px;height:2px;margin-top:3px;background:var(--gold-2);transform:rotate(45deg);border-radius:2px;pointer-events:none;}
+.sch-search input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,169,110,.16);}
+.sch-search input::placeholder{color:#98a3b5;font-weight:500;}
+.sch-search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none;}
+
+/* 콘티 목록 */
+.conti-list{display:flex;flex-direction:column;gap:9px;}
+.conti-card{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:14px 15px 13px;touch-action:manipulation;}
+.conti-card:active{transform:scale(.99);}
+.cc-top{display:flex;align-items:center;gap:7px;}
+.cc-date{font-size:11.5px;font-weight:700;color:var(--gold-2);letter-spacing:.01em;font-variant-numeric:tabular-nums;}
+.cc-title{font-size:17px;font-weight:700;color:var(--navy);line-height:1.32;letter-spacing:-.01em;margin-top:6px;}
+.cc-sub{font-size:12px;color:var(--ink-2);font-weight:500;line-height:1.5;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.cc-foot{display:flex;align-items:center;gap:6px;margin-top:9px;}
+.cc-em{flex:1;min-width:0;font-size:11px;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cc-arrow{flex:none;font-size:11.5px;font-weight:700;color:var(--gold-2);}
+
+/* 콘티 상세 */
+.conti-hero{background:linear-gradient(140deg,#FFFFFF 0%,#FBF7EE 100%);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:14px 15px 15px;}
+.ch-back-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.ch-back-row .btn{padding:6px 11px;font-size:12px;border-radius:10px;}
+.ch-date{font-size:12.5px;font-weight:700;color:var(--gold-2);margin-top:11px;letter-spacing:.01em;}
+.ch-date b{color:var(--navy);}
+.ch-title{font-size:23px;font-weight:700;color:var(--navy);line-height:1.24;letter-spacing:-.02em;margin-top:5px;}
+.ch-sub{font-size:13px;color:var(--ink-2);font-weight:500;line-height:1.55;margin-top:7px;}
+.conti-play-btn{margin-top:12px;background:linear-gradient(135deg,#0F1D36 0%,#1B3A6B 100%);color:#FAF7F2;font-size:16px;padding:15px 16px;border-radius:15px;box-shadow:0 8px 20px rgba(15,29,54,.22);}
+.conti-play-btn svg{width:19px;height:19px;stroke:none;fill:var(--gold);}
+.conti-act-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.conti-act-grid .btn,.conti-act-row .btn{padding:11px 8px;font-size:13px;border-radius:13px;}
+.conti-act-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.conti-act-row.single{grid-template-columns:1fr;}
+.btn.ghost.danger{color:var(--out);border-color:#E9CFC5;}
+.conti-em{margin-top:14px;background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:16px;padding:13px 14px;}
+.ce-h{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.ce-k{font-size:12px;font-weight:700;color:var(--gold-2);letter-spacing:.02em;}
+.ce-b{font-size:13.5px;font-weight:600;color:var(--navy);line-height:1.6;margin-top:5px;white-space:pre-wrap;}
+.conti-prog{margin-top:10px;padding:13px 14px;}
+.cp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.cp-t{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--navy);}
+.cp-ic{width:18px;height:18px;border-radius:50%;background:var(--navy);color:var(--gold);display:inline-flex;align-items:center;justify-content:center;}
+.cp-ic svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;}
+.cp-n{font-size:13px;font-weight:700;color:var(--gold-2);font-variant-numeric:tabular-nums;}
+.conti-prog .prog{margin-top:8px;}
+
+/* 곡 목록 카드 (v3.7) */
+.song-list .song-block + .song-block{margin-top:9px;}
+.song-block .song-card{display:block;padding:12px 12px 11px;cursor:pointer;}
+.sc-top{display:flex;align-items:flex-start;gap:10px;}
+.song-block .song-no{flex:none;width:24px;height:24px;border-radius:50%;background:var(--navy);color:var(--gold);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0;margin-top:1px;}
+.song-block .song-meta{margin-top:5px;}
+.song-block .song-forms{margin-top:6px;}
+.song-block .song-side{flex:none;padding-top:0;}
+.pill.p-yt{background:#FDECEC;color:#B3261E;}
+.sc-foot{display:flex;align-items:center;gap:6px;margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);}
+.sng-sheet{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--gold-line);background:var(--gold-soft);color:var(--gold-2);border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;touch-action:manipulation;}
+.sng-sheet svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+.sng-sheet em{font-style:normal;font-size:10.5px;background:var(--navy);color:var(--gold);border-radius:6px;padding:1px 5px;margin-left:1px;}
+.sng-sheet.off{background:#fff;border-color:var(--line-2);color:var(--muted);border-style:dashed;}
+.sng-sheet.big{display:flex;width:100%;justify-content:center;padding:11px;font-size:13.5px;border-radius:13px;}
+.sng-sheet:active{transform:scale(.97);}
+.sng-move{margin-left:auto;display:inline-flex;gap:4px;}
+.sng-move .mini-btn{width:30px;height:30px;font-size:10px;color:var(--ink-2);}
+.sng-move .mini-btn:disabled{opacity:.3;}
+.song-ment{margin-top:6px;background:#F1ECFB;border:1px solid #E0D6F5;border-radius:14px;padding:9px 13px 10px;}
+.sm-k{display:block;font-size:11px;font-weight:700;color:#5B49A8;letter-spacing:.01em;}
+.sm-v{font-size:13px;font-weight:600;color:#2E2A5A;line-height:1.55;margin-top:2px;white-space:pre-wrap;}
+
+/* 악보 자료실 */
+.sheet-list{display:flex;flex-direction:column;gap:9px;}
+.sheet-item{display:flex;align-items:flex-start;gap:11px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:11px;cursor:pointer;touch-action:manipulation;}
+.sheet-item:active{transform:scale(.99);}
+.sh-thumb{flex:none;width:62px;height:80px;border-radius:10px;overflow:hidden;background:#F4F0E7;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;}
+.sh-thumb img{width:100%;height:100%;object-fit:cover;}
+.sh-thumb-ic{font-size:11px;font-weight:700;color:var(--muted);}
+.sh-thumb-ic.pdf{display:inline-flex;align-items:center;justify-content:center;width:36px;height:46px;border-radius:8px;background:#FDECEC;color:#B3261E;font-size:11.5px;border:1px solid #F3CFCB;}
+.sh-thumb-ic.pdf.big{width:64px;height:82px;font-size:18px;border-radius:14px;}
+.sh-thumb-ic.link{font-size:22px;}
+.sh-main{flex:1;min-width:0;}
+.sh-title{font-size:15px;font-weight:700;color:var(--navy);line-height:1.32;}
+.sh-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;}
+.sh-note{font-size:12px;color:var(--ink-2);font-weight:500;margin-top:5px;line-height:1.45;}
+.sh-by{font-size:11px;color:var(--muted);font-weight:600;margin-top:5px;}
+.sh-del{flex:none;width:30px;height:30px;color:var(--out);}
+.sh-src{margin-top:2px;}
+.sh-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;border:1.5px dashed var(--gold-line);background:#FFFDF9;border-radius:14px;padding:16px 12px;margin-top:10px;touch-action:manipulation;}
+.sh-pick-ic{width:30px;height:30px;border-radius:50%;background:var(--gold-soft);color:var(--gold-2);display:inline-flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;}
+.sh-pick b{font-size:13px;font-weight:700;color:var(--navy);}
+.sh-pick small{font-size:11px;color:var(--muted);font-weight:600;}
+.sh-pick:active{transform:scale(.99);}
+.sh-picked{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:11px;padding:8px 11px;}
+.sh-picked b{font-size:12px;color:var(--navy);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sh-picked span{flex:none;font-size:11px;color:var(--gold-2);font-weight:700;}
+
+/* 악보 크게 보기 (전체화면 뷰어) */
+.viewer{position:fixed;inset:0;z-index:80;max-width:480px;margin:0 auto;background:#0B1629;display:flex;flex-direction:column;}
+.viewer-head{flex:none;display:flex;align-items:center;gap:8px;padding:calc(8px + var(--safe-t)) 12px 8px 8px;background:linear-gradient(135deg,#0F1D36 0%,#152C52 62%,#0F1D36 100%);border-bottom:1px solid rgba(201,169,110,.35);}
+.viewer-head .icon-btn{color:var(--gold);}
+.viewer-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25;}
+.viewer-t b{font-size:14.5px;font-weight:700;color:#FAF7F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.viewer-t span{font-size:10.5px;color:var(--gold);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.viewer-head .btn{flex:none;padding:6px 10px;font-size:11.5px;}
+.viewer-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#F3EFE6;}
+.viewer-scroll{min-height:100%;}
+.viewer-img{display:block;max-width:none;height:auto;background:#fff;cursor:zoom-in;touch-action:manipulation;}
+.viewer-pdf{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:100%;padding:28px 20px;text-align:center;}
+.viewer-pdf-name{font-size:14px;font-weight:700;color:var(--navy);}
+.viewer-pdf-acts{display:flex;flex-direction:column;gap:8px;width:100%;max-width:300px;}
+.viewer-pdf-acts .btn{width:100%;}
+
+/* 송리스트 카드 테마 4종 · 구간 반복 */
+.th-chips.four{grid-template-columns:repeat(2,1fr);}
+.ps-loop{margin-top:12px;padding-top:11px;border-top:1px solid rgba(201,169,110,.25);}
+.ploop-row{display:flex;gap:6px;margin-top:8px;align-items:center;}
+.ploop-row select{flex:1;min-width:0;border:1px solid rgba(201,169,110,.45);background:#0F1D36;color:#FAF7F2;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:700;outline:none;}
+.player .tog{flex:none;border:1px solid rgba(201,169,110,.45);background:transparent;color:#FAF7F2;border-radius:10px;padding:8px 11px;font-size:12px;font-weight:700;}
+.player .tog.on{background:var(--gold);color:var(--navy);border-color:var(--gold);}
+
+/* 인쇄 · PDF (전체 강조사항 · 한 줄 설명) */
+.pr-sub{font-size:11px;color:#3B4A61;font-weight:500;margin-top:3px;}
+.pr-em{background:#F5ECD8;border:1px solid #E4D3AE;border-radius:8px;padding:8px 10px;}
+.pr-em-k{font-size:10.5px;font-weight:700;color:#A7864B;letter-spacing:.04em;}
+.pr-em-b{font-size:11px;font-weight:600;color:#0F1D36;margin-top:2px;line-height:1.5;white-space:pre-wrap;}

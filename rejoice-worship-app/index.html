@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>REJOICE 찬양팀 2027</title>
-<meta name="description" content="REJOICE 찬양팀 2027 — 홈 월간 달력(날짜를 누르면 그날 일정·찬양팀 순서·생일), 임원/팀원 분리 일정, 구글 드라이브 순서정리표·생일 달력 실시간 연동, 실시간 팀 공지, 콘티, 연습실(메트로놈·튜너·건반·코드표·드럼), 기도제목, 자료실, 앱 설치 안내.">
+<meta name="description" content="REJOICE 찬양팀 2027 — 홈 월간 달력, 임원/팀원 분리 일정, 실시간 팀 공지, 콘티연습실형 콘티(목록→상세·연속 재생·송리스트 카드·악보 연결), 악보 전용 자료실, 연습실(메트로놈·튜너·건반·코드표·드럼), 기도제목, 앱 설치 안내.">
 <meta name="theme-color" content="#0A2C59">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
@@ -19,7 +19,7 @@
 <link rel="apple-touch-startup-image" href="icons/apple-splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
 <link rel="preload" href="fonts/Pretendard-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Pretendard-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=3.6.1">
+<link rel="stylesheet" href="styles.css?v=3.7.0">
 </head>
 <body>
 <div class="app" id="app">
@@ -87,6 +87,18 @@
   <div class="subbody" id="subBody"></div>
 </section>
 
+<!-- 악보 크게 보기 (전체화면 뷰어 · v3.7) -->
+<section class="viewer" id="sheetViewer" hidden aria-label="악보 크게 보기">
+  <header class="viewer-head">
+    <button class="icon-btn" type="button" data-act="viewer-close" aria-label="악보 닫기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="viewer-t"><b id="viewerTitle">악보</b><span id="viewerMeta"></span></div>
+    <button class="btn ghost sm" type="button" id="viewerZoom" data-act="viewer-zoom">확대</button>
+  </header>
+  <div class="viewer-body" id="viewerBody"></div>
+</section>
+
 <!-- 콘티 연속재생 플레이어 (전체 화면) -->
 <section class="player" id="player" hidden aria-label="콘티 연속재생 플레이어">
   <header class="player-head">
@@ -121,9 +133,9 @@
 
 <script src="supabase-config.js" defer></script>
 <script src="vendor/supabase.js" defer></script>
-<script src="cloud.js?v=3.6.1" defer></script>
-<script src="sheets.js?v=3.6.1" defer></script>
-<script src="app.js?v=3.6.1" defer></script>
-<script src="practice.js?v=3.6.1" defer></script>
+<script src="cloud.js?v=3.7.0" defer></script>
+<script src="sheets.js?v=3.7.0" defer></script>
+<script src="app.js?v=3.7.0" defer></script>
+<script src="practice.js?v=3.7.0" defer></script>
 </body>
 </html>
