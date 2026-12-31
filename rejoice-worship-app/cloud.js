@@ -11,7 +11,9 @@
    v4.1: updateSongKey(전조한 키를 conti_songs.song_key에 저장 — exec만 · 실시간 반영)
    v4.2: 가입 승인(profiles.approval_status · pending/approved/rejected · is_approved RLS · set_user_approval RPC · 승인 전 데이터 로드/구독 차단)
          회계 탭 — finance_settings(연 예산) · budget_items.receipt_path + 비공개 Storage 버킷 receipts(서명 URL 3600s · exec만) · 영수증 업로드/삭제
-         practice_checks 호출 제거 */
+         practice_checks 호출 제거
+   v4.3.10: 회비 입금 계좌 — 전용 테이블 dues_account_info (SELECT is_approved() · CUD is_exec())
+         finance_settings(임원 전용 웹훅 URL)와 분리 · 공개 JS에 계좌번호를 쓰지 않는다 · loadDuesAccount/setDuesAccount */
 (function () {
   'use strict';
 
@@ -51,7 +53,8 @@
     events: [],            /* calendar_events (v3.5): member는 scope='member'만 · exec는 member+exec 전부 */
     sheets: [],            /* sheet_music (v3.7): 악보 자료실 — 로그인한 팀원 전원 열람 */
     dues: { members: [], checks: [] },   /* v4.0: dues_members + dues_checks (실제 임원만) */
-    myDues: { loaded: false, matched: false, months: ['', '', '', '', '', '', '', '', '', '', '', ''], paid_count: 0 } /* v4.0: get_my_dues() 본인 것만 */
+    myDues: { loaded: false, matched: false, months: ['', '', '', '', '', '', '', '', '', '', '', ''], paid_count: 0 }, /* v4.0: get_my_dues() 본인 것만 */
+    duesAccount: { loaded: false, bank: '', account_number: '', holder: '', note: '', updated_at: null }   /* v4.3.10: dues_account_info (승인 팀원 SELECT · 임원 CUD) */
   };
 
   /* v3.7: 비공개 버킷 sheet-music 서명 URL 캐시 (path -> { url, exp }) — 1시간 유효 · 만료 10분 전 재발급 */
@@ -348,6 +351,7 @@
     D.notices = []; D.events = []; D.sheets = [];
     D.dues = { members: [], checks: [] };
     D.myDues = { loaded: false, matched: false, months: ['', '', '', '', '', '', '', '', '', '', '', ''], paid_count: 0 };
+    D.duesAccount = { loaded: false, bank: '', account_number: '', holder: '', note: '', updated_at: null };
     D.pushSubs = [];
     sheetUrlMap = {}; receiptUrlMap = {};
   }
@@ -442,6 +446,7 @@
         loadPrayers(S.prayerMonth || currentMonth()),
         loadDues(),
         loadMyDues(),
+        loadDuesAccount(),
         loadMyPush()
       ]);
       S.lastSyncAt = Date.now();
@@ -1275,6 +1280,57 @@
     return true;
   }
 
+  /* ── v4.3.10: 회비 입금 계좌 (dues_account_info · SELECT is_approved() · CUD is_exec()) ──
+     finance_settings(임원 전용 웹훅 URL)와 분리된 전용 테이블 · 공개 JS에 계좌번호를 두지 않는다. */
+  function blankDuesAccount() { return { loaded: false, bank: '', account_number: '', holder: '', note: '', updated_at: null }; }
+  function normDuesAccount(r) {
+    return {
+      loaded: true,
+      bank: String((r && r.bank) || '').trim(),
+      account_number: String((r && r.account_number) || '').trim(),
+      holder: String((r && r.holder) || '').trim(),
+      note: String((r && r.note) || '').trim(),
+      updated_at: (r && r.updated_at) || null
+    };
+  }
+  async function loadDuesAccount() {
+    if (!client || !S.user) { D.duesAccount = blankDuesAccount(); return; }
+    try {
+      var r = await client.from('dues_account_info').select('bank,account_number,holder,note,updated_at').eq('id', 1).maybeSingle();
+      if (r.error) throw r.error;
+      D.duesAccount = normDuesAccount(r.data || null);
+    } catch (e) {
+      if (!D.duesAccount || !D.duesAccount.loaded) D.duesAccount = blankDuesAccount();
+      D.duesAccount.error = (e && e.message) ? e.message : String(e);
+    }
+  }
+  async function setDuesAccount(info) {
+    if (!client || !S.user) { setErr('로그인 후 이용할 수 있어요'); return false; }
+    if (!isExec()) { setErr('계좌 수정은 팀장·임원만 할 수 있어요'); return false; }
+    var bank = String((info && info.bank) || '').trim();
+    var num = String((info && info.account_number) || '').trim();
+    var holder = String((info && info.holder) || '').trim();
+    var note = String((info && info.note) || '').trim();
+    if (!bank) { setErr('은행 이름을 넣어 주세요'); return false; }
+    if (bank.length > 30) { setErr('은행 이름은 30자까지 넣을 수 있어요'); return false; }
+    if (!num || !/\d/.test(num)) { setErr('계좌번호를 숫자로 넣어 주세요'); return false; }
+    if (num.length > 40) { setErr('계좌번호가 너무 길어요'); return false; }
+    if (holder.length > 30 || note.length > 60) { setErr('예금주·안내 문구가 너무 길어요'); return false; }
+    var now = new Date().toISOString();
+    var r = await client.from('dues_account_info').upsert({ id: 1, bank: bank, account_number: num, holder: holder, note: note, updated_at: now, updated_by: S.user.id }, { onConflict: 'id' });
+    if (r.error) {
+      var m = (r.error && r.error.message) ? r.error.message : String(r.error);
+      if ((r.error && (r.error.code === '42501' || r.error.code === 'PGRST301')) || /row-level security|permission denied/i.test(m)) setErr('계좌 수정은 팀장·임원만 할 수 있어요');
+      else if (/Failed to fetch|NetworkError/i.test(m)) setErr('인터넷 연결을 확인해 주세요');
+      else setErr('계좌를 저장하지 못했어요: ' + m);
+      return false;
+    }
+    D.duesAccount = { loaded: true, bank: bank, account_number: num, holder: holder, note: note, updated_at: now };
+    notify();
+    try { await refresh(true); } catch (e) {}
+    return true;
+  }
+
   /* ── 기도제목 (prayer_requests / prayer_amens / prayer_exec_notes) ── */
   async function savePrayer(month, body) {
     if (!S.user) return false;
@@ -1439,7 +1495,7 @@
        Realtime 구독에 함께 넣으면 그 채널의 이벤트 전체가 끊긴다 → 이 셋은 실시간 구독에서 제외하고
        로그인·새로고침·동작 시마다 조회한다. */
     var tables = ['worship_contis', 'conti_songs', 'conti_comments',
-      'prayer_requests', 'prayer_amens', 'prayer_exec_notes', 'team_notices', 'sheet_music'];
+      'prayer_requests', 'prayer_amens', 'prayer_exec_notes', 'team_notices', 'sheet_music', 'dues_account_info'];
     var ch = client.channel('rejoice-v3');
     channel = ch;
     tables.forEach(function (t) {
@@ -1649,6 +1705,7 @@
     setFinanceHook: setFinanceHook, financeHooks: financeHooks,
     uploadReceipt: uploadReceipt, deleteReceipt: deleteReceipt, receiptUrl: receiptUrl, prepareReceiptUrl: prepareReceiptUrl,
     loadDues: loadDues, loadMyDues: loadMyDues, setDuesCheck: setDuesCheck, setDuesBulk: setDuesBulk,
+    loadDuesAccount: loadDuesAccount, setDuesAccount: setDuesAccount,
     loadMyPush: loadMyPush, savePushSubscription: savePushSubscription, updatePushPrefs: updatePushPrefs,
     deletePushSubscription: deletePushSubscription, sendTestPush: sendTestPush, reconnectRealtime: reconnectRealtime,
     loadPrayers: loadPrayers, savePrayer: savePrayer, deletePrayer: deletePrayer,

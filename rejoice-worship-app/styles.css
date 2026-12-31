@@ -2418,3 +2418,32 @@ html.player-open .cs-subtabs{display:none;}
    v4.3.9 · 운영/더보기 정리 — CSS 변경 없음
    — 「악보 자료실」 섹션 · 팀원 「일정 한눈에 보기」 제거는 app.js 렌더에서만 (기존 스타일 그대로)
    ══════════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.10 · 회비 입금 계좌 카드 (딥 네이비 #0A2C59 · 골드 #B59457 · 웜 크림 #FAF6F0)
+   — 팀원 「더보기 → 내 회비」 · 임원 「회계 → 회비 입금」 · 팀원 화면 미리보기 공용
+   ══════════════════════════════════════════════════════════════ */
+.dues-acc{position:relative;border-radius:18px;border:1px solid #E7D9BE;background:linear-gradient(160deg,#FAF6F0 0%,#FBF8F2 62%,#F7EEDD 100%);box-shadow:0 1px 2px rgba(10,44,89,.05),0 8px 22px rgba(10,44,89,.07);padding:15px 16px 14px 19px;overflow:hidden;}
+.dues-acc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,#0A2C59 0%,#0A2C59 46%,#B59457 46%,#B59457 100%);}
+.dues-acc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+.dues-acc-k{font-size:10px;font-weight:800;letter-spacing:.06em;color:#B59457;white-space:nowrap;line-height:1.3;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.dues-acc-k b{font-weight:800;color:#0A2C59;letter-spacing:.01em;}
+.dues-acc-bank{flex:none;display:inline-flex;align-items:center;border-radius:999px;background:#0A2C59;color:#FAF6F0;font-size:11.5px;font-weight:800;padding:4px 10px;line-height:1.35;white-space:nowrap;}
+.dues-acc-num{margin-top:9px;font-size:23px;font-weight:800;letter-spacing:.01em;color:#0A2C59;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.dues-acc-meta{margin-top:6px;font-size:12.5px;font-weight:700;color:#44526A;line-height:1.45;overflow-wrap:anywhere;}
+.dues-acc-acts{display:flex;gap:7px;margin-top:12px;}
+.dues-acc-copy{flex:1 1 0;min-width:0;min-height:44px;border-radius:12px;border:1px solid #0A2C59;background:#0A2C59;color:#FAF6F0;font-family:inherit;font-size:13.5px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;box-shadow:0 2px 8px rgba(10,44,89,.18);}
+.dues-acc-copy.ghost{flex:0 0 auto;background:#fff;color:#0A2C59;border-color:#D9C7A2;box-shadow:none;padding:0 13px;font-weight:700;}
+.dues-acc-copy.done{background:#2F7D57;border-color:#2F7D57;color:#fff;box-shadow:0 2px 8px rgba(47,125,87,.22);}
+.dues-acc-copy.ghost.done{background:#2F7D57;border-color:#2F7D57;color:#fff;}
+.dues-acc-copy:active{transform:translateY(1px);}
+.dues-acc-copy:focus-visible{outline:2px solid #B59457;outline-offset:2px;}
+.dues-acc-wait{background:#FAF6F0;}
+.dues-acc-wait-t{margin-top:7px;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.5;}
+.dues-acc-edit{margin-top:9px;border-color:#E7D9BE;background:#FFFDF9;}
+.dues-acc-edit summary{padding:11px 13px;}
+.dues-acc-edit summary b{color:#0A2C59;}
+.dues-acc-edit .acc-body{border-top-color:#EFE4CE;}
+.dues-acc + .card{margin-top:9px;}
+.dues-acc-edit + .card{margin-top:9px;}
+#duesAccWrap + .card{margin-top:9px;}

@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.9 (v4.3.9: 🧹 운영/더보기 정리 — 「운영」(임원·팀장)과 「더보기」(팀원) 모두에서 「악보 자료실」 섹션·버튼 제거(악보는 콘티 탭 [콘티 목록 | 악보]에서만) · 팀원·팀원 화면 미리보기 「더보기」에서 「일정 한눈에 보기 · 2027 전체 일정 열기」 제거(임원·팀장 「운영」에는 유지 · 홈 월간 달력은 전원 유지) / v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.10 (v4.3.10: 💳 회비 입금 계좌 카드 + 1탭 복사 — 팀원 「더보기 → 내 회비」·임원 「회계 → 회비 입금」·팀원 화면 미리보기에 「회비 입금 계좌」 카드(은행 칩 · 큰 계좌번호 · 예금주·안내 · 「계좌 복사」→ 은행+계좌번호 / 「번호만 복사」→ 계좌번호만 · 2초 「복사됨 ✓」 + 토스트) · 계좌 정보는 공개 JS에 없이 Supabase 전용 테이블 dues_account_info(승인 팀원 SELECT · 임원·팀장 CUD)에서만 로드 · 임원·팀장 「계좌 수정」 접이식 폼(저장 시 DB 반영) / v4.3.9: 🧹 운영/더보기 정리 — 「운영」(임원·팀장)과 「더보기」(팀원) 모두에서 「악보 자료실」 섹션·버튼 제거(악보는 콘티 탭 [콘티 목록 | 악보]에서만) · 팀원·팀원 화면 미리보기 「더보기」에서 「일정 한눈에 보기 · 2027 전체 일정 열기」 제거(임원·팀장 「운영」에는 유지 · 홈 월간 달력은 전원 유지) / v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.9';
+  var APP_VERSION = '4.3.10';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -4308,6 +4308,115 @@
     } catch (e) { return false; }
   }
 
+  /* ── v4.3.10: 회비 입금 계좌 카드 — 계좌번호는 DB(dues_account_info)에서만 읽는다 (공개 JS 하드코딩 0) ──
+     팀원 「더보기 → 내 회비」 · 임원 「회계 → 회비 입금」 · 임원 팀원 화면 미리보기 모두 같은 카드 */
+  function duesAccountData() {
+    var a = (RC() && RC().D && RC().D.duesAccount) || {};
+    return {
+      loaded: !!a.loaded,
+      bank: String(a.bank || '').trim(),
+      account_number: String(a.account_number || '').trim(),
+      holder: String(a.holder || '').trim(),
+      note: String(a.note || '').trim(),
+      updated_at: a.updated_at || null
+    };
+  }
+  function duesAccountCardHtml(opts) {
+    opts = opts || {};
+    var a = duesAccountData();
+    if (!a.loaded && !a.account_number) {
+      return '<div class="dues-acc dues-acc-wait" id="duesAccCard"><div class="dues-acc-k">DUES ACCOUNT · <b>회비 입금 계좌</b></div><div class="dues-acc-wait-t">입금 계좌를 불러오는 중이에요…</div></div>';
+    }
+    if (!a.account_number) {
+      return opts.exec ? '<div class="dues-acc dues-acc-wait" id="duesAccCard"><div class="dues-acc-k">DUES ACCOUNT · <b>회비 입금 계좌</b></div><div class="dues-acc-wait-t">등록된 회비 입금 계좌가 없어요. 아래 「계좌 수정」에서 넣어 주세요.</div></div>' : '';
+    }
+    var meta = [];
+    if (a.holder) meta.push('예금주 ' + esc(a.holder));
+    if (a.note) meta.push(esc(a.note));
+    return '<div class="dues-acc" id="duesAccCard">' +
+      '<div class="dues-acc-top">' +
+        '<div class="dues-acc-k">DUES ACCOUNT · <b>회비 입금 계좌</b></div>' +
+        (a.bank ? '<span class="dues-acc-bank">' + esc(a.bank) + '</span>' : '') +
+      '</div>' +
+      '<div class="dues-acc-num" id="duesAccNum" aria-label="계좌번호 ' + esc(a.account_number) + '">' + esc(a.account_number) + '</div>' +
+      (meta.length ? '<div class="dues-acc-meta" id="duesAccMeta">' + meta.join(' · ') + '</div>' : '') +
+      '<div class="dues-acc-acts">' +
+        '<button class="dues-acc-copy" type="button" data-act="dues-acc-copy" data-label="계좌 복사">계좌 복사</button>' +
+        '<button class="dues-acc-copy ghost" type="button" data-act="dues-acc-num-copy" data-label="번호만 복사" aria-label="계좌번호만 복사">번호만 복사</button>' +
+      '</div>' +
+    '</div>';
+  }
+  function duesAccCopy(el, numberOnly) {
+    var a = duesAccountData();
+    if (!a.account_number) { toast('복사할 계좌번호가 없어요'); return; }
+    var text = numberOnly ? a.account_number : ((a.bank ? a.bank + ' ' : '') + a.account_number);
+    var okMsg = text + ' 복사했어요';
+    var orig = (el && el.dataset && el.dataset.label) ? el.dataset.label : (el ? el.textContent : '');
+    function done() {
+      toast(okMsg);
+      if (!el) return;
+      el.textContent = '복사됨 ✓';
+      el.classList.add('done');
+      if (el._copyTimer) clearTimeout(el._copyTimer);
+      el._copyTimer = setTimeout(function () {
+        el.textContent = orig;
+        el.classList.remove('done');
+      }, 2000);
+    }
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) done(); else toast('복사가 안 됐어요 — 계좌번호를 길게 눌러 복사해 주세요');
+      } catch (e) { toast('복사가 안 됐어요 — 계좌번호를 길게 눌러 복사해 주세요'); }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
+  }
+  function duesAccEditHtml() {
+    if (!isExec()) return '';
+    var a = duesAccountData();
+    return '<details class="acc dues-acc-edit" id="duesAccEdit">' +
+      '<summary><span><b>계좌 수정</b><em>팀장·임원 전용 · 저장하면 팀원 화면에 바로 반영돼요</em></span><i></i></summary>' +
+      '<div class="acc-body">' +
+        '<div class="two-col fin-2col">' +
+          '<div><label class="field-lbl" for="duesAccBank">은행</label><input class="sheet-inp" id="duesAccBank" type="text" maxlength="30" placeholder="예: 토스뱅크" value="' + esc(a.bank) + '"></div>' +
+          '<div><label class="field-lbl" for="duesAccHolder">예금주</label><input class="sheet-inp" id="duesAccHolder" type="text" maxlength="30" placeholder="예금주 이름" value="' + esc(a.holder) + '"></div>' +
+        '</div>' +
+        '<label class="field-lbl" for="duesAccNumber">계좌번호</label>' +
+        '<input class="sheet-inp" id="duesAccNumber" type="text" inputmode="numeric" maxlength="40" autocomplete="off" spellcheck="false" placeholder="계좌번호" value="' + esc(a.account_number) + '">' +
+        '<label class="field-lbl" for="duesAccNote">안내 문구 (선택)</label>' +
+        '<input class="sheet-inp" id="duesAccNote" type="text" maxlength="60" placeholder="예: 월 5,000원" value="' + esc(a.note) + '">' +
+        '<div class="tiny muted" style="margin-top:7px;line-height:1.5">계좌 정보는 로그인한 승인 팀원만 조회할 수 있는 전용 DB에 저장되고, 공개 앱 코드에는 들어가지 않아요.</div>' +
+        '<div class="sheet-acts"><button class="btn ghost" type="button" data-act="dues-acc-cancel">닫기</button><button class="btn gold" type="button" data-act="dues-acc-save" id="duesAccSave">계좌 저장</button></div>' +
+      '</div>' +
+    '</details>';
+  }
+  function saveDuesAccountForm() {
+    if (!cloudOn() || !isExec() || !RC().setDuesAccount) { toast('계좌 수정은 팀장·임원 로그인 후 할 수 있어요'); return; }
+    var bank = String((document.getElementById('duesAccBank') || {}).value || '').trim();
+    var num = String((document.getElementById('duesAccNumber') || {}).value || '').trim();
+    var holder = String((document.getElementById('duesAccHolder') || {}).value || '').trim();
+    var note = String((document.getElementById('duesAccNote') || {}).value || '').trim();
+    if (!bank) { toast('은행 이름을 넣어 주세요'); return; }
+    if (!num || !/\d/.test(num)) { toast('계좌번호를 숫자로 넣어 주세요'); return; }
+    var btn = document.getElementById('duesAccSave');
+    if (btn) btn.disabled = true;
+    RC().setDuesAccount({ bank: bank, account_number: num, holder: holder, note: note }).then(function (ok) {
+      if (ok) {
+        toast('회비 입금 계좌를 저장했어요');
+        renderFinance(); renderOps();
+      } else {
+        cloudErr();
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
   /* 팀장·임원 화면 — 회계 → 회비 입금 현황 (v4.3: 기본 접힘 = 월 칩 + 요약 숫자만 · 탭하면 21명 명단·시트 연동 펼침) */
   function duesExecHtml() {
     var ms = duesMembers();
@@ -4782,6 +4891,7 @@
         '<div class="card" id="budgetBox">' + finBudgetCardHtml() + '</div>' +
       '</div>' +
       '<div class="sec"><div class="sh"><div><div class="sh-k">DUES · 회비 입금</div><div class="sh-t">회비 입금 현황 · 시트 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
+        '<div id="duesAccWrap">' + duesAccountCardHtml({ exec: true }) + duesAccEditHtml() + '</div>' +
         '<div class="card" id="duesBox">' + duesExecHtml() + '</div>' +
       '</div>' +
     '</div>';
@@ -5072,6 +5182,7 @@
     /* v4.0: 팀원 화면 — 내 회비 납부 현황 (본인 12개월만 · 다른 팀원 이름·전체 현황·시트 URL·업로드 버튼 0건) */
     var duesMemberSec = (ll && cloudOn() && !isE) ? '<div class="sec">' +
       '<div class="sh"><div><div class="sh-k">MY · 회비</div><div class="sh-t">내 회비 납부 현황</div></div><div class="sh-r">본인 것만</div></div>' +
+      duesAccountCardHtml({ member: true }) +
       '<div class="card" id="myDuesBox">' + duesMyHtml() + '</div>' +
     '</div>' : '';
 
@@ -5784,6 +5895,11 @@
         break;
       }
       case 'dues-pull': duesPullFromSheet(); break;
+      /* ── v4.3.10 회비 입금 계좌 — 1탭 복사 · 임원 계좌 수정 ── */
+      case 'dues-acc-copy': duesAccCopy(el, false); break;
+      case 'dues-acc-num-copy': duesAccCopy(el, true); break;
+      case 'dues-acc-save': saveDuesAccountForm(); break;
+      case 'dues-acc-cancel': { var daDet = document.getElementById('duesAccEdit'); if (daDet) daDet.removeAttribute('open'); break; }
 
       /* ── 역할 · 내 정보 ── */
       case 'role-toggle': {
