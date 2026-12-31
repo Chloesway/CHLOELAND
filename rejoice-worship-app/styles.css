@@ -2413,3 +2413,8 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 .cs-lh-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
 .cs-lh-count{flex:none;font-size:11.5px;font-weight:800;color:#0A2C59;background:#F4ECD9;border:1px solid #E4D3AE;border-radius:999px;padding:3px 9px;white-space:nowrap;line-height:1.4;}
 html.player-open .cs-subtabs{display:none;}
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.9 · 운영/더보기 정리 — CSS 변경 없음
+   — 「악보 자료실」 섹션 · 팀원 「일정 한눈에 보기」 제거는 app.js 렌더에서만 (기존 스타일 그대로)
+   ══════════════════════════════════════════════════════════════ */

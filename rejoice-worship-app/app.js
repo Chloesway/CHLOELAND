@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.8 (v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.9 (v4.3.9: 🧹 운영/더보기 정리 — 「운영」(임원·팀장)과 「더보기」(팀원) 모두에서 「악보 자료실」 섹션·버튼 제거(악보는 콘티 탭 [콘티 목록 | 악보]에서만) · 팀원·팀원 화면 미리보기 「더보기」에서 「일정 한눈에 보기 · 2027 전체 일정 열기」 제거(임원·팀장 「운영」에는 유지 · 홈 월간 달력은 전원 유지) / v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.8';
+  var APP_VERSION = '4.3.9';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -1756,7 +1756,7 @@
       '<textarea id="sgMent" rows="2" placeholder="곡 전 멘트, 기도 제목, 전달 사항" maxlength="300">' + esc(song.ment || '') + '</textarea>' +
       '<label class="field-lbl" for="sgSheet">악보 연결 · 악보 자료실</label>' +
       '<select class="sheet-inp" id="sgSheet">' + sheetOpts + '</select>' +
-      (sheetRows.length ? '' : '<p class="tiny muted" style="margin:6px 2px 0">악보 자료실에 악보가 아직 없어요 — 운영 → 악보 자료실에서 먼저 올려 주세요.</p>') +
+      (sheetRows.length ? '' : '<p class="tiny muted" style="margin:6px 2px 0">악보가 아직 없어요 — 콘티 탭 → 악보에서 먼저 올려 주세요.</p>') +
       '<div class="sheet-acts" style="margin-top:12px">' +
         (isNew ? '' : '<button class="btn ghost" type="button" id="sgDel">삭제</button>') +
         '<button class="btn ghost" type="button" data-sheet="cancel" id="sgCancel">취소</button>' +
@@ -3377,7 +3377,7 @@
     return '<div class="pad" style="padding-top:14px">' + libraryContentHtml(false) + '</div>';
   }
 
-  /* v4.3.8: 운영/더보기 「악보 자료실 열기」 → 콘티 탭의 「악보」 서브탭으로 이동 (기존 subpage 자료실 대신) */
+  /* v4.3.8: 콘티 탭의 「악보」 서브탭으로 이동 (기존 subpage 자료실 대신) · v4.3.9: 운영/더보기 버튼은 제거하고 ?tab=library 딥링크에서만 호출 */
   function openLibrary() {
     if (UI.tab !== 'conti') setTab('conti');
     UI.contiView = 'list';
@@ -5056,15 +5056,13 @@
 
     var sheetUrl = LS.settings.sheetUrl || '';
 
-    var scheduleSec = '<div class="sec">' +
+    /* v4.3.9: 「일정 한눈에 보기 · 2027 전체 일정 열기」는 임원·팀장(미리보기 OFF) 「운영」에만 — 팀원 · 팀원 화면 미리보기 「더보기」에선 숨김 (홈 월간 달력은 전원 유지) */
+    var scheduleSec = isE ? '<div class="sec">' +
       '<div class="sh"><div><div class="sh-k">CALENDAR · 2027</div><div class="sh-t">일정 한눈에 보기</div></div></div>' +
       '<button class="btn ghost block" type="button" data-act="open-schedule">' + ICON.calendar + '2027 전체 일정 열기</button>' +
-    '</div>';
+    '</div>' : '';
 
-    var librarySec = '<div class="sec">' +
-      '<div class="sh"><div><div class="sh-k">LIBRARY · 자료실</div><div class="sh-t">악보 자료실</div></div><div class="sh-r">악보만</div></div>' +
-      '<button class="btn ghost block" type="button" data-act="open-library">' + ICON.book + '악보 자료실 열기</button>' +
-    '</div>';
+    /* v4.3.9: 「악보 자료실」 섹션 제거 — 악보는 콘티 탭 [콘티 목록 | 악보]에서만 */
 
     var profileSec = (ll && cloudOn()) ? '<div class="sec">' +
       '<div class="sh"><div><div class="sh-k">MY · 내 정보</div><div class="sh-t">내 표시 이름 · 파트</div></div></div>' +
@@ -5151,7 +5149,7 @@
 
     var pushSec = pushCardHtml();
     document.getElementById('tab-ops').innerHTML = '<div class="pad">' +
-      approvalSec + previewSec + guestSec + pushSec + scheduleSec + librarySec + profileSec + duesMemberSec + execSecs + installSec + aboutSec +
+      approvalSec + previewSec + guestSec + pushSec + scheduleSec + profileSec + duesMemberSec + execSecs + installSec + aboutSec +
       '</div>';
   }
 
