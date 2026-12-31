@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.3.7
+# REJOICE 찬양팀 2027 — v4.3.8
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -6,11 +6,23 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 - 백엔드: **Supabase 독립 프로젝트 `rejoice-worship-2027`** (리전 ap-northeast-2 서울)
   - `https://iijdikrizrzmizjgrfio.supabase.co`
   - 프런트엔드에는 **Publishable(anon) 키만** 기록(`supabase-config.js`). service_role/secret 키는 어디에도 없음.
-- 구성: 하단 탭 **홈 · 콘티 · 연습실 · 기도 · 회계 · 운영** (팀장·임원 6탭 · 팀원·게스트는 5탭 `회계` 숨김 · 악보 자료실은 운영 메뉴에서 진입)
+- 구성: 하단 탭 **홈 · 콘티 · 연습실 · 기도 · 회계 · 운영** (팀장·임원 6탭 · 팀원·게스트는 5탭 `회계` 숨김 · **악보 자료실은 `콘티` 탭 상단 전환 탭 `[콘티 목록 | 악보]`** · 운영/더보기 「악보 자료실 열기」도 콘티 → 악보로 연결)
   - **홈**: ① *(게스트만)* 로그인 안내 1줄 ② **다음 일정(D-DAY) 카드** ③ **월간 인터랙티브 달력 + 선택 날짜 상세 패널**(일정 · 그날 찬양팀 순서 · 🎂 생일) ④ **실시간 팀 공지 · 확인 체크**.
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3.8 변경 (📑 콘티 탭 상단 전환 탭 `[콘티 목록 | 악보]` — 악보 자료실을 콘티 탭 안으로)
+- **요청**: 「악보있는곳을 콘티 탭에 넣을까?」 → 선택 카드에서 **`📑 상단 전환 탭 [콘티 목록 | 악보]`** 확정
+- **`콘티` 탭 목록 화면 상단(제목 영역 바로 아래, 검색창 위)** 에 세그먼트 전환 탭 `#contiSubtabs` — **`콘티 목록` | `악보`**
+  - 테마: **딥 네이비 `#0A2C59` · 골드 `#B59457` · 웜 크림 `#FAF6F0`** (트랙 `#F3ECDF`·테두리 `#E7DCC8`·활성 탭 네이비 + 골드 밑단선 + 크림 글자) — 기존 `임원 달력 | 팀원 달력` 스위치와 나란히 어울리는 디자인
+  - **기본 선택 = `콘티 목록`** (기존 목록·연도/날짜 드로어·검색창·`+ 새 콘티 만들기`·`카톡으로 등록` 그대로) · 다른 탭에 갔다 오면 다시 `콘티 목록`부터
+  - **`악보`** 를 누르면 제목이 `악보 자료실`(+ `악보 79개` 배지)로 바뀌고 **기존 악보 자료실 화면이 인라인으로** 표시 — 검색창(`#sheetSearch`) · 같은 곡 묶음 79행→60카드 · 버전 탭 뷰어 · 전체화면 확대 · `📥 저장` 다운로드 · 팀장·임원 전용 `+ 악보 올리기`/삭제
+  - **콘티 상세 화면**에서는 전환 탭이 DOM에 없음 · **연속재생(플레이어)** 중에는 `html.player-open .cs-subtabs{display:none}` 으로 숨김 → 목록으로 돌아오면 다시 표시
+  - **운영 / 더보기 → `악보 자료실 열기`** 버튼은 그대로 두고, 누르면 `콘티` 탭의 **`악보`** 서브탭으로 바로 이동(옛 `#subpage` 자료실 대신 · 설명서·구습관 호환 · `?tab=library` 딥링크도 동일)
+- **버전/캐시**: `APP_VERSION = '4.3.8'` · `?v=4.3.8` · `sw.js CACHE = 'rejoice-v4.3.8'` · `version.json` — v4.3.7 iOS 상단 `apple-mobile-web-app-status-bar-style="black"` · `.topbar padding-top:calc(var(--safe-t) + 12px)` 유지
+- DB 스키마·데이터 변경 없음 (`sheet_music` 79행 그대로 · 프런트 그룹핑만) · `index.html`·`styles.css`·`app.js`·`sw.js`·`version.json`·`README.md`
+- 검증: `verify_v438_live.py` (실배포 HTTP 200 · 임원/팀원 390×844 · 320×568 · 전환·검색·드로어·뷰어·확대·저장·상세/재생 숨김 · 겹침 0 · 콘솔 에러 0 · `shots/live438_conti_sheet_tabs.png`)
 
 ## v4.3.7 변경 (🎨 iOS 26/27 홈 화면 앱 상단 로고·2027·팀장 배지 윗부분 흐림 완전 수정)
 - **증상 (아이폰 실기기 IMG_5586)**: 상단 `Rejoice` 로고·`2027`·`팀장` 배지의 **윗부분(상단 ~20px)**에만 가우시안 블러가 걸리고 바로 아래 `WORSHIP TEAM`·`이승연`은 선명
@@ -332,7 +344,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 
 - 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` / `is_approved()` · `guard_profile_role` 트리거 — 승인 상태 변경은 팀장만).
 - Realtime(웹소켓): 콘티·곡·연습 체크·의견·기도제목·함께 기도·팀 공지 + **달력 일정(전용 채널)**.
-- Service Worker 캐시: `rejoice-v4.3.7` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
+- Service Worker 캐시: `rejoice-v4.3.8` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
 
 ## Supabase 스키마 (요약)
 `profiles`(+`approval_status`·`email` v4.2) · `worship_contis` · `conti_songs` · `practice_checks`(보존, 프런트 호출 없음) · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items`(+`receipt_path` v4.2) · `finance_settings`(v4.2 · 연 예산 싱글턴) · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개) · **`dues_members` · `dues_checks`(v4.0)** + `get_my_dues()` · **Storage 버킷 `receipts`(v4.2 · 비공개 · 영수증)** + `set_user_approval()` · `is_approved()`

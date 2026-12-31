@@ -1,5 +1,5 @@
-/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache + Web Push) v4.3.7 */
-const CACHE = 'rejoice-v4.3.7';
+/* REJOICE 찬양팀 2027 — Service Worker (app shell offline cache + Web Push) v4.3.8 */
+const CACHE = 'rejoice-v4.3.8';
 const ASSETS = [
   './',
   './index.html',

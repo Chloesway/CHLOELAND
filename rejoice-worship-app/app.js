@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.7 (v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.8 (v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.7';
+  var APP_VERSION = '4.3.8';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -209,7 +209,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', contiYear: '', contiDrawer: false, contiDrawerYm: null, rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '', finHookOpen: false,
+    contiView: 'list', contiSub: 'list', contiQ: '', contiMonth: '', contiDay: '', contiYear: '', contiDrawer: false, contiDrawerYm: null, rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '', finHookOpen: false,
     schedTab: 'all', schedCalOpen: false };
   var deferredPrompt = null;
   var swReg = null;
@@ -1337,9 +1337,16 @@
     }
     UI.contiView = 'list';
     var isE = isExec();
-    host.innerHTML = '<div class="cs-page cs-list">' +
-      '<header class="cs-list-head"><h1>콘티 목록</h1><p>예배 순서를 정리하고 팀과 함께 준비하세요.</p></header>' +
-      '<div class="cs-list-top">' +
+    var sub = (UI.contiSub === 'sheet') ? 'sheet' : 'list';
+    UI.contiSub = sub;
+    var headHtml = sub === 'sheet'
+      ? '<header class="cs-list-head cs-list-head-sheet"><div class="cs-lh-row"><h1 id="contiHeadTitle">악보 자료실</h1><span class="cs-lh-count" id="contiSheetCount">악보 ' + ((RC().sheets ? RC().sheets().length : 0)) + '개</span></div><p>예배에 쓰는 악보만 모아 뒀어요. 같은 곡은 한 카드로 묶여 있어요.</p></header>'
+      : '<header class="cs-list-head"><h1 id="contiHeadTitle">콘티 목록</h1><p>예배 순서를 정리하고 팀과 함께 준비하세요.</p></header>';
+    var paneHtml;
+    if (sub === 'sheet') {
+      paneHtml = '<div class="cs-sheet-pane" id="contiSheetPane" role="tabpanel" aria-label="악보 자료실">' + libraryContentHtml(true) + '</div>';
+    } else {
+      paneHtml = '<div class="cs-list-top" id="contiListTop">' +
         '<div class="cs-search-wrap" id="contiSearchWrap">' +
           '<div class="cs-search cs-search-list">' + ICON.search +
             '<input id="contiSearch" type="search" placeholder="콘티 제목 · 예배 이름 · 설명 검색" maxlength="40" value="' + esc(UI.contiQ || '') + '" enterkeyhint="search" autocomplete="off">' +
@@ -1356,7 +1363,20 @@
           : '') +
       '</div>' +
       '<div class="cs-list-meta" id="contiMeta">' + contiMetaHtml() + '</div>' +
-      '<div class="conti-list" id="contiList">' + contiListHtml() + '</div>' +
+      '<div class="conti-list" id="contiList">' + contiListHtml() + '</div>';
+    }
+    host.innerHTML = '<div class="cs-page cs-list" data-conti-sub="' + sub + '">' +
+      headHtml +
+      contiSubTabsHtml(sub) +
+      paneHtml +
+    '</div>';
+  }
+
+  /* ── v4.3.8: 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 딥 네이비 · 골드 · 웜 크림 ── */
+  function contiSubTabsHtml(sub) {
+    return '<div class="cs-subtabs" id="contiSubtabs" role="tablist" aria-label="콘티 화면 전환">' +
+      '<button type="button" role="tab" id="contiSubList" class="cs-subtab' + (sub === 'list' ? ' on' : '') + '" data-act="conti-sub" data-csub="list" aria-selected="' + (sub === 'list' ? 'true' : 'false') + '">' + ICON.list + '<span>콘티 목록</span></button>' +
+      '<button type="button" role="tab" id="contiSubSheet" class="cs-subtab' + (sub === 'sheet' ? ' on' : '') + '" data-act="conti-sub" data-csub="sheet" aria-selected="' + (sub === 'sheet' ? 'true' : 'false') + '">' + ICON.book + '<span>악보</span></button>' +
     '</div>';
   }
 
@@ -3335,6 +3355,18 @@
     }
     return groups.map(sheetCardHtml).join('');
   }
+  /* 악보 자료실 본문 — subpage(기존) 와 v4.3.8 콘티 탭 「악보」 서브탭 인라인에서 같이 쓴다 */
+  function libraryContentHtml(inline) {
+    var c = RC();
+    if (c.resolveSheetUrls) c.resolveSheetUrls();
+    var all = c.sheets();
+    var isE = isExec();
+    return (inline ? '' : '<div class="sh" style="margin-top:4px"><div><div class="sh-k">SHEET MUSIC · 자료실</div><div class="sh-t">악보 자료실</div></div><div class="sh-r">악보 ' + all.length + '개</div></div>') +
+      (inline ? '' : '<p class="lead">예배에 쓰는 <b>악보만</b> 모아 둔 자료실이에요. 같은 곡은 한 카드로 묶여 있고, 누르면 모든 키·쪽을 한 번에 보며 <b>📥 저장</b>으로 내려받을 수 있어요.</p>') +
+      '<div class="sch-search cs-sheet-search"><input id="sheetSearch" type="search" placeholder="곡명 · Key 검색" maxlength="40" value="' + esc(UI.sheetQ || '') + '" enterkeyhint="search" autocomplete="off"></div>' +
+      (isE ? '<button class="btn gold block" type="button" data-act="sheet-add" style="margin-top:10px">+ 악보 올리기</button>' : '<div class="tiny muted" style="margin-top:10px">악보 업로드 · 삭제는 팀장·임원만 할 수 있어요</div>') +
+      '<div class="sheet-list" id="sheetList" style="margin-top:12px">' + sheetListHtml() + '</div>';
+  }
   function libraryHtml() {
     if (!loggedIn()) {
       return '<div class="pad" style="padding-top:14px">' + loginNoticeHtml('로그인하면 악보 자료실이 열려요', '팀 악보(이미지 · PDF)는 로그인한 팀원만 볼 수 있어요.<br>팀장·임원은 악보를 올리고 지울 수 있어요.') + '</div>';
@@ -3342,27 +3374,22 @@
     if (!cloudOn()) {
       return '<div class="pad" style="padding-top:14px"><div class="card" style="padding:16px"><span class="small muted">악보 자료실을 불러오는 중…</span></div></div>';
     }
-    var c = RC();
-    if (c.resolveSheetUrls) c.resolveSheetUrls();
-    var all = c.sheets();
-    var isE = isExec();
-    return '<div class="pad" style="padding-top:14px">' +
-      '<div class="sh" style="margin-top:4px"><div><div class="sh-k">SHEET MUSIC · 자료실</div><div class="sh-t">악보 자료실</div></div><div class="sh-r">악보 ' + all.length + '개</div></div>' +
-      '<p class="lead">예배에 쓰는 <b>악보만</b> 모아 둔 자료실이에요. 같은 곡은 한 카드로 묶여 있고, 누르면 모든 키·쪽을 한 번에 보며 <b>📥 저장</b>으로 내려받을 수 있어요.</p>' +
-      '<div class="sch-search"><input id="sheetSearch" type="search" placeholder="곡명 · Key 검색" maxlength="40" value="' + esc(UI.sheetQ || '') + '" enterkeyhint="search" autocomplete="off"></div>' +
-      (isE ? '<button class="btn gold block" type="button" data-act="sheet-add" style="margin-top:10px">+ 악보 올리기</button>' : '<div class="tiny muted" style="margin-top:10px">악보 업로드 · 삭제는 팀장·임원만 할 수 있어요</div>') +
-      '<div class="sheet-list" id="sheetList" style="margin-top:12px">' + sheetListHtml() + '</div>' +
-    '</div>';
+    return '<div class="pad" style="padding-top:14px">' + libraryContentHtml(false) + '</div>';
   }
 
+  /* v4.3.8: 운영/더보기 「악보 자료실 열기」 → 콘티 탭의 「악보」 서브탭으로 이동 (기존 subpage 자료실 대신) */
   function openLibrary() {
-    document.getElementById('subTitle').textContent = '악보 자료실';
-    document.getElementById('subRight').textContent = (loggedIn() && cloudOn()) ? ('악보 ' + RC().sheets().length + '개') : '악보 전용';
-    document.getElementById('subpage').hidden = false;
-    document.getElementById('subBody').innerHTML = libraryHtml();
-    document.getElementById('subpage').scrollTop = 0;
-    UI.subPage = 'library';
-    if (cloudOn() && RC().resolveSheetUrls) RC().resolveSheetUrls();
+    if (UI.tab !== 'conti') setTab('conti');
+    UI.contiView = 'list';
+    UI.contiSub = 'sheet';
+    UI.contiDrawer = false; UI.contiDrawerYm = null;
+    renderConti();
+    window.scrollTo(0, 0);
+  }
+  /* 악보 목록이 바뀔 때(올리기·삭제) — 콘티 탭 인라인 악보 서브탭도 다시 그림 */
+  function refreshSheetViews() {
+    renderLibrary();
+    if (UI.tab === 'conti' && UI.contiView === 'list' && UI.contiSub === 'sheet') renderConti();
   }
   function renderLibrary() {
     var sub = document.getElementById('subpage');
@@ -3662,7 +3689,7 @@
           RC().uploadSheet(picked, meta).then(function (row) {
             if (!row) { goBtn.disabled = false; goBtn.textContent = '올리기'; cloudErr(); return; }
             closeSheet(); cloudErr(); toast('악보를 올렸어요 — 팀원 화면에도 바로 보여요');
-            renderLibrary();
+            refreshSheetViews();
           });
         } else {
           meta.file_url = body.querySelector('#shUrl').value.trim();
@@ -3671,7 +3698,7 @@
           RC().addSheetLink(meta).then(function (row) {
             if (!row) { goBtn.disabled = false; goBtn.textContent = '올리기'; cloudErr(); return; }
             closeSheet(); cloudErr(); toast('악보 링크를 올렸어요');
-            renderLibrary();
+            refreshSheetViews();
           });
         }
       });
@@ -5246,7 +5273,7 @@
     if (name === 'finance' && !isExec()) name = 'home';
     if (gateStatus()) { renderApprovalGate(); return; }
     if (UI.tab === 'practice' && name !== 'practice' && window.RejoicePractice) window.RejoicePractice.destroy();
-    if (name === 'conti' && UI.tab !== 'conti') { UI.contiView = 'list'; UI.contiDrawer = false; UI.contiDrawerYm = null; }
+    if (name === 'conti' && UI.tab !== 'conti') { UI.contiView = 'list'; UI.contiSub = 'list'; UI.contiDrawer = false; UI.contiDrawerYm = null; }
     UI.tab = name;
     syncTabbar();
     var appEl = document.getElementById('app');
@@ -5987,6 +6014,16 @@
       case 'quick-share': copyText(SHARE_TEXT, '단톡 공유 문구를 복사했어요'); break;
 
       /* ── conti date / tools ── */
+      case 'conti-sub': {
+        /* v4.3.8: 상단 전환 탭 [콘티 목록 | 악보] */
+        var csSub = el.dataset.csub === 'sheet' ? 'sheet' : 'list';
+        UI.contiView = 'list';
+        UI.contiSub = csSub;
+        UI.contiDrawer = false; UI.contiDrawerYm = null;
+        renderConti();
+        window.scrollTo(0, 0);
+        break;
+      }
       case 'conti-open': {
         var coD = el.dataset.date;
         if (!coD) break;
@@ -6732,6 +6769,7 @@
       var d = q.get('date');
       if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) UI.contiDate = d;
       var t = q.get('tab');
+      if (t === 'library') { openLibrary(); return; }
       if (t && ['home', 'conti', 'practice', 'prayer', 'finance', 'ops', 'library'].indexOf(t) >= 0) {
         if (t === 'finance' && !isExec()) t = 'home';
         setTab(t);

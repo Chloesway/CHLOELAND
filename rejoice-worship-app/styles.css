@@ -2393,3 +2393,23 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 .sch-caldet summary b svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
 .sch-calbody{padding:10px 12px 14px;border-top:1px solid var(--line);}
 .sch-calbody .cal-detail{margin-top:10px;}
+
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.8 · 콘티 탭 상단 전환 탭 [콘티 목록 | 악보]
+   — 딥 네이비 #0A2C59 · 골드 #B59457 · 웜 크림 #FAF6F0
+   ══════════════════════════════════════════════════════════════ */
+.cs-subtabs{display:flex;gap:4px;margin-top:13px;padding:4px;background:#F3ECDF;border:1px solid #E7DCC8;border-radius:15px;box-shadow:inset 0 1px 2px rgba(15,29,54,.05);}
+.cs-subtab{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border:none;background:transparent;border-radius:11px;padding:0 10px;font-family:inherit;font-size:13.5px;font-weight:700;letter-spacing:-.01em;color:#3B4A61;line-height:1;white-space:nowrap;touch-action:manipulation;-webkit-user-select:none;user-select:none;}
+.cs-subtab svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.cs-subtab.on{background:#0A2C59;color:#FAF6F0;font-weight:800;box-shadow:0 2px 6px rgba(10,44,89,.22),inset 0 -2px 0 #B59457;}
+.cs-subtab.on svg{stroke:#D9BC86;}
+.cs-subtab:active{transform:scale(.985);}
+.cs-subtab:focus-visible{outline:2px solid #B59457;outline-offset:2px;}
+.cs-subtabs + .cs-list-top{margin-top:10px;}
+.cs-sheet-pane{margin-top:12px;min-width:0;}
+.cs-sheet-pane .sheet-item{background:#fff;border-color:#E7E0D4;box-shadow:0 1px 2px rgba(15,29,54,.03),0 8px 22px rgba(15,29,54,.045);border-radius:16px;}
+.cs-sheet-pane .btn.gold.block{width:100%;}
+.cs-lh-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+.cs-lh-count{flex:none;font-size:11.5px;font-weight:800;color:#0A2C59;background:#F4ECD9;border:1px solid #E4D3AE;border-radius:999px;padding:3px 9px;white-space:nowrap;line-height:1.4;}
+html.player-open .cs-subtabs{display:none;}
