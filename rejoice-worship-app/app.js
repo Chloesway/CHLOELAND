@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.5 (v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.6 (v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.5';
+  var APP_VERSION = '4.3.6';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -209,7 +209,8 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', contiYear: '', contiDrawer: false, contiDrawerYm: null, rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '', finHookOpen: false };
+    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', contiYear: '', contiDrawer: false, contiDrawerYm: null, rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '', finHookOpen: false,
+    schedTab: 'all', schedCalOpen: false };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -808,9 +809,7 @@
     if (hc) hc.outerHTML = homeCalendarHtml();
     var sub = document.getElementById('subpage');
     if (UI.subPage === 'schedule' && sub && !sub.hidden) {
-      var sb = document.getElementById('subBody');
-      if (sb) sb.innerHTML = '<div class="pad" style="padding-top:14px">' + calendarBlockHtml() + '</div>';
-      updateScheduleHead();
+      renderSchedule();
     }
   }
 
@@ -3055,26 +3054,144 @@
     };
   }
 
-  /* ───────────────────────── SCHEDULE (일정 · v3.5 월간 달력 전체 화면) ───────────────────────── */
+  /* ───────────────────────── SCHEDULE (일정 · v4.3.6 월별 연대기 + 월간 달력) ─────────────────────────
+     운영 → 전체 일정 열기: 상단 월별 탭(전체 · 1월~12월 · 건수 배지) → 날짜를 누르지 않아도
+     2026년 12월~2027년 12월 일정이 월 헤더별로 연대기처럼 쭉 보인다 (팀원은 읽기 전용 · 임원 전용 일정 숨김).
+     맨 아래 「월간 달력으로 보기」를 펼치면 기존 달력·날짜 상세(순서표·생일) 그대로 사용 가능. */
+  function schedAllEvents() {
+    var out = dbEventObjs().concat(staticEventObjs());
+    out.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if (calSortKey(a) !== calSortKey(b)) return calSortKey(a) - calSortKey(b);
+      return (a.db ? 0 : 1) - (b.db ? 0 : 1);
+    });
+    return out;
+  }
+  /* 상세 메모에서 시각(H:MM)을 떼어 시각 칩과 장소/메모 줄로 나눈 — '17:30 · 청년부실' → {time:'17:30', place:'청년부실'} */
+  function schedTimePlace(txt) {
+    var s = String(txt == null ? '' : txt).trim().replace(/^[·\-–—\s]+/, '');
+    var m = s.match(/^(\d{1,2}:\d{2})\s*(?:[·\-–—,|\/]\s*)?(.*)$/);
+    if (m) return { time: m[1], place: String(m[2] || '').trim() };
+    return { time: '', place: s };
+  }
+  function schedTabCounts(evs) {
+    var c = {};
+    evs.forEach(function (e) { var mm = Number(String(e.date || '').slice(5, 7)); if (mm >= 1 && mm <= 12) c[mm] = (c[mm] || 0) + 1; });
+    return c;
+  }
+  function schedTabsHtml(evs) {
+    var cnt = schedTabCounts(evs);
+    var tab = String(UI.schedTab == null ? 'all' : UI.schedTab);
+    var out = '<div class="sch-tabs" id="schTabs" role="tablist" aria-label="월별 일정 탭">' +
+      '<button class="sch-tab' + (tab === 'all' ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (tab === 'all') + '" data-act="sched-tab" data-m="all">전체<i>' + evs.length + '</i></button>';
+    for (var mo = 1; mo <= 12; mo++) {
+      out += '<button class="sch-tab' + (tab === String(mo) ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (tab === String(mo)) + '" data-act="sched-tab" data-m="' + mo + '">' + mo + '월<i>' + (cnt[mo] || 0) + '</i></button>';
+    }
+    return out + '</div>';
+  }
+  function schedItemHtml(e) {
+    var d = parseYmd(e.date);
+    var wd = WD[d.getDay()];
+    var isX = e.scope === 'exec';
+    var tp = schedTimePlace(e.sub || '');
+    var badges = [];
+    if (e.db) {
+      badges.push(isX ? '<span class="pill p-gold sch-bd">' + ICON.lock + '임원 전용</span>' : '<span class="pill p-navy sch-bd">팀원</span>');
+      if (e.category === 'meeting') badges.push('<span class="pill p-meet sch-bd">정기모임</span>');
+      if (e.category === 'worship') badges.push('<span class="pill p-soft sch-bd">예배 · 모임</span>');
+    } else {
+      badges.push('<span class="pill p-soft sch-bd">2027 연간</span>');
+      (e.badges || []).forEach(function (x) { badges.push('<span class="pill ' + x[1] + ' sch-bd">' + esc(x[0]) + '</span>'); });
+    }
+    var meta = '';
+    if (tp.time || tp.place) {
+      meta = '<div class="sch-meta">' +
+        (tp.time ? '<span class="sch-time">' + esc(tp.time) + '</span>' : '') +
+        (tp.place ? '<span class="sch-place">' + esc(tp.place) + '</span>' : '') +
+      '</div>';
+    }
+    var canEdit = isExec() && cloudOn() && e.db;
+    var acts = canEdit ? '<div class="sch-acts">' +
+        '<button class="mini-btn" type="button" data-act="cal-edit" data-id="' + esc(e.id) + '" aria-label="일정 수정">' + ICON.edit + '</button>' +
+        '<button class="mini-btn" type="button" data-act="cal-del" data-id="' + esc(e.id) + '" aria-label="일정 삭제">' + ICON.trash + '</button>' +
+      '</div>' : '';
+    return '<div class="sch-item ' + (isX ? 'exec' : 'member') + (e.db ? '' : ' annual') + '"' + (e.db ? ' data-ev-id="' + esc(e.id) + '"' : '') + '>' +
+      '<div class="sch-date' + (d.getDay() === 0 ? ' sun' : '') + '"><b>' + (d.getMonth() + 1) + '/' + d.getDate() + '</b><em>(' + wd + ')</em></div>' +
+      '<div class="sch-main">' +
+        '<div class="sch-title">' + esc(e.title) + '</div>' +
+        meta +
+        '<div class="sch-bdrow">' + badges.join('') + '</div>' +
+      '</div>' +
+      acts +
+    '</div>';
+  }
+  function schedChronicleHtml(evs) {
+    var tab = String(UI.schedTab == null ? 'all' : UI.schedTab);
+    var months = [];
+    for (var y = 2026; y <= 2027; y++) {
+      for (var mo = 1; mo <= 12; mo++) {
+        var ym = y + '-' + pad2(mo);
+        if (ym < CAL_MIN || ym > CAL_MAX) continue;
+        months.push({ ym: ym, y: y, m: mo });
+      }
+    }
+    var sel = months.filter(function (x) { return tab === 'all' || String(x.m) === tab; });
+    var html = '';
+    sel.forEach(function (x) {
+      var list = evs.filter(function (e) { return String(e.date || '').slice(0, 7) === x.ym; });
+      if (!list.length && tab === 'all') return;
+      html += '<div class="sch-month" data-ym="' + x.ym + '">' +
+        '<div class="sch-mhead"><b>' + x.y + '년 ' + x.m + '월</b><span>' + list.length + '건</span></div>' +
+        (list.length ? list.map(schedItemHtml).join('') : '<div class="sch-empty">' + x.m + '월에는 등록된 일정이 없어요.</div>') +
+      '</div>';
+    });
+    if (!html) html = '<div class="sch-empty">등록된 일정이 없어요.</div>';
+    return '<div class="sch-chr" id="schedChron">' + html + '</div>';
+  }
+  function schedCalDetHtml() {
+    var open = !!UI.schedCalOpen;
+    return '<details class="acc sch-caldet" id="schCalDet"' + (open ? ' open' : '') + '>' +
+      '<summary><span><b>' + ICON.calendar + '월간 달력으로 보기</b><em>날짜를 눌러 그 날의 순서표 · 생일까지 확인</em></span><i></i></summary>' +
+      '<div class="sch-calbody">' + calendarBlockHtml() + '</div>' +
+    '</details>';
+  }
+  function schedCountNow() {
+    return schedAllEvents().length;
+  }
   function updateScheduleHead() {
     var t = document.getElementById('subTitle');
     var r = document.getElementById('subRight');
-    if (t) t.textContent = '2027 일정';
-    if (r) r.textContent = isExec() ? '임원 달력' : '팀원 달력';
+    if (t) t.textContent = '전체 일정';
+    if (r) r.textContent = (isExec() ? '임원' : '팀원') + ' · ' + schedCountNow() + '건';
   }
   function openSchedule() {
     UI.subPage = 'schedule';
-    document.getElementById('subpage').hidden = false;
+    var sp = document.getElementById('subpage');
+    sp.hidden = false;
+    sp.scrollTop = 0;
     renderSchedule();
   }
-  function closeSub() { document.getElementById('subpage').hidden = true; UI.subPage = null; }
+  function closeSub() { var sp = document.getElementById('subpage'); sp.hidden = true; sp.scrollTop = 0; UI.subPage = null; }
 
   function renderSchedule() {
     var host = document.getElementById('subBody');
     if (!host) return;
     updateScheduleHead();
-    host.innerHTML = '<div class="pad" style="padding-top:14px">' + calendarBlockHtml() + '</div>';
+    var evs = schedAllEvents();
+    host.innerHTML = '<div class="pad sch-pad">' + schedTabsHtml(evs) + schedChronicleHtml(evs) + schedCalDetHtml() + '</div>';
+    schedCenterTab();
     ensureSheetsLoad();
+  }
+  /* 선택된 월 탭이 가로 스크롤 밖에 있으면 가운데로 와 보이게 (세로 스크롤은 건드리지 않음) */
+  function schedCenterTab() {
+    var tabsEl = document.getElementById('schTabs');
+    var on = tabsEl && tabsEl.querySelector('.sch-tab.on');
+    if (!tabsEl || !on) return;
+    var tr = tabsEl.getBoundingClientRect(), or = on.getBoundingClientRect();
+    if (!tr.width) return;
+    var delta = (or.left + or.width / 2) - (tr.left + tr.width / 2);
+    var max = tabsEl.scrollWidth - tabsEl.clientWidth;
+    tabsEl.scrollLeft = Math.max(0, Math.min(max, tabsEl.scrollLeft + delta));
   }
 
   /* ───────────────────────── LIBRARY · 악보 자료실 (v3.7 — 악보만!) ───────────────────────── */
@@ -3243,6 +3360,7 @@
     document.getElementById('subRight').textContent = (loggedIn() && cloudOn()) ? ('악보 ' + RC().sheets().length + '개') : '악보 전용';
     document.getElementById('subpage').hidden = false;
     document.getElementById('subBody').innerHTML = libraryHtml();
+    document.getElementById('subpage').scrollTop = 0;
     UI.subPage = 'library';
     if (cloudOn() && RC().resolveSheetUrls) RC().resolveSheetUrls();
   }
@@ -4242,7 +4360,7 @@
   function duesMyHtml() {
     var md = (RC() && RC().D && RC().D.myDues) || {};
     if (!md.loaded) return '<div class="empty-note">' + (md.error ? '내 회비 납부 현황을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' : '내 회비 납부 현황을 불러오는 중이에요…') + '</div>';
-    if (!md.matched) return '<div class="dues-nomatch">이름이 회비 명단과 일치하지 않아요 — 팀장에게 문의해 주세요</div>';
+    if (!md.matched) return '<div class="dues-nomatch">이름이 회비 명단과 일치하지 않아요 — 회계(백승준)에게 문의해 주세요</div>';
     var mt = md.months || [];
     var cells = '';
     for (var mo = 1; mo <= 12; mo++) {
@@ -4251,7 +4369,7 @@
     }
     return '<div class="dues-my-sum"><span class="dues-my-k">2027년 납부 현황</span><b class="dues-my-paid">완납 ' + (Number(md.paid_count) || 0) + '개월</b></div>' +
       '<div class="dues-my-grid">' + cells + '</div>' +
-      '<div class="tiny muted" style="margin-top:8px;line-height:1.5">납부 확인이 안 된 달은 팀장에게 문의해 주세요.</div>';
+      '<div class="tiny muted" style="margin-top:8px;line-height:1.5">납부 확인이 안 된 달은 회계(백승준)에게 문의해 주세요.</div>';
   }
 
   /* ↻ 시트에서 불러오기 — Apps Script doGet(?mode=read) → 21×12 셀 → Supabase 일괄 반영 */
@@ -5094,12 +5212,20 @@
     else if (name === 'ops') renderOps();
   }
   /* v4.2: 하단 탭바 — 팀장·임원에게만 「회계」 탭 + 팀장 「운영」 탭 가입 승인 대기 숫자 배지 */
+  /* v4.3.6: 팀장·임원(미리보기 OFF)은 「운영」 · 팀원·게스트·팀원 화면 미리보기(isExec()=false)는 「더보기」 */
   function syncTabbar() {
     var fin = isExec();
     var fb = document.querySelector('.tabbtn[data-tab="finance"]');
     var bar = document.getElementById('tabbar');
     if (fb) fb.hidden = !fin;
     if (bar) bar.classList.toggle('has-fin', fin);
+    var ob = document.querySelector('.tabbtn[data-tab="ops"]');
+    if (ob) {
+      var lbl = fin ? '운영' : '더보기';
+      var lsp = ob.querySelector('span');
+      if (lsp) { if (lsp.textContent !== lbl) lsp.textContent = lbl; }
+      if (ob.getAttribute('aria-label') !== lbl) ob.setAttribute('aria-label', lbl);
+    }
     var badge = document.getElementById('opsBadge');
     if (badge) {
       var n = (isLeader() && cloudOn()) ? pendingCount() : 0;
@@ -5324,8 +5450,9 @@
       '<div class="auth-tabs"><button type="button" id="atSignin" class="' + (m === 'signin' ? 'on' : '') + '">로그인</button><button type="button" id="atSignup" class="' + (m === 'signup' ? 'on' : '') + '">회원가입</button></div>' +
       '<label class="field-lbl" for="authEmail">이메일</label><input class="sheet-inp" id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">' +
       '<div class="auth-signup" ' + (m === 'signup' ? '' : 'hidden') + '>' +
-        '<label class="field-lbl" for="authName">이름 (실명)</label><input class="sheet-inp" id="authName" type="text" maxlength="20" placeholder="실명 입력 (예: 홍길동)" autocomplete="name">' +
+        '<label class="field-lbl" for="authName">이름 (실명)</label><input class="sheet-inp" id="authName" type="text" maxlength="20" placeholder="예: 홍길동 (교역자는 「홍길동 전도사」·「홍길동 목사」)" autocomplete="name">' +
         '<div class="auth-realnote" id="authRealNote">※ 꼭 <b>실명</b>으로 가입해 주세요! <span>(회비·승인 확인에 사용돼요)</span></div>' +
+        '<div class="auth-namehelp" id="authNameHelp">팀원은 실명으로 가입해 주세요. 교역자분은 「○○○ 전도사」·「○○○ 목사」처럼 직분을 함께 적어 주시면 앱 전체에 그대로 표시돼요.</div>' +
         '<label class="field-lbl" for="authPart">파트 (선택)</label><input class="sheet-inp" id="authPart" type="text" maxlength="20" placeholder="예: 보컬 · 건반 · 드럼">' +
       '</div>' +
       '<label class="field-lbl" for="authPw">비밀번호</label><input class="sheet-inp" id="authPw" type="password" autocomplete="current-password" placeholder="6자 이상">' +
@@ -5712,6 +5839,7 @@
   document.addEventListener('toggle', function (e) {
     if (e.target && e.target.id === 'orderAcc') UI.orderOpen = !!e.target.open;
     if (e.target && e.target.id === 'finHookAcc') UI.finHookOpen = !!e.target.open;
+    if (e.target && e.target.id === 'schCalDet') UI.schedCalOpen = !!e.target.open;
   }, true);
   document.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'viewerImg') {
@@ -5794,6 +5922,15 @@
         renderPreviewBar();
         if (UI.subPage === 'schedule' && !document.getElementById('subpage').hidden) renderSchedule();
         toast('임원 화면으로 돌아왔어요');
+        break;
+      }
+
+      /* ── v4.3.6 월별 연대기 탭 (전체 · 1월~12월) ── */
+      case 'sched-tab': {
+        UI.schedTab = el.dataset.m || 'all';
+        renderSchedule();
+        var spg = document.getElementById('subpage');
+        if (spg) spg.scrollTop = 0;
         break;
       }
 

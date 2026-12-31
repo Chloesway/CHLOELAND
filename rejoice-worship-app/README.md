@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.3.5
+# REJOICE 찬양팀 2027 — v4.3.6
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,33 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3.6 변경 (🗓 전체 일정 월별 연대기 · 💰 회비 입금 현황 간격 · 🔍 320~390px 겹침 전수조사 · 💬 회비 문의 회계(백승준))
+- **🗓 운영 → 전체 일정 열기 = 월별 연대기 — 「날짜 누르지 않아도 쭉 보이면 좋겠어 월별로 연대기처럼」**
+  - `운영 → 전체 일정 열기`(`#subpage` `schedule`) 맨 위에 **월별 탭 한 줄 가로 스크롤** `#schTabs`: **`전체 · 1월 · 2월 … 12월`** — 각 탭에 **건수 배지**(`1월 7` … · 전체 92)
+  - **`전체`** = `2026년 12월`~`2027년 12월` 모든 일정을 **월 헤더(`2026년 12월 · 3건`)별 연대기**로 날짜를 누르지 않아도 쭉 내려 보임
+  - **`N월`** = 그 달 일정만 날짜순으로 쭉 (`12월` 은 2026-12 · 2027-12 둘 다 월 헤더로 구분)
+  - 각 항목 `.sch-item`: **날짜·요일(`1/3 (일)`)** · **시각 칩(`17:30`)** · **제목** · **장소/상세(`청년부실`)** · **공개 범위 배지(`팀원` / `🔒 임원 전용`)** + 정기모임·예배·모임·연간 배지
+  - 임원·팀장은 기존 **수정(✎)·삭제(🗑)** 그대로(항목 오른쪽), 팀원은 읽기 전용 · 팀원 화면에는 임원 전용 일정이 나오지 않음(RLS + `dbEventObjs`)
+  - 맨 아래 **`월간 달력으로 보기`**(`#schCalDet` 접힘)를 펼치면 기존 월간 달력·날짜 상세(순서표·생일·`+ 일정 추가`) 그대로 사용
+- **💰 회비 입금 현황 · 시트 연동 — 「월 이름이랑 완납이랑 간격이 너무 좁아서 겹쳐」**
+  - 원인: `.dues-sum`(완납/면제/미납 요약)에 위 여백이 없어 `.dues-months` 바로 아래 **0px** 로 붙어 있었음
+  - `.dues-sum{margin-top:14px; gap:8px}` · `.dues-months{gap:8px 6px; margin-top:10px}` → **월 칩 줄 ↔ 완납 요약 0px → 14px** · 칩 사이 5px→8px · 요약 알약 사이 6px→8px (320/360/375/390 전부 실측)
+- **💬 회비 납부 확인 문의 — 「회비 납부 확인은 회계 백승준한테」**
+  - `납부 확인이 안 된 달은 회계(백승준)에게 문의해 주세요.` · `이름이 회비 명단과 일치하지 않아요 — 회계(백승준)에게 문의해 주세요` (`팀장` → `회계(백승준)`)
+- **🏷️ 하단 탭 라벨 분기 — 「팀원용에는 운영이 아니라 다른 이름으로 표시될 수 있나?」 → `더보기`**
+  - 팀장·임원(미리보기 OFF): 6번째 탭 **`운영`** · 팀원·게스트·팀원 화면 미리보기(`isExec()=false`): 5번째 탭 **`더보기`** (`#tabbar .tabbtn[data-tab="ops"] span` + `aria-label` 을 `syncTabbar()` 에서 함께 변경 · `index.html` 기본값도 `더보기`)
+- **🙏 회원가입 이름 칸 — 교역자 직분 표기**
+  - placeholder: **`예: 홍길동 (교역자는 「홍길동 전도사」·「홍길동 목사」)`**
+  - 도움말(`#authNameHelp`): **`팀원은 실명으로 가입해 주세요. 교역자분은 「○○○ 전도사」·「○○○ 목사」처럼 직분을 함께 적어 주시면 앱 전체에 그대로 표시돼요.`**
+  - `display_name` 은 `trim()` 만 하고 내부 공백을 그대로 두므로 「홍길동 전도사」가 상단바·팀원 관리·기도 작성자에 그대로 표시됨(길이 제한 20자)
+- **📄 하위 화면 스크롤 초기화** — `운영 → 전체 일정 열기` / `악보 자료실` 을 열 때 `#subpage.scrollTop = 0` 으로 맨 위부터 보이게(이전 화면 스크롤 위치가 남아 중간부터 열리던 문제 수정)
+- **🔍 전 화면 겹침·잘림·가로 넘침 전수조사 (320×568 · 360×740 · 375×812 · 390×844)**
+  - 홈(팀장·팀원 미리보기) · 콘티 목록/드로어/상세/플레이어/카드 편집기/PDF · 연습실 5도구 · 기도 · 악보 자료실·뷰어 · 회계(3카드·지출 폼·내역·회비 펼침/접힘·자동 업로드) · 운영(승인함·미리보기·팀원관리·설치·업데이트) · 전체 일정 연대기 — **자동 bounding-box 측정**
+  - 결과: **121 상태 × 4 뷰포트 = 484 점검** — 텍스트 겹침 0 · 컨트롤 겹침 0 · 가로 넘침 0 · 텍스트 잘림 0 · 고정바 가림 0 (의도된 피아노 검은 건반 42 · 검색창 안 📅 버튼 10 만 예외 처리 · `work/rejoice_v436_audit/` 리포트 참조)
+- DB 스키마·데이터 변경 없음(`dues_checks` 252칸 그대로) · `app.js`·`styles.css`·`index.html`·`sw.js`·`version.json`·`README.md`
+- `APP_VERSION = '4.3.6'` · `?v=4.3.6` · `sw.js CACHE = 'rejoice-v4.3.6'` · `version.json`
+- 검증: `verify_v436_live.py` 로컬/실배포 · 보드 `shots/live436_audit_and_chronicle.png`
 
 ## v4.3.5 변경 (🎚 재생속도 1x 눈금 정렬 · 🎨 송폼 구간 색 구분/1탭 찍기 · 📥 악보 저장·같은 곡 묶음 · 💰 팀 회비 완납 자동 합산)
 - **🎚 재생속도 — 「1x로 되어있는곳이 그게 아니야」**
@@ -37,7 +64,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
   - 카드: 첫 칸 라벨 **`팀 회비 수입`** · 설명 줄 **`이월 0원 + 완납 5건 × 5,000원 = 25,000원`** · `팀 회비 지출` · **`팀 회비 잔액`**(음수면 빨강)
   - `O 완납`/`미납`/`- 면제` 탭 즉시(낙관적 반영) `#finSummary` 팀 회비 수입·잔액과 명단 완납 카운트가 함께 갱신 — 저장 실패하면 원래 상태로 되돌림
 - DB 스키마 변경 없음(`sheet_music`·`conti_songs`·`dues_checks`·`worship_contis` 그대로) · `app.js`·`styles.css`·`index.html`(뷰어 헤더 저장 버튼)·`sw.js`·`version.json` 만 변경
-- `APP_VERSION = '4.3.5'` · `?v=4.3.5` · `sw.js CACHE = 'rejoice-v4.3.5'` · `version.json`
+- `APP_VERSION = '4.3.5'` · `?v=4.3.5` · `sw.js CACHE = 'rejoice-v4.3.5'` · `version.json` (v4.3.6 에서 `4.3.6` 으로 갱신)
 - 검증: `verify_v435_live.py` 로컬/실배포 **95/95 PASS** · 보드 `shots/live435_player_speed_sections.png`
 
 ## v4.3.4 변경 (📅 콘티 연도 분리 · 🎨 iOS 상단 fixed 단색 매트 #0A2C59)
@@ -184,7 +211,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
   - **`↻ 시트에서 불러오기`** — 연결된 경우 Apps Script `GET ?mode=read`로 F6:Q26 현재 값 → Supabase 일괄 반영(미연결 시 안내 토스트)
 - **팀원 화면 (`운영 → 내 회비 납부 현황`)**
   - `get_my_dues()`로 **본인 1~12월 납부 뱃지 그리드**(완납 초록 · 면제 회색 · 미납) + **`완납 N개월`** 요약만
-  - 이름이 명단과 다르면 `이름이 회비 명단과 일치하지 않아요 — 팀장에게 문의해 주세요`
+  - 이름이 명단과 다르면 `이름이 회비 명단과 일치하지 않아요 — 회계(백승준)에게 문의해 주세요`
   - 팀원 화면에는 다른 팀원 이름 · 전체 완납 수 · 시트 URL · 업로드 버튼 **0건** (팀원 미리보기에서도 동일)
 - Apps Script 양방향 스크립트 안내문: `downloads/rejoice_app/회비장부_드라이브_자동연동_스크립트.md` (`doPost setCell/syncAll` · `doGet ?mode=read` · Chromium 스텁 검증 13/13)
 - 검증: RLS REST API `supabase/rls_test_v40.py` 36/36 · 로컬 e2e `test_v40_local.py` 71/71 · 실배포 `verify_live_v40.py` · 보드 `shots/live40_dues_board.png`
@@ -293,7 +320,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 
 - 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` / `is_approved()` · `guard_profile_role` 트리거 — 승인 상태 변경은 팀장만).
 - Realtime(웹소켓): 콘티·곡·연습 체크·의견·기도제목·함께 기도·팀 공지 + **달력 일정(전용 채널)**.
-- Service Worker 캐시: `rejoice-v4.3.5` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
+- Service Worker 캐시: `rejoice-v4.3.6` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
 
 ## Supabase 스키마 (요약)
 `profiles`(+`approval_status`·`email` v4.2) · `worship_contis` · `conti_songs` · `practice_checks`(보존, 프런트 호출 없음) · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items`(+`receipt_path` v4.2) · `finance_settings`(v4.2 · 연 예산 싱글턴) · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개) · **`dues_members` · `dues_checks`(v4.0)** + `get_my_dues()` · **Storage 버킷 `receipts`(v4.2 · 비공개 · 영수증)** + `set_user_approval()` · `is_approved()`
