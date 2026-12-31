@@ -34,8 +34,9 @@
   --tabbar-h:64px;
   --safe-b:env(safe-area-inset-bottom, 0px);
   --safe-t:env(safe-area-inset-top, 0px);
-  /* v4.3.4: 상단 헤더 fixed 높이 — JS(syncTopbarH)가 실측값으로 덮어씀 · 첫 페인트 기본값(safe-area + 로고 줄 + 1px 보더) */
-  --topbar-h:calc(max(10px, env(safe-area-inset-top, 0px)) + 49px);
+  /* v4.3.4: 상단 헤더 fixed 높이 — JS(syncTopbarH)가 실측값으로 덮어씀 · 첫 페인트 기본값(safe-area + 상단 여백 12px + 로고 줄 49px)
+     v4.3.7: padding-top = safe-area + 12px → 기본값도 +61px 로 맞춤 */
+  --topbar-h:calc(env(safe-area-inset-top, 0px) + 61px);
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -88,11 +89,15 @@ img,svg{display:block;}
 /* v4.3.4: 상단 헤더 = position:fixed · 불투명 단색 매트 #0A2C59
    - sticky → fixed (스크롤 위치와 무관하게 항상 y=0 · 스크롤에 따라 유리 블러가 덮이는 조건을 없앰)
    - background:#0A2C59 !important · background-image/backdrop-filter/box-shadow 없음 · ::before/::after 없음
-   - padding-top:max(10px, safe-area-inset-top) → 다이나믹 아일랜드/상태바 뒤까지 status bar 와 로고 줄이 완전히 같은 색
    - 컨텐츠는 .main 의 padding-top:var(--topbar-h) (JS syncTopbarH 실측) 로 가림 없게 보정
-   ※ 실기기 IMG_5584 실측: status bar 뒤 rgb(10,44,89)=#0A2C59 그대로 · 로고 줄 부근에 ±1~2 밝은 띠는
-     iOS 26 Liquid Glass 의 top edge scroll-frost(OS 가 safe-area 위에 거는 효과)라 CSS 로는 끌 수 없음.
-     앱 쪽에서는 그라데이션·반투명·blur 를 전부 없애 '단색 매트 #0A2C59' 만 남겼다. */
+   v4.3.7: iOS 26/27 홈 화면 앱 상단 로고 흐림(IMG_5586) 완전 수정
+   - ① index.html: apple-mobile-web-app-status-bar-style black-translucent → black
+        (black-translucent 는 페이지가 상태바 밑까지 올라가 obscured inset=0 → 시스템 스크롤엣지 점진 블러를
+         WebKit 이 끌 방법이 없음. black 이면 웹뷰가 상태바 아래에서 시작하고, 화면 맨 위 4px 지점의
+         고정·전폭·불투명 박스(.topbar)가 색 확장(color extension)으로 잡혀 블러 대신 단색으로 칠해짐)
+   - ② padding-top: max(10px, safe-t) → calc(safe-t + 12px): 만약 어떤 기기에서 블러 띠가 남아도
+        Rejoice 로고·2027·팀장 배지가 블러 영역(상단 ~25px) 아래 선명한 자리에 오도록 12px 내림
+        (safe-t=0 인 일반 설치 기준 padding-top 실측 12px · topbar 전체 높이 61px) */
 .topbar{
   position:fixed;top:0;left:0;right:0;z-index:60;
   max-width:480px;margin:0 auto;
@@ -100,7 +105,7 @@ img,svg{display:block;}
   background-image:none !important;
   -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
   box-shadow:none !important;
-  padding-top:max(10px, var(--safe-t));
+  padding-top:calc(var(--safe-t) + 12px);
   border-bottom:1px solid rgba(201,169,110,.35);
 }
 .topbar::before,.topbar::after{content:none !important;display:none !important;}

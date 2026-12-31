@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.3.6
+# REJOICE 찬양팀 2027 — v4.3.7
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,18 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3.7 변경 (🎨 iOS 26/27 홈 화면 앱 상단 로고·2027·팀장 배지 윗부분 흐림 완전 수정)
+- **증상 (아이폰 실기기 IMG_5586)**: 상단 `Rejoice` 로고·`2027`·`팀장` 배지의 **윗부분(상단 ~20px)**에만 가우시안 블러가 걸리고 바로 아래 `WORSHIP TEAM`·`이승연`은 선명
+- **원인**: iOS 26 Liquid Glass 의 상단 **스크롤엣지(스크롤 포켓) 점진 블러** — `apple-mobile-web-app-status-bar-style="black-translucent"` 이면 페이지가 상태바 밑까지 올라가(obscured inset 0) WebKit 이 "고정·전폭·불투명 박스 색 확장"으로 블러를 대체할 수 없음
+- **수정 ① `index.html`** — `<meta name="apple-mobile-web-app-status-bar-style" content="black">` (black-translucent → black) · `theme-color="#0A2C59"` · `viewport-fit=cover` 유지
+  → 홈 화면 앱의 웹뷰가 상태바 **아래**에서 시작하고, 화면 맨 위의 고정·전폭·불투명 `.topbar`(#0A2C59 · backdrop-filter 없음)가 색 확장으로 잡혀 블러 대신 단색으로 칠해짐
+- **수정 ② `styles.css`** — `.topbar{padding-top:calc(var(--safe-t) + 12px)}` (기존 `max(10px, safe-t)` → 10px → **12px** · safe-t=0 일반 설치 기준) · `:root --topbar-h:calc(env(safe-area-inset-top,0px) + 61px)` (기존 49px → **61px**)
+  → 혹시 어떤 기기에서 블러 띠가 남아도 로고·2027·팀장 배지가 블러 영역 아래 선명한 자리에 놓임 · `syncTopbarH()` 가 실제 `.topbar` 높이를 재서 `.main` padding-top 을 보정하므로 본문 겹침 0
+- **⚠️ 아이폰 사용자 안내**: `black-translucent` 설정은 **홈 화면 아이콘 설치 시점에 캐시**되므로, 이번 한 번만 **기존 홈 화면 아이콘 삭제 → Safari에서 다시 「홈 화면에 추가」**해야 상태바 블러가 완전히 풀림 (CSS 변경은 바로 적용)
+- DB 스키마·데이터 변경 없음 · `index.html`·`styles.css`·`app.js`·`sw.js`·`version.json`·`README.md`
+- `APP_VERSION = '4.3.7'` · `?v=4.3.7` · `sw.js CACHE = 'rejoice-v4.3.7'` · `version.json`
+- 검증: `verify_v437_live.py` (실배포 HTTP 200 · 메타·CSS 실측 · 390×844 / 320×568 상단바 겹침 0 · `shots/live437_topbar_sharp.png`)
 
 ## v4.3.6 변경 (🗓 전체 일정 월별 연대기 · 💰 회비 입금 현황 간격 · 🔍 320~390px 겹침 전수조사 · 💬 회비 문의 회계(백승준))
 - **🗓 운영 → 전체 일정 열기 = 월별 연대기 — 「날짜 누르지 않아도 쭉 보이면 좋겠어 월별로 연대기처럼」**
@@ -320,7 +332,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 
 - 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` / `is_approved()` · `guard_profile_role` 트리거 — 승인 상태 변경은 팀장만).
 - Realtime(웹소켓): 콘티·곡·연습 체크·의견·기도제목·함께 기도·팀 공지 + **달력 일정(전용 채널)**.
-- Service Worker 캐시: `rejoice-v4.3.6` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
+- Service Worker 캐시: `rejoice-v4.3.7` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
 
 ## Supabase 스키마 (요약)
 `profiles`(+`approval_status`·`email` v4.2) · `worship_contis` · `conti_songs` · `practice_checks`(보존, 프런트 호출 없음) · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items`(+`receipt_path` v4.2) · `finance_settings`(v4.2 · 연 예산 싱글턴) · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개) · **`dues_members` · `dues_checks`(v4.0)** + `get_my_dues()` · **Storage 버킷 `receipts`(v4.2 · 비공개 · 영수증)** + `set_user_approval()` · `is_approved()`
