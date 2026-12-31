@@ -34,11 +34,13 @@
   --tabbar-h:64px;
   --safe-b:env(safe-area-inset-bottom, 0px);
   --safe-t:env(safe-area-inset-top, 0px);
+  /* v4.3.4: 상단 헤더 fixed 높이 — JS(syncTopbarH)가 실측값으로 덮어씀 · 첫 페인트 기본값(safe-area + 로고 줄 + 1px 보더) */
+  --topbar-h:calc(max(10px, env(safe-area-inset-top, 0px)) + 49px);
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{margin:0;padding:0;background:#0B1629;}
-html{overflow-x:hidden;overflow-x:clip;}
+html,body{margin:0;padding:0;background:#0A2C59;}
+html{overflow-x:hidden;overflow-x:clip;scroll-padding-top:var(--topbar-h);}
 body{
   font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   color:var(--ink);
@@ -69,11 +71,12 @@ img,svg{display:block;}
 }
 /* v4.3.2: 좁은 화면(폰)에서는 배경도 크림 → 우측 가장자리 어두운 틈새가 생길 수 없음
    v4.3.3: iOS 홈 화면 앱(black-translucent) 상단 고정 — html 최상단은 #0A2C59, body 는 위 96px까지 #0A2C59
-   (상태바·스크롤 바운스 영역이 크림색으로 비쳐 뿌옇게 보이던 문제 수정 · 그 아래는 크림) */
+   v4.3.4: body 의 linear-gradient 제거 — 상단·오버스크롤 영역 전부 단색 매트 #0A2C59 (그라데이션 경계로 생기던 두 톤 제거) */
 @media(max-width:559px){
   html{background:#0A2C59;overscroll-behavior-y:none;}
-  body{background:#0A2C59 linear-gradient(#0A2C59 0px,#0A2C59 96px,var(--cream) 96px) no-repeat;}
+  body{background:#0A2C59;}
   .app{max-width:100%;}
+  .topbar{max-width:100%;}
   .card,.sec,.fin-card{width:100%;max-width:100%;}
 }
 @media(min-width:560px){
@@ -82,18 +85,30 @@ img,svg{display:block;}
 }
 
 /* ───────── topbar ───────── */
-/* v4.3.3: 상단 헤더 = 불투명 #0A2C59 (반투명·blur 없음) · padding-top:max(10px, safe-area-inset-top)
-   → iOS 홈 화면 앱에서 다이나믹 아일랜드/상태바 뒤까지 앱 네이비가 끄김없이 차서 흰 시계·배터리 */
+/* v4.3.4: 상단 헤더 = position:fixed · 불투명 단색 매트 #0A2C59
+   - sticky → fixed (스크롤 위치와 무관하게 항상 y=0 · 스크롤에 따라 유리 블러가 덮이는 조건을 없앰)
+   - background:#0A2C59 !important · background-image/backdrop-filter/box-shadow 없음 · ::before/::after 없음
+   - padding-top:max(10px, safe-area-inset-top) → 다이나믹 아일랜드/상태바 뒤까지 status bar 와 로고 줄이 완전히 같은 색
+   - 컨텐츠는 .main 의 padding-top:var(--topbar-h) (JS syncTopbarH 실측) 로 가림 없게 보정
+   ※ 실기기 IMG_5584 실측: status bar 뒤 rgb(10,44,89)=#0A2C59 그대로 · 로고 줄 부근에 ±1~2 밝은 띠는
+     iOS 26 Liquid Glass 의 top edge scroll-frost(OS 가 safe-area 위에 거는 효과)라 CSS 로는 끌 수 없음.
+     앱 쪽에서는 그라데이션·반투명·blur 를 전부 없애 '단색 매트 #0A2C59' 만 남겼다. */
 .topbar{
-  position:sticky;top:0;z-index:30;
-  background:#0A2C59;
+  position:fixed;top:0;left:0;right:0;z-index:60;
+  max-width:480px;margin:0 auto;
+  background:#0A2C59 !important;
+  background-image:none !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+  box-shadow:none !important;
   padding-top:max(10px, var(--safe-t));
   border-bottom:1px solid rgba(201,169,110,.35);
 }
+.topbar::before,.topbar::after{content:none !important;display:none !important;}
 .topbar-in{
   max-width:480px;margin:0 auto;
   display:flex;align-items:center;justify-content:space-between;
   padding:11px 18px 10px;
+  background:transparent;background-image:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
 }
 .brand-logo{height:25px;width:auto;}
 .brand-year{display:flex;flex-direction:column;align-items:flex-end;line-height:1.05;}
@@ -101,7 +116,7 @@ img,svg{display:block;}
 .brand-year small{font-size:8.5px;letter-spacing:.24em;color:rgba(250,247,242,.72);font-weight:600;}
 
 /* ───────── layout ───────── */
-.main{padding-bottom:calc(var(--tabbar-h) + var(--safe-b) + 26px);}
+.main{padding-top:var(--topbar-h);padding-bottom:calc(var(--tabbar-h) + var(--safe-b) + 26px);}
 .tab{animation:fadeUp .22s ease both;}
 @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .pad{padding:16px 16px 0;}
@@ -542,11 +557,11 @@ img,svg{display:block;}
 .tabbtn.on svg{stroke:var(--navy);fill:rgba(201,169,110,.35);}
 
 /* ───────── sheet (bottom modal) ───────── */
-.scrim{position:fixed;inset:0;background:rgba(8,14,26,.55);z-index:50;animation:fadeIn .18s ease;}
+.scrim{position:fixed;inset:0;background:rgba(8,14,26,.55);z-index:62;animation:fadeIn .18s ease;}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 .sheet{
   position:fixed;left:50%;bottom:0;transform:translateX(-50%);
-  width:100%;max-width:480px;z-index:60;
+  width:100%;max-width:480px;z-index:64;
   background:var(--cream);border-radius:22px 22px 0 0;
   border-top:1px solid var(--gold-line);
   box-shadow:0 -12px 40px rgba(0,0,0,.28);
@@ -619,7 +634,7 @@ img,svg{display:block;}
 
 /* ───────── subpage (일정 등 하위 화면) ───────── */
 .subpage{
-  position:fixed;inset:0;z-index:45;max-width:480px;margin:0 auto;
+  position:fixed;inset:0;z-index:61;max-width:480px;margin:0 auto;
   background:var(--cream);overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding-bottom:calc(30px + var(--safe-b));
   animation:fadeUp .2s ease both;
@@ -1526,7 +1541,7 @@ button,a,.btn,.tap-btn,.pad,[role="button"],.tabbtn,.icon-btn,.mini-btn,.chip,.t
 .conti-studio .btn.ghost.sm{background:#fff;color:#3B4A61;border:1px solid #E7E0D4;border-radius:11px;}
 
 /* ── 콘티 연속재생 플레이어 (#3~#8) ── */
-.cs-player{position:fixed;inset:0;z-index:55;max-width:480px;margin:0 auto;background:#FAF6F0;color:#16223A;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.cs-player{position:fixed;inset:0;z-index:63;max-width:480px;margin:0 auto;background:#FAF6F0;color:#16223A;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .cs-pl-wrap{min-height:100%;display:flex;flex-direction:column;padding-bottom:calc(10px + var(--safe-b));}
 .cs-pl-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 14px 10px;background:rgba(245,247,251,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid #E7E0D4;}
 .cs-round{width:38px;height:38px;border-radius:50%;border:1px solid #E7E0D4;background:#fff;color:#16223A;font-size:20px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:0;flex:none;touch-action:manipulation;}
@@ -1610,7 +1625,7 @@ button,a,.btn,.tap-btn,.pad,[role="button"],.tabbtn,.icon-btn,.mini-btn,.chip,.t
 .cs-qbtn:disabled{opacity:.55;}
 
 /* ── 송리스트 카드 편집기 (#9~#14) ── */
-.cs-editor,.cs-pdf{position:fixed;inset:0;z-index:60;max-width:480px;margin:0 auto;background:#FAF6F0;color:#16223A;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.cs-editor,.cs-pdf{position:fixed;inset:0;z-index:64;max-width:480px;margin:0 auto;background:#FAF6F0;color:#16223A;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .cs-ed-head{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:10px;padding:calc(12px + var(--safe-t)) 16px 12px;background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid #EFE9DE;}
 .cs-ed-head b{flex:1;font-size:18px;font-weight:900;letter-spacing:-.02em;color:#16223A;}
 .cs-link{border:none;background:transparent;color:#0A2C59;font-size:14px;font-weight:800;padding:6px 4px;touch-action:manipulation;}
@@ -2066,6 +2081,34 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 .cf-tile-t{font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;}
 .cf-grid-empty{grid-column:1 / -1;padding:14px 4px 6px;text-align:center;font-size:12.5px;font-weight:600;color:#6E7E93;}
 @media(max-width:345px){.cf-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.4 · 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체·2027년·2026년)
+   · 연도 탭 → 월 탭이 그 연도 월만 · 목록은 연도별 그룹 헤더(2027년 / 2026년 · 29개)
+   · 날짜 배지 26.12.11(금) × · 연도만 고르면 2026년 × · 0건 연도 안내 + 새 콘티 만들기
+   ══════════════════════════════════════════════════════════════ */
+.cf-years{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0 0 9px;border-bottom:1px dashed #E7E0D4;}
+.cf-drawer .cf-ychip{min-height:34px;padding:0 13px;border-radius:11px;font-size:13px;letter-spacing:-.01em;}
+.cf-drawer .cf-ychip.on{background:#0A2C59;border-color:#0A2C59;color:#FAF6F0;}
+.cf-badges{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;}
+.cf-badges[hidden]{display:none !important;}
+.cf-badge-year{background:#FAF6F0;border-color:#E4D3AE;color:#7A5A1F;}
+.cf-badge-year .cf-badge-x{background:rgba(122,90,31,.12);}
+.cf-year-none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px 4px 8px;}
+.cf-year-none-t{display:block;font-size:13px;font-weight:800;color:#0A2C59;line-height:1.4;}
+.cf-new-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #0A2C59;background:#0A2C59;color:#FAF6F0;font-family:inherit;font-size:13px;font-weight:800;letter-spacing:-.01em;touch-action:manipulation;box-shadow:0 4px 10px rgba(10,44,89,.22);}
+.cf-new-btn:active{transform:scale(.97);}
+.cf-empty-act2{margin-top:8px;}
+.cf-reset-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 15px;border-radius:999px;border:1px solid #C9D4E3;background:#fff;color:#0A2C59;font-family:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.01em;touch-action:manipulation;}
+.cf-reset-link:active{transform:scale(.97);}
+.cs-year-head{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 2px 0;}
+.cs-year-head:first-child{padding-top:0;}
+.cs-year-t{flex:none;font-size:15.5px;font-weight:800;color:#0A2C59;letter-spacing:-.02em;line-height:1.3;}
+.cs-year-n{flex:none;font-size:12px;font-weight:700;color:#6E7E93;}
+.cs-year-head::after{content:"";flex:1;height:1px;background:#E7E0D4;margin-left:4px;}
+.cs-year-empty{padding:16px 14px 14px;text-align:center;}
+.cs-year-empty .empty-note{line-height:1.5;}
+
 
 /* v4.3.3: ⚡ 자동 업로드 연결 — 3시트 자동 연결 배지 */
 .fin-hook-badge{font-style:normal;font-weight:800;color:#6E7E93;line-height:1.35;}

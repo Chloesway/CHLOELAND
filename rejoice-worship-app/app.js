@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.3 (v4.3.3: 🔍 콘티 목록 검색창 1개+날짜 드로어(검색창 focus/📅 → 월 선택 탭·날짜 3~4열 격자 · 날짜 선택 즉시 필터+드로어 닫힘 · 📅 12/11(금) × 배지) · ⚡ 구글 시트 3종 Apps Script 웹훅 URL을 임원 전용 DB(finance_settings)에서 자동 연결(✅ 식비 · 중앙예산 · 회비 시트 자동 연결됨 · 주소 변경/해제는 열어서 · member 비노출) · iOS 상단 상태바 뒤까지 #0A2C59 불투명 고정 · v4.3.2: 📅 콘티 목록 달력 피커 → 금요일 날짜 칩 바(월 선택=그 달 금요일 전부+특별예배 · 전체=콘티 있는 날 최신순 · 다시 탭/× 해제 · 검색어 AND) · 운영→팀원 관리 기본 접힘 아코디언(팀장·임원/팀원)+2줄 카드형 행 · 회계 세 번째 주머니 「팀 회비」(team_dues_budget · 완납 기준 자동 합계 참고 · 지출 분류/필터 팀 회비 · 회비 시트 열기 · 3시트 연결) · 좁은 화면 우측 배경 틈새 0 · v4.3.1: 콘티 목록 월별 칩·날짜 선택 필터 · 팀원 관리 2섹션 분리·탈퇴 처리 · 가입 실명 안내 · 회계 식비/중앙예산 분리 · v4.3: 무료 Web Push 알림 · 자동/당겨서 새로고침 · 새 버전 배너) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.4 (v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.3';
+  var APP_VERSION = '4.3.4';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -209,7 +209,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', contiDrawer: false, contiDrawerYm: null, rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '', finHookOpen: false };
+    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', contiYear: '', contiDrawer: false, contiDrawerYm: null, rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '', finHookOpen: false };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -1065,14 +1065,33 @@
   function contiStatusLabel(cf) {
     return (cf && cf.row && cf.row.is_published === false) ? '초안' : '확정';
   }
-  /* ── v4.3.3 콘티 목록: 검색창 1개 + 접을 수 있는 날짜 드로어 (월 선택 탭 → 날짜 격자) ──
-     · 평소 화면 = 검색창(+📅 버튼) 하나만 · 검색창 focus 또는 📅 탭 → 검색창 바로 아래 드로어가 스르륵 열림
-     · 윗줄 = 월 선택 탭(전체 · 12월 · 11월 …), 아랫줄 = 그 달 날짜 3~4열 격자 (가로 스크롤 없음)
-     · 날짜 탭 → 즉시 필터 적용 + 드로어 자동 닫힘 · 검색어와 AND · 날짜 필터는 배지(📅 12/11(금) ×)로 해제 */
-  function contiMonthsInfo() {
+  /* ── v4.3.4 콘티 목록: 검색창 1개 + 접을 수 있는 날짜 드로어 (연도 탭 → 월 선택 탭 → 날짜 격자) ──
+     · 드로어 맨 윗줄 = 연도 선택 탭(전체 · 2027년 · 2026년 — DB 콘티 연도 + 올해/내년 기본, 최신순)
+     · 연도를 고르면 아랫줄 월 선택 탭이 그 연도 월만으로 필터 (2027년 0건이면 「2027년 콘티가 아직 없어요」 + 새 콘티 만들기)
+     · 날짜 탭 → 즉시 필터 적용 + 드로어 자동 닫힘 · 검색어 + 연도 + 날짜 AND
+     · 목록은 연도별 그룹 헤더(2027년 / 2026년 · 29개)로 구분 · 날짜 배지는 26.12.11(금) × · 연도만 고르면 2026년 × */
+  function contiYearsInfo() {
     var c = RC();
+    var set = {};
+    c.contiDates().forEach(function (dt) { var y = String(dt).slice(0, 4); if (/^\d{4}$/.test(y)) set[y] = 1; });
+    var now = new Date().getFullYear();
+    set[String(now)] = 1;           /* 올해 기본 포함 */
+    set[String(now + 1)] = 1;       /* 내년(2027) 기본 포함 */
+    return Object.keys(set).sort().reverse();
+  }
+  function contiYearCount(year) {
+    var y = String(year || '');
+    if (!y) return RC().contiDates().length;
+    return RC().contiDates().filter(function (dt) { return String(dt).slice(0, 4) === y; }).length;
+  }
+  function contiMonthsInfo(year) {
+    var c = RC();
+    var y = String(year || '');
     var map = {};
-    c.contiDates().forEach(function (dt) { var ym = String(dt).slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) map[ym] = (map[ym] || 0) + 1; });
+    c.contiDates().forEach(function (dt) {
+      if (y && String(dt).slice(0, 4) !== y) return;
+      var ym = String(dt).slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) map[ym] = (map[ym] || 0) + 1;
+    });
     return Object.keys(map).sort().reverse().map(function (ym) { return { ym: ym, n: map[ym] }; });
   }
   function contiFilteredList() {
@@ -1080,8 +1099,10 @@
     var dates = c.contiDates().slice().reverse();   /* 최신 날짜 먼저 */
     var q = String(UI.contiQ || '').trim().toLowerCase();
     var day = String(UI.contiDay || '');
+    var year = String(UI.contiYear || '');
     var list = [];
     dates.forEach(function (dt) { var cf = c.contiFor(dt); if (cf) list.push({ date: dt, cf: cf }); });
+    if (year) list = list.filter(function (x) { return x.date.slice(0, 4) === year; });
     if (day) list = list.filter(function (x) { return x.date === day; });
     if (q) {
       list = list.filter(function (x) {
@@ -1102,26 +1123,33 @@
     }
     return out;
   }
-  function contiDayLabel(dt, withWeek) {
+  function contiDayLabel(dt, withWeek, withYear) {
     var p = String(dt).split('-');
     var d = parseYmd(dt);
-    var lbl = parseInt(p[1], 10) + '/' + parseInt(p[2], 10);
+    var lbl = withYear ? (p[0].slice(2, 4) + '.' + parseInt(p[1], 10) + '.' + parseInt(p[2], 10)) : (parseInt(p[1], 10) + '/' + parseInt(p[2], 10));
     if (withWeek) lbl += '(' + WD[d.getDay()] + ')';
     return lbl;
   }
-  /* v4.3.3: 드로어에서 보고 있는 달 — 날짜 필터의 달 → 가장 최근 콘티 달. ''(전체)는 월 탭을 '전체'로 고른 뒤에만 */
+  /* v4.3.4: 드로어에서 보고 있는 달 — 고른 달(그 연도 범위 안) → 날짜 필터의 달 → 그 연도에서 가장 최근 콘티 달
+     ''(전체)는 월 탭을 '전체'로 고른 뒤에만 · 콘티가 없는 연도(2027)는 '' → 빈 안내 */
   function contiDrawerYm() {
     var v = UI.contiDrawerYm;
-    if (v !== null && v !== undefined) return String(v);
-    if (UI.contiDay) return String(UI.contiDay).slice(0, 7);
-    var ms = contiMonthsInfo();
+    var year = String(UI.contiYear || '');
+    if (v !== null && v !== undefined) {
+      v = String(v);
+      if (!v) return '';
+      if (!year || v.slice(0, 4) === year) return v;
+    }
+    if (UI.contiDay && (!year || String(UI.contiDay).slice(0, 4) === year)) return String(UI.contiDay).slice(0, 7);
+    var ms = contiMonthsInfo(year);
     return ms.length ? ms[0].ym : '';
   }
-  /* v4.3.3: 드로어 날짜 격자 — 달을 고르면 그 달 날짜를 오름차순(달력 순서)으로:
-     콘티 있는 날(특별예배 포함 · 네이비+점) + 콘티 없는 금요일(점선 회색). '전체'면 실제 콘티가 있는 날 최신순 */
-  function contiDrawerDates(ym) {
+  /* v4.3.4: 드로어 날짜 격자 — 연도 범위 안에서 달을 고르면 그 달 날짜를 오름차순(달력 순서)으로:
+     콘티 있는 날(특별예배 포함 · 네이비+점) + 콘티 없는 금요일(점선 회색). '전체'면 그 연도(또는 전체) 콘티 날 최신순 */
+  function contiDrawerDates(ym, year) {
     var c = RC();
-    var dates = c.contiDates();
+    var y = String(year || '');
+    var dates = c.contiDates().filter(function (dt) { return !y || String(dt).slice(0, 4) === y; });
     var hasMap = {};
     dates.forEach(function (dt) { hasMap[dt] = true; });
     var out = [];
@@ -1134,10 +1162,21 @@
     }
     return out;
   }
-  function contiDrawerMonthsHtml(ym) {
-    var months = contiMonthsInfo();
+  /* v4.3.4: 드로어 맨 윗줄 — 연도 선택 탭 (전체 · 2027년 · 2026년 · 최신순) */
+  function contiDrawerYearsHtml(year) {
+    var years = contiYearsInfo();
+    var h = '<div class="cf-years" id="contiYears" role="tablist" aria-label="콘티 연도 선택">';
+    h += '<button type="button" class="cf-chip cf-ychip' + (!year ? ' on' : '') + '" data-act="conti-year" data-year="" role="tab" aria-selected="' + (!year ? 'true' : 'false') + '">전체</button>';
+    years.forEach(function (y) {
+      var on = (String(year) === y);
+      h += '<button type="button" class="cf-chip cf-ychip' + (on ? ' on' : '') + '" data-act="conti-year" data-year="' + esc(y) + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + esc(y) + '년</button>';
+    });
+    return h + '</div>';
+  }
+  function contiDrawerMonthsHtml(year, ym) {
+    var months = contiMonthsInfo(year);
     var years = {};
-    months.forEach(function (m) { years[m.ym.slice(0, 4)] = 1; });
+    if (!year) months.forEach(function (m) { years[m.ym.slice(0, 4)] = 1; });
     var multiYear = Object.keys(years).length > 1;
     var h = '<div class="cf-months" id="contiMonths" role="tablist" aria-label="콘티 월 선택">';
     h += '<button type="button" class="cf-chip' + (!ym ? ' on' : '') + '" data-act="conti-month" data-ym="" role="tab" aria-selected="' + (!ym ? 'true' : 'false') + '">전체</button>';
@@ -1149,13 +1188,23 @@
     return h + '</div>';
   }
   function contiDrawerHtml() {
+    var year = String(UI.contiYear || '');
     var ym = contiDrawerYm();
-    var tiles = contiDrawerDates(ym);
+    var tiles = contiDrawerDates(ym, year);
     var curD = String(UI.contiDay || '');
+    var ynone = !!year && !contiYearCount(year);
     var h = '<div class="cf-drawer-h"><span class="cf-drawer-k">날짜로 찾기</span><button type="button" class="cf-drawer-close" data-act="conti-drawer-close">닫기</button></div>';
-    h += contiDrawerMonthsHtml(ym);
+    h += contiDrawerYearsHtml(year);
+    h += contiDrawerMonthsHtml(year, ym);
     h += '<div class="cf-grid" id="contiDays" role="group" aria-label="콘티 날짜 선택">';
-    if (!tiles.length) h += '<div class="cf-grid-empty">' + (ym ? '이 달에는 콘티가 없어요.' : '아직 콘티가 없어요.') + '</div>';
+    if (!tiles.length) {
+      if (ynone) {
+        h += '<div class="cf-grid-empty cf-year-none" id="contiYearNone"><span class="cf-year-none-t">' + esc(year) + '년 콘티가 아직 없어요</span>' +
+          (isExec() ? '<button type="button" class="cf-new-btn" data-act="conti-new">＋ 새 콘티 만들기</button>' : '') + '</div>';
+      } else {
+        h += '<div class="cf-grid-empty">' + (ym ? '이 달에는 콘티가 없어요.' : '아직 콘티가 없어요.') + '</div>';
+      }
+    }
     tiles.forEach(function (x) {
       var on = (x.date === curD);
       var d = parseYmd(x.date);
@@ -1169,13 +1218,22 @@
     h += '</div>';
     return h;
   }
-  /* v4.3.3: 날짜 필터가 적용 중일 때만 검색창 바로 아래 작은 배지 1개 — × 누르면 즉시 해제 */
+  /* v4.3.4: 검색창 바로 아래 배지 — 날짜가 있으면 「📅 26.12.11(금) ×」(연도까지 표시) · 연도만 있으면 「2026년 ×」
+     × 누르면 날짜만 해제(연도 필터는 남음 — 한 단계씩) · 연도 배지 × 또는 전체 보기 → 연도까지 해제 */
   function contiDateBadgeHtml() {
     var d = String(UI.contiDay || '');
-    if (!d) return '';
-    return '<button type="button" class="cf-badge" id="contiDateBadge" data-act="conti-badge-clear" aria-label="날짜 필터 해제">' +
-      '<span class="cf-badge-t">📅 ' + esc(contiDayLabel(d, true)) + '</span><span class="cf-badge-x" aria-hidden="true">×</span>' +
-    '</button>';
+    var y = String(UI.contiYear || '');
+    var h = '';
+    if (d) {
+      h += '<button type="button" class="cf-badge" id="contiDateBadge" data-act="conti-badge-clear" aria-label="날짜 필터 해제">' +
+        '<span class="cf-badge-t">📅 ' + esc(contiDayLabel(d, true, true)) + '</span><span class="cf-badge-x" aria-hidden="true">×</span>' +
+      '</button>';
+    } else if (y) {
+      h += '<button type="button" class="cf-badge cf-badge-year" id="contiYearBadge" data-act="conti-year-badge-clear" aria-label="연도 필터 해제">' +
+        '<span class="cf-badge-t">' + esc(y) + '년</span><span class="cf-badge-x" aria-hidden="true">×</span>' +
+      '</button>';
+    }
+    return '<div class="cf-badges" id="contiBadges"' + (h ? '' : ' hidden') + '>' + h + '</div>';
   }
   function syncContiDrawer() {
     var dr = document.getElementById('contiDrawer');
@@ -1183,43 +1241,83 @@
     if (btn) { btn.classList.toggle('on', !!UI.contiDrawer); btn.setAttribute('aria-expanded', UI.contiDrawer ? 'true' : 'false'); }
     if (dr) { dr.hidden = !UI.contiDrawer; if (UI.contiDrawer) dr.innerHTML = contiDrawerHtml(); }
   }
+  /* v4.3.4: 검색어 입력·배지 해제·연도 탭 → 목록/메타/배지만 즉시 다시 그림 (검색창·드로어 상태 유지) */
+  function refreshContiList() {
+    var cl = document.getElementById('contiList'); if (cl) cl.innerHTML = contiListHtml();
+    var cm = document.getElementById('contiMeta'); if (cm) cm.innerHTML = contiMetaHtml();
+    var cb = document.getElementById('contiBadges'); if (cb) cb.outerHTML = contiDateBadgeHtml();
+  }
   function contiMetaHtml() {
     var n = contiFilteredList().length;
     var q = String(UI.contiQ || '').trim();
     var day = String(UI.contiDay || '');
-    var base = day ? day : '전체';
+    var year = String(UI.contiYear || '');
+    var base = day ? day : (year ? year + '년' : '전체');
     return '<span>' + esc(base + (q ? ' 검색 결과' : ' 콘티')) + '</span><b>' + n + '개</b>';
+  }
+  /* v4.3.4: 목록 연도별 그룹 헤더 — 「2026년 · 29개」 (빈 연도는 「2027년」 + 「2027년 콘티가 아직 없어요」 카드) */
+  function contiYearHeadHtml(year, n) {
+    return '<div class="cs-year-head" data-year="' + esc(year) + '"><b class="cs-year-t">' + esc(year) + '년</b>' +
+      (n != null ? ' <span class="cs-year-n">· ' + n + '개</span>' : '') + '</div>';
+  }
+  function contiYearEmptyCardHtml(year, canReset) {
+    var isE = isExec();
+    return '<div class="cs-card cf-empty cs-year-empty" id="contiEmpty">' +
+      '<div class="empty-note">' + esc(year) + '년 콘티가 아직 없어요' + (isE ? ' — 「새 콘티 만들기」로 첫 콘티를 올려 보세요.' : '') + '</div>' +
+      (isE ? '<div class="cf-empty-act"><button type="button" class="cf-reset-btn" data-act="conti-new">＋ 새 콘티 만들기</button></div>' : '') +
+      (canReset ? '<div class="cf-empty-act cf-empty-act2"><button type="button" class="cf-reset-link" data-act="conti-filter-reset">전체 보기</button></div>' : '') +
+    '</div>';
+  }
+  function contiCardHtml(x, c) {
+    var cf = x.cf, dt = x.date;
+    var songs = c.songsFor(dt);
+    return '<button type="button" class="conti-card" data-act="conti-open" data-date="' + esc(dt) + '">' +
+      '<span class="cs-cc-ic">' + ICON.list + '</span>' +
+      '<span class="cs-cc-main">' +
+        '<span class="cs-cc-date">' + esc(dt) + ' · ' + esc(cf.service_tag || '예배') + '</span>' +
+        '<b class="cs-cc-title">' + esc(contiDisplayTitle(dt, cf)) + '</b>' +
+        (cf.subtitle ? '<span class="cs-cc-sub">' + esc(cf.subtitle) + '</span>' : (cf.emphasis ? '<span class="cs-cc-sub">' + esc(cf.emphasis) + '</span>' : '')) +
+        '<span class="cs-cc-chips"><i class="cs-chip blue">곡 ' + songs.length + '개</i><i class="cs-chip gray">' + contiStatusLabel(cf) + '</i></span>' +
+      '</span>' +
+      '<span class="cs-cc-arrow">›</span>' +
+    '</button>';
   }
   function contiListHtml() {
     var c = RC();
     var list = contiFilteredList();
-    var q = String(UI.contiQ || '').trim().toLowerCase();
+    var q = String(UI.contiQ || '').trim();
     var curD = String(UI.contiDay || '');
+    var year = String(UI.contiYear || '');
     var total = c.contiDates().length;
+    var years = contiYearsInfo();
     if (!list.length) {
+      if (year && !contiYearCount(year)) {
+        return contiYearHeadHtml(year, null) + contiYearEmptyCardHtml(year, true);
+      }
       var msg;
       if (curD) msg = c.contiFor(curD) ? '검색어에 맞는 콘티가 없어요.' : '그 날짜 콘티가 없어요';
       else if (q) msg = '검색 결과가 없어요.';
       else msg = isExec() ? '아직 콘티가 없어요 — 위 「+ 새 콘티 만들기」로 만들어 보세요.' : '아직 올라온 콘티가 없어요. 팀장·임원이 콘티를 만들면 여기에 보여요.';
-      var canReset = total > 0 && (q || curD);
+      var canReset = total > 0 && (q || curD || year);
       return '<div class="cs-card cf-empty" id="contiEmpty"><div class="empty-note">' + msg + '</div>' +
         (canReset ? '<div class="cf-empty-act"><button type="button" class="cf-reset-btn" data-act="conti-filter-reset">전체 보기</button></div>' : '') +
         '</div>';
     }
-    return list.map(function (x) {
-      var cf = x.cf, dt = x.date;
-      var songs = c.songsFor(dt);
-      return '<button type="button" class="conti-card" data-act="conti-open" data-date="' + esc(dt) + '">' +
-        '<span class="cs-cc-ic">' + ICON.list + '</span>' +
-        '<span class="cs-cc-main">' +
-          '<span class="cs-cc-date">' + esc(dt) + ' · ' + esc(cf.service_tag || '예배') + '</span>' +
-          '<b class="cs-cc-title">' + esc(contiDisplayTitle(dt, cf)) + '</b>' +
-          (cf.subtitle ? '<span class="cs-cc-sub">' + esc(cf.subtitle) + '</span>' : (cf.emphasis ? '<span class="cs-cc-sub">' + esc(cf.emphasis) + '</span>' : '')) +
-          '<span class="cs-cc-chips"><i class="cs-chip blue">곡 ' + songs.length + '개</i><i class="cs-chip gray">' + contiStatusLabel(cf) + '</i></span>' +
-        '</span>' +
-        '<span class="cs-cc-arrow">›</span>' +
-      '</button>';
-    }).join('');
+    var groups = {};
+    list.forEach(function (x) { var y = x.date.slice(0, 4); (groups[y] = groups[y] || []).push(x); });
+    var ylist = years.filter(function (y) { return groups[y] && groups[y].length; });
+    var showEmptyYears = !q && !curD && !year;   /* 전체 보기 — 올해·내년 중 아직 콘티 없는 연도(2027년)도 그룹 헤더로 */
+    var html = '';
+    (showEmptyYears ? years : ylist).forEach(function (y) {
+      var items = groups[y] || [];
+      if (!items.length) {
+        html += contiYearHeadHtml(y, null) + contiYearEmptyCardHtml(y, false);
+        return;
+      }
+      html += contiYearHeadHtml(y, items.length);
+      html += items.map(function (x) { return contiCardHtml(x, c); }).join('');
+    });
+    return html;
   }
 
   function renderConti() {
@@ -4739,6 +4837,16 @@
     if (!bar) return;
     var on = previewOn();
     bar.hidden = !on;
+    syncTopbarH();
+  }
+  /* v4.3.4: 상단 헤더가 position:fixed(단색 매트 #0A2C59) → 컨텐츠가 가리지 않게 실제 높이를 --topbar-h 로 보정
+     (safe-area-inset-top + 로고 줄 + 미리보기 띠까지 실측 · 첫 페인트용 기본값은 CSS :root 의 --topbar-h) */
+  function syncTopbarH() {
+    var tb = document.getElementById('topbar');
+    if (!tb) return;
+    var h = tb.getBoundingClientRect().height;
+    if (!h) return;
+    document.documentElement.style.setProperty('--topbar-h', Math.round(h * 100) / 100 + 'px');
   }
 
   function openAuthSheet(mode) {
@@ -5290,6 +5398,25 @@
         if (csInp && document.activeElement === csInp) csInp.blur();
         break;
       }
+      case 'conti-year': {
+        /* v4.3.4: 드로어 맨 윗줄 연도 선택 탭 — 그 연도로 목록 필터 + 월 탭·날짜 격자를 그 연도 범위로 (검색어와 AND)
+           드로어는 열린 채로 둔다 · 날짜 선택은 초기화 · 월 선택도 그 연도의 가장 최근 달로 */
+        UI.contiYear = el.dataset.year || '';
+        UI.contiDay = '';
+        UI.contiDrawerYm = null;
+        UI.contiDrawer = true;
+        syncContiDrawer();
+        refreshContiList();
+        break;
+      }
+      case 'conti-year-badge-clear': {
+        /* v4.3.4: 연도 배지 × → 연도 필터까지 해제 (전체 보기) */
+        UI.contiYear = ''; UI.contiDay = '';
+        UI.contiDrawer = false; UI.contiDrawerYm = null;
+        syncContiDrawer();
+        refreshContiList();
+        break;
+      }
       case 'conti-month': {
         /* v4.3.3: 드로어 안의 월 선택 탭 — 그 달 날짜 격자만 바뀢다 (목록 필터는 날짜를 골라야 적용) */
         UI.contiDrawerYm = el.dataset.ym || '';
@@ -5301,14 +5428,17 @@
         var cdy = el.dataset.date || '';
         if (!cdy) break;
         UI.contiDay = cdy;              /* v4.3.3: 날짜 선택 → 필터 적용 + 드로어 자동 닫힘 */
+        UI.contiYear = cdy.slice(0, 4); /* v4.3.4: 날짜의 연도를 연도 필터로 함께 고정 (연도 + 날짜 AND) */
         UI.contiDrawer = false;
         renderConti();
         break;
       }
       case 'conti-badge-clear': {
+        /* v4.3.4: 날짜 배지 × → 날짜만 해제 (연도 필터는 남아 연도 배지로 한 번 더 해제) */
         UI.contiDay = '';
         UI.contiDrawer = false;
-        renderConti();
+        syncContiDrawer();
+        refreshContiList();
         break;
       }
       case 'roles-grp-toggle': {
@@ -5320,7 +5450,7 @@
         break;
       }
       case 'conti-filter-reset': {
-        UI.contiMonth = ''; UI.contiDay = ''; UI.contiQ = ''; UI.contiDrawer = false; UI.contiDrawerYm = null;
+        UI.contiMonth = ''; UI.contiDay = ''; UI.contiYear = ''; UI.contiQ = ''; UI.contiDrawer = false; UI.contiDrawerYm = null;
         renderConti(); window.scrollTo(0, 0);
         break;
       }
@@ -5723,10 +5853,7 @@
     }
     if (t.id === 'contiSearch') {
       UI.contiQ = t.value;
-      var cl = document.getElementById('contiList');
-      if (cl) cl.innerHTML = contiListHtml();
-      var cm = document.getElementById('contiMeta');
-      if (cm) cm.innerHTML = contiMetaHtml();
+      refreshContiList();
       return;
     }
     if (t.id === 'sheetSearch') {
@@ -6003,7 +6130,13 @@
     });
   }
 
+  window.addEventListener('resize', syncTopbarH);
+  window.addEventListener('orientationchange', function () { setTimeout(syncTopbarH, 120); });
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(syncTopbarH, function () {});
+  }
   window.addEventListener('load', function () {
+    syncTopbarH();
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').then(function (reg) {
         swReg = reg;
@@ -6068,6 +6201,7 @@
 
   renderAuthBar();
   renderPreviewBar();
+  syncTopbarH();
   syncTabbar();
   renderHome();
   renderConti();

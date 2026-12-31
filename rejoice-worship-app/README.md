@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.3.3
+# REJOICE 찬양팀 2027 — v4.3.4
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,25 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3.4 변경 (📅 콘티 연도 분리 · 🎨 iOS 상단 fixed 단색 매트 #0A2C59)
+- **📅 콘티 연도 분리 (`#23940` "그리고 콘티는 연도도 나눠야해")**
+  - **검색창 드로어(`#contiDrawer`) 맨 윗줄 = 연도 선택 탭** `#contiYears`: **`전체 · 2027년 · 2026년`** — 실제 DB 콘티 연도 + 올해/내년(2027) 기본 포함 · 최신순 (`contiYearsInfo()`)
+  - 연도를 고르면 아랫줄 **월 선택 탭(`#contiMonths`)이 그 연도 월만**으로 필터: `2026년` → `전체 · 12월 (2) · 11월 (3) … 2월 (1)` · `2027년` → 2027년 콘티 월만(0건이면 월 탭은 `전체`만, 날짜 격자에 **`2027년 콘티가 아직 없어요` + `＋ 새 콘티 만들기` 버튼**)
+  - **연도 탭은 목록 필터로도 적용** — 연도만 고르면 그 연도 콘티 전체(`2026년 콘티 29개`) · 2027년은 `2027년 콘티가 아직 없어요` + `＋ 새 콘티 만들기` + `전체 보기` · 월 탭은 v4.3.3대로 날짜 격자만 바꿈
+  - **콘티 목록 연도별 그룹 헤더** `.cs-year-head`: `2027년`(빈 연도 → 0건 안내 카드) · `2026년 · 29개` · 전체 보기일 때도 연도가 섞이지 않게 구분 · 검색·날짜·연도 필터 중에는 맞는 연도 그룹만
+  - **날짜 배지는 연도까지 표시**: `📅 26.12.11(금) ×` · 연도만 고르면 `2026년 ×`(골드 배지) · `×`는 한 단계씩 해제(날짜 → 연도 → 전체)
+  - **검색어 + 연도 + 날짜 AND** 완벽 유지 (예: `11일` + `2026년` + `12/11(금)` → 1개 · `2026-12-11 검색 결과 1개`)
+  - 320/360/375/390px 가로 넘침 0 · 연도 칩 1줄 · 드로어·목록 320px 실측 PASS
+- **🎨 iOS 상단 다이나믹 아일랜드 blur/두 톤 제거 (실기기 `IMG_5584` · "위에가 좀 흐리잖아")**
+  - `IMG_5584` 실측: status bar 뒤는 `rgb(10,44,89)` = #0A2C59 그대로 · 로고 줄 부근에 ±1~2 밝은 띠(약한 서리(프로스트) 느낌)는 **iOS 26 Liquid Glass 의 top edge scroll-frost**(OS가 safe-area 위에 거는 효과)로 확인 — 앱 CSS 에는 그런 색이 없음
+  - `.topbar`: **`position: sticky` → `position: fixed; top:0; left:0; right:0; z-index:60`** · **`background:#0A2C59 !important`** · `background-image:none !important` · **`backdrop-filter:none !important`** · `box-shadow:none !important` · `::before/::after` 없음 · `padding-top:max(10px, env(safe-area-inset-top))` → 상태바~로고 줄까지 같은 단색 매트
+  - `html`/`body` 배경: 모바일에서 **`linear-gradient` 제거** → 상단·오버스크롤 전부 단색 **#0A2C59** · `html{scroll-padding-top:var(--topbar-h)}`
+  - **컨텐츠 `--topbar-h` 보정**: `syncTopbarH()` 가 실제 topbar 높이를 측정해 `--topbar-h` 로 설정 → `.main{padding-top:var(--topbar-h)}` · resize·orientationchange·폰트 로드·미리보기 띠 전환 때 재측정 · 첫 페인트 기본값 `calc(max(10px, safe-area) + 49px)`
+  - 고정 헤더(z 60) 위로 올라와야 하는 기존 레이어 z-index 재정렬: `.subpage` 61 · `.scrim` 62 · `.cs-player` 63 · `.sheet`/`.cs-editor`/`.cs-pdf` 64 (`.viewer`·`.appr-gate`·`.toast` 80 · `.cs-zoom` 95 그대로) → 하위 화면·바텀시트·플레이어·에디터·스크림이 헤더를 정상적으로 덮음
+  - `index.html`: `<meta name="theme-color" content="#0A2C59">` 1개 · `apple-mobile-web-app-status-bar-style=black-translucent` · `viewport-fit=cover` 유지 · manifest `theme_color`/`background_color` `#0A2C59` 그대로
+- `APP_VERSION = '4.3.4'` · `?v=4.3.4` · `sw.js CACHE = 'rejoice-v4.3.4'` · `version.json`
+- 검증: `verify_v434_live.py` 로컬/실배포 PASS ·보드 `shots/live434_year_tabs_and_topbar.png`
 
 ## v4.3.3 변경 (🔍 콘티 검색창 날짜 드로어 · ⚡ 시트 3종 자동 연결(임원 DB) · iOS 상단 상태바 #0A2C59)
 - **콘티 목록 — 검색창 1개 + 접이식 날짜 드로어**
