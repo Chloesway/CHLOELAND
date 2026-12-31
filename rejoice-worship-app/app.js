@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.2 (v4.3.2: 📅 콘티 목록 달력 피커 → 금요일 날짜 칩 바(월 선택=그 달 금요일 전부+특별예배 · 전체=콘티 있는 날 최신순 · 다시 탭/× 해제 · 검색어 AND) · 운영→팀원 관리 기본 접힘 아코디언(팀장·임원/팀원)+2줄 카드형 행 · 회계 세 번째 주머니 「팀 회비」(team_dues_budget · 완납 기준 자동 합계 참고 · 지출 분류/필터 팀 회비 · 회비 시트 열기 · 3시트 연결) · 좁은 화면 우측 배경 틈새 0 · v4.3.1: 콘티 목록 월별 칩·날짜 선택 필터 · 팀원 관리 2섹션 분리·탈퇴 처리 · 가입 실명 안내 · 회계 식비/중앙예산 분리 · v4.3: 무료 Web Push 알림 · 자동/당겨서 새로고침 · 새 버전 배너) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.3 (v4.3.3: 🔍 콘티 목록 검색창 1개+날짜 드로어(검색창 focus/📅 → 월 선택 탭·날짜 3~4열 격자 · 날짜 선택 즉시 필터+드로어 닫힘 · 📅 12/11(금) × 배지) · ⚡ 구글 시트 3종 Apps Script 웹훅 URL을 임원 전용 DB(finance_settings)에서 자동 연결(✅ 식비 · 중앙예산 · 회비 시트 자동 연결됨 · 주소 변경/해제는 열어서 · member 비노출) · iOS 상단 상태바 뒤까지 #0A2C59 불투명 고정 · v4.3.2: 📅 콘티 목록 달력 피커 → 금요일 날짜 칩 바(월 선택=그 달 금요일 전부+특별예배 · 전체=콘티 있는 날 최신순 · 다시 탭/× 해제 · 검색어 AND) · 운영→팀원 관리 기본 접힘 아코디언(팀장·임원/팀원)+2줄 카드형 행 · 회계 세 번째 주머니 「팀 회비」(team_dues_budget · 완납 기준 자동 합계 참고 · 지출 분류/필터 팀 회비 · 회비 시트 열기 · 3시트 연결) · 좁은 화면 우측 배경 틈새 0 · v4.3.1: 콘티 목록 월별 칩·날짜 선택 필터 · 팀원 관리 2섹션 분리·탈퇴 처리 · 가입 실명 안내 · 회계 식비/중앙예산 분리 · v4.3: 무료 Web Push 알림 · 자동/당겨서 새로고침 · 새 버전 배너) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.2';
+  var APP_VERSION = '4.3.3';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -209,7 +209,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '' };
+    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', contiDrawer: false, contiDrawerYm: null, rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '', finHookOpen: false };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -1065,7 +1065,10 @@
   function contiStatusLabel(cf) {
     return (cf && cf.row && cf.row.is_published === false) ? '초안' : '확정';
   }
-  /* ── v4.3.1 콘티 목록 필터: 월별 칩 · 검색어 AND · v4.3.2 날짜 달력 피커 → 금요일 날짜 칩 바 ── */
+  /* ── v4.3.3 콘티 목록: 검색창 1개 + 접을 수 있는 날짜 드로어 (월 선택 탭 → 날짜 격자) ──
+     · 평소 화면 = 검색창(+📅 버튼) 하나만 · 검색창 focus 또는 📅 탭 → 검색창 바로 아래 드로어가 스르륵 열림
+     · 윗줄 = 월 선택 탭(전체 · 12월 · 11월 …), 아랫줄 = 그 달 날짜 3~4열 격자 (가로 스크롤 없음)
+     · 날짜 탭 → 즉시 필터 적용 + 드로어 자동 닫힘 · 검색어와 AND · 날짜 필터는 배지(📅 12/11(금) ×)로 해제 */
   function contiMonthsInfo() {
     var c = RC();
     var map = {};
@@ -1076,12 +1079,10 @@
     var c = RC();
     var dates = c.contiDates().slice().reverse();   /* 최신 날짜 먼저 */
     var q = String(UI.contiQ || '').trim().toLowerCase();
-    var ym = String(UI.contiMonth || '');
     var day = String(UI.contiDay || '');
     var list = [];
     dates.forEach(function (dt) { var cf = c.contiFor(dt); if (cf) list.push({ date: dt, cf: cf }); });
     if (day) list = list.filter(function (x) { return x.date === day; });
-    else if (ym) list = list.filter(function (x) { return x.date.slice(0, 7) === ym; });
     if (q) {
       list = list.filter(function (x) {
         var songs = c.songsFor(x.date).map(function (s) { return s.title || ''; }).join(' ');
@@ -1091,30 +1092,13 @@
     }
     return list;
   }
-  /* v4.3.2: 그 달의 금요일 날짜 전부 (최신순 아님 · 오름차순) */
+  /* v4.3.2: 그 달의 금요일 날짜 전부 (오름차순) */
   function contiFridaysOfMonth(ym) {
     var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
     var out = [], d = new Date(y, m - 1, 1);
     while (d.getMonth() === m - 1) {
       if (d.getDay() === 5) out.push(ymd(d));
       d.setDate(d.getDate() + 1);
-    }
-    return out;
-  }
-  /* v4.3.2 날짜 칩 목록: 월 선택 = 그 달의 콘티 있는 날(최신순, 특별예배 포함) → 콘티 없는 금요일(최신순)
-     전체 = 실제 콘티가 있는 날 최신순 (금요일이 아닌 특별예배는 요일 표기) */
-  function contiDayChips() {
-    var c = RC();
-    var dates = c.contiDates();
-    var hasMap = {};
-    dates.forEach(function (dt) { hasMap[dt] = true; });
-    var curM = String(UI.contiMonth || '');
-    var out = [];
-    if (curM) {
-      dates.filter(function (dt) { return dt.slice(0, 7) === curM; }).slice().reverse().forEach(function (dt) { out.push({ date: dt, has: true }); });
-      contiFridaysOfMonth(curM).filter(function (dt) { return !hasMap[dt]; }).reverse().forEach(function (dt) { out.push({ date: dt, has: false }); });
-    } else {
-      dates.slice().reverse().forEach(function (dt) { out.push({ date: dt, has: true }); });
     }
     return out;
   }
@@ -1125,87 +1109,99 @@
     if (withWeek) lbl += '(' + WD[d.getDay()] + ')';
     return lbl;
   }
-  function contiDaysHtml() {
+  /* v4.3.3: 드로어에서 보고 있는 달 — 날짜 필터의 달 → 가장 최근 콘티 달. ''(전체)는 월 탭을 '전체'로 고른 뒤에만 */
+  function contiDrawerYm() {
+    var v = UI.contiDrawerYm;
+    if (v !== null && v !== undefined) return String(v);
+    if (UI.contiDay) return String(UI.contiDay).slice(0, 7);
+    var ms = contiMonthsInfo();
+    return ms.length ? ms[0].ym : '';
+  }
+  /* v4.3.3: 드로어 날짜 격자 — 달을 고르면 그 달 날짜를 오름차순(달력 순서)으로:
+     콘티 있는 날(특별예배 포함 · 네이비+점) + 콘티 없는 금요일(점선 회색). '전체'면 실제 콘티가 있는 날 최신순 */
+  function contiDrawerDates(ym) {
+    var c = RC();
+    var dates = c.contiDates();
+    var hasMap = {};
+    dates.forEach(function (dt) { hasMap[dt] = true; });
+    var out = [];
+    if (ym) {
+      dates.forEach(function (dt) { if (dt.slice(0, 7) === ym) out.push({ date: dt, has: true }); });
+      contiFridaysOfMonth(ym).forEach(function (dt) { if (!hasMap[dt]) out.push({ date: dt, has: false }); });
+      out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    } else {
+      dates.slice().reverse().forEach(function (dt) { out.push({ date: dt, has: true }); });
+    }
+    return out;
+  }
+  function contiDrawerMonthsHtml(ym) {
+    var months = contiMonthsInfo();
+    var years = {};
+    months.forEach(function (m) { years[m.ym.slice(0, 4)] = 1; });
+    var multiYear = Object.keys(years).length > 1;
+    var h = '<div class="cf-months" id="contiMonths" role="tablist" aria-label="콘티 월 선택">';
+    h += '<button type="button" class="cf-chip' + (!ym ? ' on' : '') + '" data-act="conti-month" data-ym="" role="tab" aria-selected="' + (!ym ? 'true' : 'false') + '">전체</button>';
+    months.forEach(function (m) {
+      var lbl = (multiYear ? m.ym.slice(2, 4) + '년 ' : '') + parseInt(m.ym.slice(5, 7), 10) + '월';
+      var on = (ym === m.ym);
+      h += '<button type="button" class="cf-chip' + (on ? ' on' : '') + '" data-act="conti-month" data-ym="' + esc(m.ym) + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + lbl + ' <span class="cf-n">(' + m.n + ')</span></button>';
+    });
+    return h + '</div>';
+  }
+  function contiDrawerHtml() {
+    var ym = contiDrawerYm();
+    var tiles = contiDrawerDates(ym);
     var curD = String(UI.contiDay || '');
-    var curM = String(UI.contiMonth || '');
-    var chips = contiDayChips();
-    var h = '<div class="cf-days" id="contiDays" role="group" aria-label="콘티 날짜 칩">';
-    chips.forEach(function (x) {
+    var h = '<div class="cf-drawer-h"><span class="cf-drawer-k">날짜로 찾기</span><button type="button" class="cf-drawer-close" data-act="conti-drawer-close">닫기</button></div>';
+    h += contiDrawerMonthsHtml(ym);
+    h += '<div class="cf-grid" id="contiDays" role="group" aria-label="콘티 날짜 선택">';
+    if (!tiles.length) h += '<div class="cf-grid-empty">' + (ym ? '이 달에는 콘티가 없어요.' : '아직 콘티가 없어요.') + '</div>';
+    tiles.forEach(function (x) {
       var on = (x.date === curD);
       var d = parseYmd(x.date);
-      var week = !!curM || d.getDay() !== 5;   /* 월 보기 = 요일 표시 · 전체 보기 = 금요일이 아닌 특별예배만 (일) */
-      var cls = 'cf-day' + (x.has ? ' has' : '') + (on ? ' on' : '');
+      var week = !!ym || d.getDay() !== 5;   /* 월 보기 = 요일 표시 · 전체 보기 = 금요일이 아닌 특별예배만 (일) */
+      var cls = 'cf-tile' + (x.has ? ' has' : '') + (on ? ' on' : '');
       h += '<button type="button" class="' + cls + '" data-act="conti-day" data-date="' + esc(x.date) + '" data-has="' + (x.has ? '1' : '0') + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(x.date + (x.has ? ' 콘티' : ' 콘티 없음')) + '">' +
         (x.has ? '<i class="cf-day-dot" aria-hidden="true"></i>' : '') +
-        '<span class="cf-day-t">' + esc(contiDayLabel(x.date, week)) + '</span>' +
-        (on ? '<span class="cf-day-x" data-act="conti-date-clear" role="button" aria-label="날짜 필터 해제">×</span>' : '') +
+        '<span class="cf-tile-t">' + esc(contiDayLabel(x.date, week)) + '</span>' +
       '</button>';
     });
     h += '</div>';
     return h;
   }
-  function contiFilterBarHtml() {
-    var months = contiMonthsInfo();
-    var years = {};
-    months.forEach(function (m) { years[m.ym.slice(0, 4)] = 1; });
-    var multiYear = Object.keys(years).length > 1;
-    var curM = String(UI.contiMonth || '');
-    var allOn = !curM;
-    var chips = '<button type="button" class="cf-chip' + (allOn ? ' on' : '') + '" data-act="conti-month" data-ym="" aria-pressed="' + (allOn ? 'true' : 'false') + '">전체</button>';
-    months.forEach(function (m) {
-      var lbl = (multiYear ? m.ym.slice(2, 4) + '년 ' : '') + parseInt(m.ym.slice(5, 7), 10) + '월';
-      var on = (curM === m.ym);
-      chips += '<button type="button" class="cf-chip' + (on ? ' on' : '') + '" data-act="conti-month" data-ym="' + esc(m.ym) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + lbl + ' <span class="cf-n">(' + m.n + ')</span></button>';
-    });
-    return '<div class="cf-bar" id="contiFilterBar" role="group" aria-label="콘티 월·날짜 필터">' +
-      '<div class="cf-months" id="contiMonths" role="group" aria-label="월별 콘티 칩">' + chips + '</div>' +
-      contiDaysHtml() +
-    '</div>';
+  /* v4.3.3: 날짜 필터가 적용 중일 때만 검색창 바로 아래 작은 배지 1개 — × 누르면 즉시 해제 */
+  function contiDateBadgeHtml() {
+    var d = String(UI.contiDay || '');
+    if (!d) return '';
+    return '<button type="button" class="cf-badge" id="contiDateBadge" data-act="conti-badge-clear" aria-label="날짜 필터 해제">' +
+      '<span class="cf-badge-t">📅 ' + esc(contiDayLabel(d, true)) + '</span><span class="cf-badge-x" aria-hidden="true">×</span>' +
+    '</button>';
   }
-  function contiChipFade(box) {
-    var can = box.scrollWidth > box.clientWidth + 1;
-    box.classList.toggle('fade-l', can && box.scrollLeft > 2);
-    box.classList.toggle('fade-r', can && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
-  }
-  function contiScrollActiveChip() {
-    ['contiMonths', 'contiDays'].forEach(function (id) {
-      var box = document.getElementById(id);
-      if (!box) return;
-      var on = box.querySelector('.cf-chip.on, .cf-day.on');
-      if (on && on.offsetWidth) {
-        var br = box.getBoundingClientRect(), or = on.getBoundingClientRect();
-        var left = or.left - br.left + box.scrollLeft;
-        box.scrollLeft = Math.max(0, Math.round(left - (box.clientWidth - on.offsetWidth) / 2));
-      } else { box.scrollLeft = 0; }
-      contiChipFade(box);
-      if (!box._cfFade) { box._cfFade = true; box.addEventListener('scroll', function () { contiChipFade(box); }, { passive: true }); }
-    });
+  function syncContiDrawer() {
+    var dr = document.getElementById('contiDrawer');
+    var btn = document.querySelector('.cs-cal-btn');
+    if (btn) { btn.classList.toggle('on', !!UI.contiDrawer); btn.setAttribute('aria-expanded', UI.contiDrawer ? 'true' : 'false'); }
+    if (dr) { dr.hidden = !UI.contiDrawer; if (UI.contiDrawer) dr.innerHTML = contiDrawerHtml(); }
   }
   function contiMetaHtml() {
     var n = contiFilteredList().length;
     var q = String(UI.contiQ || '').trim();
-    var ym = String(UI.contiMonth || '');
     var day = String(UI.contiDay || '');
-    var base;
-    if (day) base = day;
-    else if (ym) base = ym.slice(0, 4) + '년 ' + parseInt(ym.slice(5, 7), 10) + '월';
-    else base = '전체';
+    var base = day ? day : '전체';
     return '<span>' + esc(base + (q ? ' 검색 결과' : ' 콘티')) + '</span><b>' + n + '개</b>';
   }
   function contiListHtml() {
     var c = RC();
     var list = contiFilteredList();
     var q = String(UI.contiQ || '').trim().toLowerCase();
-    var curM = String(UI.contiMonth || '');
     var curD = String(UI.contiDay || '');
     var total = c.contiDates().length;
     if (!list.length) {
       var msg;
       if (curD) msg = c.contiFor(curD) ? '검색어에 맞는 콘티가 없어요.' : '그 날짜 콘티가 없어요';
       else if (q) msg = '검색 결과가 없어요.';
-      else if (curM) msg = '이 달에는 콘티가 없어요.';
       else msg = isExec() ? '아직 콘티가 없어요 — 위 「+ 새 콘티 만들기」로 만들어 보세요.' : '아직 올라온 콘티가 없어요. 팀장·임원이 콘티를 만들면 여기에 보여요.';
-      var canReset = total > 0 && (q || curM || curD);
+      var canReset = total > 0 && (q || curD);
       return '<div class="cs-card cf-empty" id="contiEmpty"><div class="empty-note">' + msg + '</div>' +
         (canReset ? '<div class="cf-empty-act"><button type="button" class="cf-reset-btn" data-act="conti-filter-reset">전체 보기</button></div>' : '') +
         '</div>';
@@ -1247,8 +1243,14 @@
     host.innerHTML = '<div class="cs-page cs-list">' +
       '<header class="cs-list-head"><h1>콘티 목록</h1><p>예배 순서를 정리하고 팀과 함께 준비하세요.</p></header>' +
       '<div class="cs-list-top">' +
-        '<div class="cs-search">' + ICON.search + '<input id="contiSearch" type="search" placeholder="콘티 제목 · 예배 이름 · 설명 검색" maxlength="40" value="' + esc(UI.contiQ || '') + '" enterkeyhint="search" autocomplete="off"></div>' +
-        contiFilterBarHtml() +
+        '<div class="cs-search-wrap" id="contiSearchWrap">' +
+          '<div class="cs-search cs-search-list">' + ICON.search +
+            '<input id="contiSearch" type="search" placeholder="콘티 제목 · 예배 이름 · 설명 검색" maxlength="40" value="' + esc(UI.contiQ || '') + '" enterkeyhint="search" autocomplete="off">' +
+            '<button type="button" class="cs-cal-btn' + (UI.contiDrawer ? ' on' : '') + '" data-act="conti-drawer-toggle" aria-label="날짜로 찾기" aria-expanded="' + (UI.contiDrawer ? 'true' : 'false') + '">📅</button>' +
+          '</div>' +
+          contiDateBadgeHtml() +
+          '<div class="cf-drawer" id="contiDrawer"' + (UI.contiDrawer ? '' : ' hidden') + '>' + (UI.contiDrawer ? contiDrawerHtml() : '') + '</div>' +
+        '</div>' +
         (isE
           ? '<div class="cs-list-actions">' +
               '<button class="cs-btn-blue" type="button" data-act="conti-new">＋ 새 콘티 만들기</button>' +
@@ -1259,7 +1261,6 @@
       '<div class="cs-list-meta" id="contiMeta">' + contiMetaHtml() + '</div>' +
       '<div class="conti-list" id="contiList">' + contiListHtml() + '</div>' +
     '</div>';
-    contiScrollActiveChip();
   }
 
   function renderContiDetail(host) {
@@ -3504,15 +3505,31 @@
       return r.map(function (v) { return String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t');
     }).join('\n');
   }
-  function budgetHookUrl() { return String(LS.settings.budgetHook || '').trim(); }             /* v3.8: 식비 장부 자동 업로드 */
-  function budgetOpsHookUrl() { return String(LS.settings.budgetOpsHook || '').trim(); }       /* v4.3.1: 중앙예산 장부 자동 업로드 */
-  function budgetHookSummaryTxt() {
-    var hf = !!budgetHookUrl(), ho = !!budgetOpsHookUrl();
-    if (hf && ho) return '식비 · 중앙예산 연결됨';
-    if (hf) return '식비 연결됨 · 중앙예산 미연결';
-    if (ho) return '중앙예산 연결됨 · 식비 미연결';
-    return '식비 / 중앙예산 Apps Script 웹 앱 주소';
+  /* v4.3.3: 구글 시트 3종 Apps Script 웹훅 URL — 임원 전용 DB(finance_settings)에서 자동으로 읽어 온다 (localStorage 불필요)
+     · exec/leader 로그인 → loadAll이 finance_settings(RLS is_exec)에서 3개 URL을 읽어 모든 임원 폰에서 즉시 연결됨
+     · member는 finance_settings SELECT RLS가 막으므로 URL이 절대 내려오지 않는다 (화면에도 안 보임)
+     · DB 값이 있으면 그것만 사용(비우면 해제) · DB가 없을 때(비로그인 등)만 옛 로컬 설정값으로 대체 */
+  function financeHookDb(col) {
+    var c = RC();
+    if (c && c.isLoggedIn && c.isLoggedIn() && isExec() && c.D && c.D.finance) {
+      return String(c.D.finance[col] || '').trim();
+    }
+    return null;
   }
+  function budgetHookUrl() { var d = financeHookDb('food_webhook_url'); return (d !== null ? d : String(LS.settings.budgetHook || '')).trim(); }          /* v4.3.3: 식비 장부 자동 업로드 */
+  function budgetOpsHookUrl() { var d = financeHookDb('central_webhook_url'); return (d !== null ? d : String(LS.settings.budgetOpsHook || '')).trim(); }   /* v4.3.3: 중앙예산 장부 자동 업로드 */
+  function duesHookUrl() { var d = financeHookDb('dues_webhook_url'); return (d !== null ? d : String(LS.settings.duesHook || '')).trim(); }               /* v4.3.3: 회비 장부 자동 업로드 */
+  function finHookBadge() {
+    var f = !!budgetHookUrl(), c = !!budgetOpsHookUrl(), d = !!duesHookUrl();
+    if (f && c && d) return { all: true, txt: '✅ 식비 · 중앙예산 · 회비 시트 자동 연결됨' };
+    var on = [], off = [];
+    if (f) on.push('식비'); else off.push('식비');
+    if (c) on.push('중앙예산'); else off.push('중앙예산');
+    if (d) on.push('회비'); else off.push('회비');
+    if (!on.length) return { all: false, txt: 'Apps Script 웹 앱 주소' };
+    return { all: false, txt: '✅ ' + on.join(' · ') + ' 시트 자동 연결됨' + (off.length ? ' · ' + off.join(' · ') + ' 미연결' : '') };
+  }
+  function budgetHookSummaryTxt() { return finHookBadge().txt; }
   /* 자동 업로드(선택): Apps Script 웹 앱 주소가 저장돼 있으면 지출 등록 직후 한 줄 POST (응답은 읽지 않음) */
   function budgetAutoPush(item) {
     if (finBucketOf(item.category) === 'dues') return;   /* v4.3.2: 팀 회비는 회비 장부 시트 구조가 달라 자동 추가를 하지 않아요 */
@@ -3614,7 +3631,6 @@
   function duesTsvText() {
     return duesGrid().map(function (r) { return r.join('\t'); }).join('\n');
   }
-  function duesHookUrl() { return String(LS.settings.duesHook || '').trim(); }
   /* 자동 업로드(선택): Apps Script 주소가 저장돼 있으면 체크할 때마다 해당 이름 행·월 칸을 시트에 기록 */
   function duesAutoPush(sheetRow, month, status) {
     var url = duesHookUrl();
@@ -3685,7 +3701,6 @@
         '<div class="dues-sts">' + stBtn('', 'un', '미납') + stBtn('O', 'paid', 'O 완납') + stBtn('-', 'ex', '- 면제') + '</div>' +
       '</div>';
     }).join('');
-    var hookOn = !!duesHookUrl();
     var driveBox = '<div class="budget-drive dues-drive">' +
         '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 리조이스 회비 장부(2027) · 탭 「납부 체크」 F6:Q26</div>' +
         '<div class="budget-drive-acts">' +
@@ -3694,13 +3709,7 @@
           '<a class="btn gold sm block budget-drive-open" href="' + esc(DUES_SHEET_URL) + '" target="_blank" rel="noopener">↗ 회비 장부 시트 열기</a>' +
         '</div>' +
         '<button class="btn ghost sm block" type="button" data-act="dues-pull" style="margin-top:7px">↻ 시트에서 불러오기</button>' +
-        '<details class="acc budget-hook dues-hook">' +
-          '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + (hookOn ? '연결됨 · 체크할 때마다 시트에 자동 반영' : 'Apps Script 웹 앱 주소') + '</em></span><i></i></summary>' +
-          '<div class="acc-body">' +
-            '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">시트 → 확장 프로그램 → Apps Script에 「회비장부_드라이브_자동연동_스크립트」 코드를 붙여넣고 웹 앱으로 배포한 뒤, 그 주소(…/exec)를 여기에 붙여넣으면 O / - / 미납을 누를 때마다 시트 「납부 체크」의 해당 이름 행·월 칸에 자동으로 반영돼요.</div>' +
-            '<input class="sheet-inp" id="duesHook" type="url" inputmode="url" data-setting="duesHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(duesHookUrl()) + '">' +
-          '</div>' +
-        '</details>' +
+        '<div class="tiny muted dues-hook-note" style="margin-top:6px;line-height:1.5">' + (duesHookUrl() ? '⚡ 회비 시트 자동 연결됨 — 체크하면 시트에 바로 반영돼요.' : '⚡ 회비 시트 자동 연결은 위 지출 장부의 「⚡ 자동 업로드 연결」에서 해요.') + '</div>' +
       '</div>';
     return '<div class="dues-head" id="duesHead">' +
         '<div class="dues-sumline"><b>2027년 ' + month + '월</b> · 전체 ' + ms.length + '명' + (filter ? ' · ' + fl + ' ' + shown.length + '명' : '') + '</div>' +
@@ -4023,17 +4032,26 @@
           '<a class="btn gold sm block bs-wide" href="' + esc(DUES_SHEET_URL) + '" target="_blank" rel="noopener">↗ 회비 시트 열기 (팀 회비)</a>' +
         '</div>' +
         '<div class="budget-sync-note">↓ CSV · 복붙은 지출 내역 필터(<b>전체 · 식비 · 중앙예산 · 팀 회비</b>)에 맞춰 만들어져요. (식비 → 식비 시트 · 중앙예산 → 중앙예산 시트 · 팀 회비 → 팀 회비 시트)</div>' +
-        '<details class="acc budget-hook">' +
-          '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + budgetHookSummaryTxt() + '</em></span><i></i></summary>' +
-          '<div class="acc-body">' +
-            '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">각 시트 → 확장 프로그램 → Apps Script에 자동연동 스크립트를 붙여넣고 웹 앱으로 배포한 뒤, 그 주소(…/exec)를 아래에 붙여넣으면 지출을 등록할 때마다 해당 시트에 자동으로 한 줄씩 추가돼요.</div>' +
-            '<label class="field-lbl" for="budgetHook">식비 장부 웹앱 URL</label>' +
-            '<input class="sheet-inp" id="budgetHook" type="url" inputmode="url" data-setting="budgetHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetHookUrl()) + '">' +
-            '<label class="field-lbl" for="budgetOpsHook">중앙예산 장부 웹앱 URL</label>' +
-            '<input class="sheet-inp" id="budgetOpsHook" type="url" inputmode="url" data-setting="budgetOpsHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetOpsHookUrl()) + '">' +
-          '</div>' +
-        '</details>' +
+        finHookDetailsHtml() +
       '</div>';
+  }
+  /* v4.3.3: ⚡ 자동 업로드 연결 — 3개 시트 웹훅 URL을 임원 전용 DB(finance_settings)에서 자동 연결
+     요약에는 「✅ 식비 · 중앙예산 · 회비 시트 자동 연결됨」 배지 · 열어야 주소 변경/해제 가능 */
+  function finHookDetailsHtml() {
+    var hb = finHookBadge();
+    return '<details class="acc budget-hook" id="finHookAcc"' + (UI.finHookOpen ? ' open' : '') + '>' +
+        '<summary><span><b>⚡ 자동 업로드 연결</b><em class="fin-hook-badge' + (hb.all ? ' on' : '') + '" id="finHookBadge">' + esc(hb.txt) + '</em></span><i></i></summary>' +
+        '<div class="acc-body">' +
+          '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">구글 시트 3종의 Apps Script 웹 앱 주소(…/exec)는 <b>임원 전용 DB</b>에 저장돼, 팀장·임원 누구나 로그인하면 바로 연결돼요. 주소를 바꾸거나 비우고 저장하면 변경·해제돼요.</div>' +
+          '<label class="field-lbl" for="hookFood">식비 장부 웹앱 URL</label>' +
+          '<input class="sheet-inp" id="hookFood" type="url" inputmode="url" data-hook="food" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetHookUrl()) + '">' +
+          '<label class="field-lbl" for="hookCentral">중앙예산 장부 웹앱 URL</label>' +
+          '<input class="sheet-inp" id="hookCentral" type="url" inputmode="url" data-hook="central" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetOpsHookUrl()) + '">' +
+          '<label class="field-lbl" for="hookDues">회비 장부 웹앱 URL</label>' +
+          '<input class="sheet-inp" id="hookDues" type="url" inputmode="url" data-hook="dues" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(duesHookUrl()) + '">' +
+          '<div class="tiny muted" style="margin-top:6px;line-height:1.5">빈 칸으로 지우고 저장하면 그 시트 자동 연결이 해제돼요.</div>' +
+        '</div>' +
+      '</details>';
   }
   function finBudgetCardHtml() {
     return budgetDriveHtml() + finFormHtml() + finFilterHtml() + '<div class="bd-list" id="finList">' + finListHtml() + '</div>';
@@ -4537,7 +4555,7 @@
     if (name === 'finance' && !isExec()) name = 'home';
     if (gateStatus()) { renderApprovalGate(); return; }
     if (UI.tab === 'practice' && name !== 'practice' && window.RejoicePractice) window.RejoicePractice.destroy();
-    if (name === 'conti' && UI.tab !== 'conti') UI.contiView = 'list';
+    if (name === 'conti' && UI.tab !== 'conti') { UI.contiView = 'list'; UI.contiDrawer = false; UI.contiDrawerYm = null; }
     UI.tab = name;
     syncTabbar();
     var appEl = document.getElementById('app');
@@ -5111,6 +5129,7 @@
   });
   document.addEventListener('toggle', function (e) {
     if (e.target && e.target.id === 'orderAcc') UI.orderOpen = !!e.target.open;
+    if (e.target && e.target.id === 'finHookAcc') UI.finHookOpen = !!e.target.open;
   }, true);
   document.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'viewerImg') {
@@ -5257,20 +5276,38 @@
         break;
       }
       case 'conti-back': UI.contiView = 'list'; renderConti(); window.scrollTo(0, 0); break;
+      case 'conti-drawer-toggle': {
+        /* v4.3.3: 📅 버튼 — 드로어 열기/닫기. 열 때마다 오늘 기준 가장 가까운(최근) 콘티 달부터 보여줌 */
+        UI.contiDrawer = !UI.contiDrawer;
+        if (UI.contiDrawer) UI.contiDrawerYm = null;
+        syncContiDrawer();
+        break;
+      }
+      case 'conti-drawer-close': {
+        UI.contiDrawer = false;
+        syncContiDrawer();
+        var csInp = document.getElementById('contiSearch');
+        if (csInp && document.activeElement === csInp) csInp.blur();
+        break;
+      }
       case 'conti-month': {
-        UI.contiMonth = el.dataset.ym || ''; UI.contiDay = '';
-        renderConti();
+        /* v4.3.3: 드로어 안의 월 선택 탭 — 그 달 날짜 격자만 바뀢다 (목록 필터는 날짜를 골라야 적용) */
+        UI.contiDrawerYm = el.dataset.ym || '';
+        var cdw = document.getElementById('contiDrawer');
+        if (cdw) cdw.innerHTML = contiDrawerHtml();
         break;
       }
       case 'conti-day': {
         var cdy = el.dataset.date || '';
         if (!cdy) break;
-        UI.contiDay = (String(UI.contiDay || '') === cdy) ? '' : cdy;   /* 선택한 날짜 칩을 다시 탭하면 해제 */
+        UI.contiDay = cdy;              /* v4.3.3: 날짜 선택 → 필터 적용 + 드로어 자동 닫힘 */
+        UI.contiDrawer = false;
         renderConti();
         break;
       }
-      case 'conti-date-clear': {
+      case 'conti-badge-clear': {
         UI.contiDay = '';
+        UI.contiDrawer = false;
         renderConti();
         break;
       }
@@ -5283,7 +5320,7 @@
         break;
       }
       case 'conti-filter-reset': {
-        UI.contiMonth = ''; UI.contiDay = ''; UI.contiQ = '';
+        UI.contiMonth = ''; UI.contiDay = ''; UI.contiQ = ''; UI.contiDrawer = false; UI.contiDrawerYm = null;
         renderConti(); window.scrollTo(0, 0);
         break;
       }
@@ -5648,6 +5685,21 @@
     }
   });
 
+  /* v4.3.3: 콘티 검색창에 focus → 날짜 드로어 열림 · 드로어 바깥 클릭 → 닫힘 */
+  document.addEventListener('focusin', function (e) {
+    if (e.target && e.target.id === 'contiSearch' && !UI.contiDrawer && UI.tab === 'conti') {
+      UI.contiDrawer = true; UI.contiDrawerYm = null; syncContiDrawer();
+    }
+  });
+  document.addEventListener('click', function (e) {
+    if (!UI.contiDrawer) return;
+    var t = e.target;
+    if (!t || !t.isConnected) return;              /* 같은 클릭으로 다시 그려진 경우(월 탭 등)는 무시 */
+    var w = document.getElementById('contiSearchWrap');
+    if (w && w.contains(t)) return;
+    UI.contiDrawer = false; syncContiDrawer();
+  });
+
   document.addEventListener('input', function (e) {
     var t = e.target;
     if (!t) return;
@@ -5739,22 +5791,37 @@
       return;
     }
     if (t.id === 'backupFile') { importBackupFile(t.files && t.files[0]); return; }
+    if (t.dataset && t.dataset.hook) { saveFinanceHookInput(t); return; }   /* v4.3.3: 자동 업로드 URL — change(포커스 아웃·Enter) 때만 DB에 저장 */
     if (t.dataset && t.dataset.setting) { applySetting(t.dataset.setting, t.value.trim()); toast('저장했어요'); }
   });
+
+  /* v4.3.3: ⚡ 자동 업로드 연결 URL 변경/해제 — finance_settings (임원 전용 RLS)에 저장 */
+  function saveFinanceHookInput(inp) {
+    var kind = inp.dataset.hook;
+    var nm = kind === 'food' ? '식비' : (kind === 'central' ? '중앙예산' : '회비');
+    var val = String(inp.value || '').trim();
+    if (val && !/^https:\/\/script\.google\.com\//i.test(val)) {
+      toast('Apps Script 웹 앱 주소(https://script.google.com/…/exec)를 넣어 주세요');
+      return;
+    }
+    if (!cloudOn() || !isExec() || !RC().setFinanceHook) { toast('자동 연결은 팀장·임원 로그인 후 바꿀 수 있어요'); return; }
+    RC().setFinanceHook(kind, val).then(function (ok) {
+      if (ok) {
+        LS.settings[kind === 'food' ? 'budgetHook' : (kind === 'central' ? 'budgetOpsHook' : 'duesHook')] = val;
+        lsSet(K.settings, LS.settings);
+        toast(val ? nm + ' 시트 자동 연결을 저장했어요' : nm + ' 시트 자동 연결을 해제했어요');
+      } else {
+        cloudErr();
+        if (window.RejoiceCloud && RejoiceCloud.S && RejoiceCloud.S.error) { toast(RejoiceCloud.S.error); RejoiceCloud.clearError(); }
+      }
+      renderFinance();
+    });
+  }
 
   function applySetting(key, val) {
     if (val && !/^https?:\/\//i.test(val)) { toast('https://로 시작하는 주소를 넣어 주세요'); return; }
     if (key === 'sheet') LS.settings.sheetUrl = val;
-    if (key === 'budgetHook' || key === 'budgetOpsHook') {
-      LS.settings[key] = val;
-      var he = document.querySelector('.budget-hook summary em');
-      if (he) he.textContent = budgetHookSummaryTxt();
-    }
-    if (key === 'duesHook') {
-      LS.settings.duesHook = val;
-      var de = document.querySelector('.dues-hook summary em');
-      if (de) de.textContent = val ? '연결됨 · 체크할 때마다 시트에 자동 반영' : 'Apps Script 웹 앱 주소';
-    }
+    if (key === 'budgetHook' || key === 'budgetOpsHook' || key === 'duesHook') LS.settings[key] = val;   /* v4.3.3: 자동 연결 URL 원본은 DB(finance_settings) — 옛 로컬 값만 맞춰 둠 */
     lsSet(K.settings, LS.settings);
   }
 

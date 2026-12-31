@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.3.2
+# REJOICE 찬양팀 2027 — v4.3.3
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,23 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3.3 변경 (🔍 콘티 검색창 날짜 드로어 · ⚡ 시트 3종 자동 연결(임원 DB) · iOS 상단 상태바 #0A2C59)
+- **콘티 목록 — 검색창 1개 + 접이식 날짜 드로어**
+  - 평소 화면: 가로 스크롤 월/날짜 칩 바(`.cf-bar` · `#contiDays` 노출) **제거** → 검색창 1개(우측 작은 `📅` 버튼) + `+ 새 콘티 만들기` · `카톡으로 등록` + 메타 + 목록만 · 높이 대폭 절약
+  - **검색창 focus(탭) 또는 `📅` 탭** → 검색창 바로 아래 **접이식 드로어(`#contiDrawer`)**가 열림: 윗줄 **월 선택 탭**(`전체 · 12월 · 11월 · 10월 · 9월 · …`, wrap 그리드) · 아랫줄 선택한 달의 **날짜 3~4열 격자**(`#contiDays` · 가로 스크롤 없음 · 달력 순서 오름차순) — 콘티 있는 날 **네이비 + 점**, 콘티 없는 금요일 **점선 회색**
+  - **날짜 탭 → 즉시 필터 적용 + 드로어 자동 닫힘** · `닫기` 버튼 · 드로어 바깥 탭 → 닫힘 · 월 탭은 격자만 바꾸고 목록 필터는 날짜를 골라야 적용 · **검색어와 AND** 유지
+  - 날짜 필터가 적용 중이면 검색창 바로 아래 **배지 1개**: `📅 12/11(금) ×` (`×` 누르면 즉시 해제) · 콘티 없는 금요일 탭 → `그 날짜 콘티가 없어요` + `전체 보기`
+  - 320/360/375/390px 가로 넘침 0 · 격자 320px 3열 / 360px+ 4열 · 타일 높이 42px
+- **⚡ 구글 시트 3종 Apps Script 웹훅 — 임원 전용 DB 자동 연결**
+  - 공개 GitHub Pages JS에는 웹훅 URL을 하드코딩하지 않음(공개 JS 내 `AKfyc` 0건) — **`public.finance_settings`** (RLS `is_exec()` 이미 적용)에 `food_webhook_url` · `central_webhook_url` · `dues_webhook_url` 컬럼 추가, 3개 URL 저장 (`supabase/v4_3_3_finance_webhook_urls.sql`)
+  - `exec`/`leader` 로그인 → `loadAll`이 3개 URL 자동 로드 → **localStorage 없이 모든 임원 폰에서 즉시 `⚡ 연결됨`** · `member`는 `finance_settings` SELECT RLS로 행 자체가 안 내려와 URL 절대 비노출(화면·응답·REST 모두)
+  - 회계 → `⚡ 자동 업로드 연결` 요약에 **`✅ 식비 · 중앙예산 · 회비 시트 자동 연결됨`** 배지(부분 연결 시 `✅ 식비 · 중앙예산 시트 자동 연결됨 · 회비 미연결`) · 열어서 주소 **변경/해제**(빈 칸 저장) → `finance_settings`에 저장(`setFinanceHook`)
+  - `+ 지출 기록 추가` → `식비` → `food_webhook_url`, `중앙예산/간식/장비/기타` → `central_webhook_url` 자동 POST(기존 그대로 · 팀 회비는 제외 안내) · 회비 입금 체크는 `dues_webhook_url`로 `시트에서 불러오기`(doGet `?mode=read`) · 체크 시 `setCell` POST
+- **iOS 상단 상태바 뒤 #0A2C59 고정 (아이폰 실기기 피드백)**
+  - `apple-mobile-web-app-status-bar-style: black-translucent` 유지 · `<meta name="theme-color" content="#0A2C59">` 고정(미디어쿼리 없음) · manifest `theme_color`/`background_color` #0A2C59
+  - `.topbar` → **불투명 `#0A2C59`**(그라데이션·backdrop-filter 없음) + `padding-top: max(10px, env(safe-area-inset-top))` → 다이나믹 아일랜드/상태바 뒤까지 앱 네이비가 끊김 없이 채워짐
+  - 좁은 화면 `html{background:#0A2C59; overscroll-behavior-y:none}` + `body` 상단 96px까지 `#0A2C59` 그라데이션(그 아래 크림) → 상태바·바운스 영역이 크림으로 비쳐 뿌옇게 보이던 문제 제거
 
 ## v4.3.2 변경 (📅 콘티 목록 금요일 날짜 칩 바 · 팀원 관리 접힘 아코디언 · 회계 「팀 회비」 3번째 주머니 · 우측 여백 틈새 0)
 - **📅 콘티 목록 — 날짜 달력 피커 제거 → 금요일 날짜 칩 바**

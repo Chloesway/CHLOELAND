@@ -43,7 +43,7 @@
     profiles: [],          /* exec: 전체 / member: 본인만 */
     execDocs: [],          /* exec_notes (exec only) */
     budget: [],            /* budget_items (exec only) — v4.2: receipt_path 포함 */
-    finance: { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, updated_at: null }, /* v4.2: finance_settings 싱글턴 (연 예산) · v4.3.1: 식비/운영비 주머니 분리 · v4.3.2: team_dues_budget (팀 회비 수입/이월) */
+    finance: { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, food_webhook_url: '', central_webhook_url: '', dues_webhook_url: '', updated_at: null }, /* v4.2: finance_settings 싱글턴 (연 예산) · v4.3.1: 식비/운영비 주머니 분리 · v4.3.2: team_dues_budget (팀 회비 수입/이월) · v4.3.3: 시트 3종 웹훅 URL (임원 전용 RLS · member에는 절대 내려오지 않음) */
     prayers: [],           /* 현재 prayerMonth 공개 기도제목 */
     prayerAmens: [],       /* [{prayer_id,user_id}] 현재 prayerMonth */
     execPrayers: [],       /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
@@ -343,7 +343,7 @@
   /* ───────────── data loading ───────────── */
   function clearData() {
     D.contis = {}; D.songs = {}; D.comments = {};
-    D.profiles = []; D.execDocs = []; D.budget = []; D.finance = { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, updated_at: null };
+    D.profiles = []; D.execDocs = []; D.budget = []; D.finance = { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, food_webhook_url: '', central_webhook_url: '', dues_webhook_url: '', updated_at: null };
     D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
     D.notices = []; D.events = []; D.sheets = [];
     D.dues = { members: [], checks: [] };
@@ -430,12 +430,12 @@
         ]);
         if (!ex[0].error) D.execDocs = ex[0].data || [];
         if (!ex[1].error) D.budget = ex[1].data || [];
-        if (!ex[2].error && ex[2].data) D.finance = { annual_budget: Number(ex[2].data.annual_budget) || 0, operating_budget: (ex[2].data.operating_budget == null ? 1300000 : (Number(ex[2].data.operating_budget) || 0)), team_dues_budget: (ex[2].data.team_dues_budget == null ? 0 : (Number(ex[2].data.team_dues_budget) || 0)), updated_at: ex[2].data.updated_at || null };
-        else if (ex[2].error) D.finance = { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, updated_at: null };
+        if (!ex[2].error && ex[2].data) D.finance = { annual_budget: Number(ex[2].data.annual_budget) || 0, operating_budget: (ex[2].data.operating_budget == null ? 1300000 : (Number(ex[2].data.operating_budget) || 0)), team_dues_budget: (ex[2].data.team_dues_budget == null ? 0 : (Number(ex[2].data.team_dues_budget) || 0)), food_webhook_url: String(ex[2].data.food_webhook_url || ''), central_webhook_url: String(ex[2].data.central_webhook_url || ''), dues_webhook_url: String(ex[2].data.dues_webhook_url || ''), updated_at: ex[2].data.updated_at || null };   /* v4.3.3: 시트 3종 웹훅 URL 자동 로드 (is_exec RLS — member는 이 분기 자체를 타지 않음) */
+        else if (ex[2].error) D.finance = { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, food_webhook_url: '', central_webhook_url: '', dues_webhook_url: '', updated_at: null };
       } else {
         D.execDocs = [];
         D.budget = [];
-        D.finance = { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, updated_at: null };
+        D.finance = { annual_budget: 3600000, operating_budget: 1300000, team_dues_budget: 0, food_webhook_url: '', central_webhook_url: '', dues_webhook_url: '', updated_at: null };
       }
 
       await Promise.all([
@@ -1146,6 +1146,31 @@
     await refresh(true);
     return true;
   }
+  /* ── v4.3.3: 구글 시트 3종 Apps Script 웹 앱 URL — finance_settings (임원 전용 RLS)에 보관 ──
+     · 공개 JS에 URL을 하드코딩하지 않는다. exec/leader가 로그인하면 loadAll이 자동으로 읽어 와
+       localStorage 없이 모든 임원 폰에서 즉시 연결됨 상태가 된다.
+     · member는 finance_settings SELECT RLS가 막히므로 이 값이 절대 내려가지 않는다.
+     · 주소 변경/해제는 이 함수로만 (exec·leader). 빈 값 = 해제(null). */
+  var FIN_HOOK_COLS = { food: 'food_webhook_url', central: 'central_webhook_url', dues: 'dues_webhook_url' };
+  function financeHooks() {
+    var f = D.finance || {};
+    return { food: String(f.food_webhook_url || ''), central: String(f.central_webhook_url || ''), dues: String(f.dues_webhook_url || '') };
+  }
+  async function setFinanceHook(kind, url) {
+    if (!isExec()) { setErr('자동 연결 설정은 팀장·임원만 바꿀 수 있어요'); return false; }
+    var col = FIN_HOOK_COLS[kind];
+    if (!col) return false;
+    var v = String(url || '').trim();
+    if (v && !/^https:\/\/script\.google\.com\//i.test(v)) { setErr('Apps Script 웹 앱 주소(https://script.google.com/…/exec)를 넣어 주세요'); return false; }
+    var patch = { id: 1, updated_at: new Date().toISOString(), updated_by: S.user.id };
+    patch[col] = v || null;
+    var r = await client.from('finance_settings').upsert(patch, { onConflict: 'id' });
+    if (r.error) { setErr(financeErr(r.error)); return false; }
+    var o = {}; o[col] = v;
+    D.finance = Object.assign({}, D.finance || {}, o, { updated_at: new Date().toISOString() });
+    try { await refresh(true); } catch (e) {}
+    return true;
+  }
   async function addBudgetItem(item) {
     if (!isExec()) return false;
     var row = {
@@ -1621,6 +1646,7 @@
     setAnnualBudget: setAnnualBudget, financeBudget: financeBudget,
     setOperatingBudget: setOperatingBudget, financeOpsBudget: financeOpsBudget,
     setTeamDuesBudget: setTeamDuesBudget, financeTeamBudget: financeTeamBudget,
+    setFinanceHook: setFinanceHook, financeHooks: financeHooks,
     uploadReceipt: uploadReceipt, deleteReceipt: deleteReceipt, receiptUrl: receiptUrl, prepareReceiptUrl: prepareReceiptUrl,
     loadDues: loadDues, loadMyDues: loadMyDues, setDuesCheck: setDuesCheck, setDuesBulk: setDuesBulk,
     loadMyPush: loadMyPush, savePushSubscription: savePushSubscription, updatePushPrefs: updatePushPrefs,

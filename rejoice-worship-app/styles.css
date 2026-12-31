@@ -67,9 +67,12 @@ img,svg{display:block;}
   overflow-x:hidden;
   overflow-x:clip;
 }
-/* v4.3.2: 좁은 화면(폰)에서는 배경도 크림 → 우측 가장자리 어두운 틈새가 생길 수 없음 */
+/* v4.3.2: 좁은 화면(폰)에서는 배경도 크림 → 우측 가장자리 어두운 틈새가 생길 수 없음
+   v4.3.3: iOS 홈 화면 앱(black-translucent) 상단 고정 — html 최상단은 #0A2C59, body 는 위 96px까지 #0A2C59
+   (상태바·스크롤 바운스 영역이 크림색으로 비쳐 뿌옇게 보이던 문제 수정 · 그 아래는 크림) */
 @media(max-width:559px){
-  html,body{background:var(--cream);}
+  html{background:#0A2C59;overscroll-behavior-y:none;}
+  body{background:#0A2C59 linear-gradient(#0A2C59 0px,#0A2C59 96px,var(--cream) 96px) no-repeat;}
   .app{max-width:100%;}
   .card,.sec,.fin-card{width:100%;max-width:100%;}
 }
@@ -79,10 +82,12 @@ img,svg{display:block;}
 }
 
 /* ───────── topbar ───────── */
+/* v4.3.3: 상단 헤더 = 불투명 #0A2C59 (반투명·blur 없음) · padding-top:max(10px, safe-area-inset-top)
+   → iOS 홈 화면 앱에서 다이나믹 아일랜드/상태바 뒤까지 앱 네이비가 끄김없이 차서 흰 시계·배터리 */
 .topbar{
   position:sticky;top:0;z-index:30;
-  background:linear-gradient(135deg,#0F1D36 0%,#152C52 62%,#0F1D36 100%);
-  padding-top:var(--safe-t);
+  background:#0A2C59;
+  padding-top:max(10px, var(--safe-t));
   border-bottom:1px solid rgba(201,169,110,.35);
 }
 .topbar-in{
@@ -2014,34 +2019,58 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 .dues-openbtn:active{transform:translateY(1px);}
 
 /* ══════════════════════════════════════════════════════════════
-   v4.3.1 · 📅 콘티 목록 월별 칩 · 날짜 선택 필터
-   v4.3.2 · 금요일 날짜 칩 바 (달력 피커 제거 · 월 칩 아래 2줄 가로 스크롤)
+   v4.3.1~4.3.3 · 콘티 목록 — 월 선택 칩 · 날짜 격자 타일 · 빈 목록
+   (v4.3.3: 가로 스크롤 칩 바 .cf-bar/.cf-days 제거 → 드로어 안 wrap 그리드 · 3~4열 격자 .cf-grid/.cf-tile)
    ══════════════════════════════════════════════════════════════ */
-.cf-bar{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;max-width:100%;}
 .cf-months{flex:none;min-width:0;max-width:100%;display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;padding:1px 1px 2px;}
-.cf-days{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;padding:1px 1px 3px;}
-.cf-months::-webkit-scrollbar,.cf-days::-webkit-scrollbar{display:none;height:0;}
-.cf-months.fade-r,.cf-days.fade-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to right,#000 calc(100% - 24px),rgba(0,0,0,0));}
-.cf-months.fade-l,.cf-days.fade-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to left,#000 calc(100% - 24px),rgba(0,0,0,0));}
-.cf-months.fade-l.fade-r,.cf-days.fade-l.fade-r{-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 24px,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 24px,#000 calc(100% - 24px),rgba(0,0,0,0));}
+.cf-months::-webkit-scrollbar{display:none;height:0;}
 .cf-chip{flex:none;display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:999px;border:1px solid #E7E0D4;background:#fff;color:#3B4A61;font-family:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;touch-action:manipulation;box-shadow:0 1px 2px rgba(15,29,54,.04);}
 .cf-chip .cf-n{color:#98A3B2;font-weight:700;font-size:11.5px;margin-left:4px;}
 .cf-chip.on{background:#0A2C59;border-color:#0A2C59;color:#FAF6F0;box-shadow:0 4px 10px rgba(10,44,89,.22);}
 .cf-chip.on .cf-n{color:#C9A76A;}
 .cf-chip:active{transform:scale(.97);}
-.cf-day{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 11px;border-radius:11px;border:1px dashed #E2DACB;background:#fff;color:#98A3B2;font-family:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;touch-action:manipulation;box-shadow:0 1px 2px rgba(15,29,54,.04);}
-.cf-day.has{border-style:solid;border-color:#C9D4E3;background:#F4F7FB;color:#0A2C59;}
 .cf-day-dot{width:6px;height:6px;border-radius:50%;background:#0A2C59;flex:none;}
-.cf-day-t{font-variant-numeric:tabular-nums;}
-.cf-day.on{background:#0A2C59;border-color:#0A2C59;border-style:solid;color:#FAF6F0;box-shadow:0 4px 10px rgba(10,44,89,.22);}
-.cf-day.on .cf-day-dot{background:#C9A76A;}
-.cf-day-x{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:1px;border-radius:50%;background:rgba(250,246,240,.2);color:#FAF6F0;font-size:13px;font-weight:800;line-height:1;}
-.cf-day:active{transform:scale(.97);}
 .cf-empty{padding:18px 16px;}
 .cf-empty .empty-note{padding:4px 0 2px;}
 .cf-empty-act{margin-top:12px;display:flex;justify-content:center;}
 .cf-reset-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 18px;border-radius:999px;border:1px solid #0A2C59;background:#0A2C59;color:#FAF6F0;font-family:inherit;font-size:13.5px;font-weight:800;touch-action:manipulation;}
 .cf-reset-btn:active{transform:scale(.97);}
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.3 · 콘티 검색창 + 날짜 드로어 (📅 날짜 찾기)
+   검색창 focus 또는 📅 탭 → 검색창 바로 아래 드로어가 열림 · 날짜 선택/닫기/바깥 탭 → 닫힘
+   윗줄 월 선택 탭(전체 · 12월 · 11월 …) · 아랫줄 그 달 날짜 3~4열 격자(가로 스크롤 없음)
+   ══════════════════════════════════════════════════════════════ */
+.cs-search-wrap{display:flex;flex-direction:column;gap:8px;min-width:0;max-width:100%;}
+.cs-search-list input{padding-right:52px;}
+.cs-cal-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #E7E0D4;border-radius:11px;background:#fff;font-size:16px;line-height:1;padding:0;touch-action:manipulation;}
+.cs-cal-btn.on{background:#0A2C59;border-color:#0A2C59;box-shadow:0 4px 10px rgba(10,44,89,.22);}
+.cs-cal-btn:active{transform:translateY(-50%) scale(.96);}
+.cf-badge{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 7px 0 12px;border-radius:999px;border:1px solid #C9D4E3;background:#F4F7FB;color:#0A2C59;font-family:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;touch-action:manipulation;}
+.cf-badge-t{font-variant-numeric:tabular-nums;}
+.cf-badge-x{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(10,44,89,.10);font-size:14px;font-weight:800;line-height:1;}
+.cf-badge:active{transform:scale(.97);}
+.cf-drawer{background:#fff;border:1px solid #E7E0D4;border-radius:18px;padding:12px 12px 13px;box-shadow:0 8px 22px rgba(15,29,54,.08);}
+.cf-drawer-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.cf-drawer-k{font-size:12px;font-weight:800;color:#0A2C59;letter-spacing:.01em;}
+.cf-drawer-close{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid #E7E0D4;background:#fff;color:#3B4A61;font-family:inherit;font-size:12px;font-weight:800;touch-action:manipulation;}
+.cf-drawer-close:active{transform:scale(.97);}
+.cf-drawer .cf-months{flex-wrap:wrap;overflow:visible;gap:6px;padding:0;}
+.cf-drawer .cf-chip{min-height:36px;padding:0 11px;}
+.cf-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px;}
+.cf-tile{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:42px;padding:0 4px;border-radius:12px;border:1px dashed #DDD5C6;background:#fff;color:#98A3B2;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;touch-action:manipulation;}
+.cf-tile.has{border-style:solid;border-color:#C9D4E3;background:#F4F7FB;color:#0A2C59;}
+.cf-tile.on{background:#0A2C59;border-color:#0A2C59;border-style:solid;color:#FAF6F0;box-shadow:0 4px 10px rgba(10,44,89,.22);}
+.cf-tile.on .cf-day-dot{background:#C9A76A;}
+.cf-tile:active{transform:scale(.97);}
+.cf-tile-t{font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;}
+.cf-grid-empty{grid-column:1 / -1;padding:14px 4px 6px;text-align:center;font-size:12.5px;font-weight:600;color:#6E7E93;}
+@media(max-width:345px){.cf-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+
+/* v4.3.3: ⚡ 자동 업로드 연결 — 3시트 자동 연결 배지 */
+.fin-hook-badge{font-style:normal;font-weight:800;color:#6E7E93;line-height:1.35;}
+.fin-hook-badge.on{color:#1F7A4D;}
+.dues-hook-note{line-height:1.5;}
 
 /* v4.3.1 추가 · v4.3.2 기본 접힘 아코디언(팀장·임원 / 팀원) — 누르면 아래 명단 펼침 */
 .roles-grp + .roles-grp{margin-top:10px;}
