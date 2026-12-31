@@ -2217,3 +2217,129 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 .fin-cat-badge.c6{background:#E8EEF7;color:#1F3F6B;border-color:#C4D4E8;}
 .fin-filter-row{flex-wrap:wrap;}
 .fin-filter{flex-wrap:wrap;}
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.5 · 콘티 재생기 — 재생속도 1x 눈금 정렬(thumb 보정) + 원터치 속도 칩
+   · 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트)
+   · 시간(0:42) / 미설정 표시 · 임원 [지금 찍기]·[직접]·[×] · 재생 중 구간 하이라이트
+   ══════════════════════════════════════════════════════════════ */
+/* ① 재생속도 — 0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%
+      슬라이더 thumb(22px) 중심은 11px + 비율 × (트랙 폭 - 22px) → 눈금을 같은 식으로 배치 */
+.cs-rate-ticks{position:relative;display:block;height:18px;margin-top:6px;font-size:11px;font-weight:600;color:#6E7E93;overflow:visible;}
+.cs-rate-ticks span{position:absolute;top:0;line-height:18px;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none;transition:color .15s ease;}
+.cs-rate-ticks span[data-rate="0.5"]{left:0;}
+.cs-rate-ticks span[data-rate="1"]{left:calc(11px + (100% - 22px) * 0.333333);transform:translateX(-50%);}
+.cs-rate-ticks span[data-rate="1.5"]{left:calc(11px + (100% - 22px) * 0.666667);transform:translateX(-50%);}
+.cs-rate-ticks span[data-rate="2"]{right:0;}
+.cs-rate-ticks span.on{color:#0A2C59;font-weight:800;}
+.cs-rate-chips{display:flex;gap:5px;margin-top:6px;}
+.cs-rate-chip{flex:1 1 0;min-width:0;border:1px solid #E7E0D4;background:#fff;color:#3B4A61;border-radius:9px;padding:7px 0;font-family:inherit;font-size:11.5px;font-weight:800;line-height:1.15;white-space:nowrap;touch-action:manipulation;font-variant-numeric:tabular-nums;}
+.cs-rate-chip.on{background:#0A2C59;border-color:#0A2C59;color:#fff;box-shadow:0 3px 8px rgba(10,44,89,.22);}
+.cs-rate-chip:active{transform:scale(.96);}
+
+/* ② 송폼 구간 색 팔레트 (기존 .fm-chip 색 계열 · 행·탭 공용 변수) */
+.cs-sec-tab.fm-intro,   .cs-secrow.fm-intro{--sf:#3F5375;--sb:#ECEEF3;--sb2:#DDE3EC;--sd:#C9D2E0;--sonb:#3F5375;}
+.cs-sec-tab.fm-verse,   .cs-secrow.fm-verse{--sf:#2F6B52;--sb:#EAF2EC;--sb2:#D6E9DE;--sd:#BFD8CA;--sonb:#2F6B52;}
+.cs-sec-tab.fm-pre,     .cs-secrow.fm-pre{--sf:#8A6A2F;--sb:#F6ECD5;--sb2:#F0DFBC;--sd:#E4D3AE;--sonb:#8A6A2F;}
+.cs-sec-tab.fm-chorus,  .cs-secrow.fm-chorus{--sf:#0A2C59;--sb:#E6ECF6;--sb2:#CFDCEE;--sd:#B4C5DC;--sonb:#0A2C59;}
+.cs-sec-tab.fm-bridge,  .cs-secrow.fm-bridge{--sf:#7A4A7E;--sb:#F1EAF2;--sb2:#E5D5E8;--sd:#DCCBE0;--sonb:#7A4A7E;}
+.cs-sec-tab.fm-ending,  .cs-secrow.fm-ending{--sf:#5C6675;--sb:#F1ECE2;--sb2:#E6DDCC;--sd:#D8CFBE;--sonb:#5C6675;}
+.cs-sec-tab.fm-interlude, .cs-secrow.fm-interlude{--sf:#2D6478;--sb:#E6F1F5;--sb2:#D0E4EC;--sd:#BFDCE6;--sonb:#2D6478;}
+
+/* ③ 송폼 구간 탭 (색 구분 · 시간/미설정 · 선택 .on = 진한 색 · 재생 중 .live = 초록 외곽선) */
+.cs-sec-tabs{display:flex;flex-wrap:wrap;gap:6px;overflow-x:visible;margin-top:12px;padding-bottom:0;scrollbar-width:auto;}
+.cs-sec-tab.cs-sec-tab{--sf:#3B4A61;--sb:#F4F1EA;--sb2:#E9E3D6;--sd:#E7E0D4;--sonb:#0A2C59;flex:none;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--sd);background:var(--sb);color:var(--sf);border-radius:999px;padding:7px 11px;font-family:inherit;font-size:12px;font-weight:800;line-height:1.15;white-space:nowrap;touch-action:manipulation;box-shadow:none;}
+.cs-sec-tab .cs-sec-dot{width:7px;height:7px;border-radius:50%;flex:none;background:currentColor;opacity:.72;}
+.cs-sec-tab .cs-sec-t{font-style:normal;font-size:10.5px;font-weight:800;opacity:.9;font-variant-numeric:tabular-nums;}
+.cs-sec-tab .cs-sec-t.unset{font-size:10px;font-weight:600;color:#98A3B2;opacity:1;}
+.cs-sec-tab.cs-sec-tab.live{outline:2px solid #2F7D57;outline-offset:1px;}
+.cs-sec-tab.live .cs-sec-dot{background:#2F7D57;opacity:1;box-shadow:0 0 0 3px rgba(47,125,87,.2);}
+.cs-sec-tab.cs-sec-tab.on{background:var(--sonb);border-color:var(--sonb);color:#fff;box-shadow:0 4px 10px rgba(10,44,89,.22);}
+.cs-sec-tab.cs-sec-tab.on .cs-sec-t{color:#fff;opacity:.92;}
+.cs-sec-tab.cs-sec-tab.on .cs-sec-t.unset{color:rgba(255,255,255,.72);}
+
+/* ④ 곡 구성 및 구간반복 행 — 색 구분 · 시간(0:42)/미설정 · 재생 중 · 임원 버튼 */
+.cs-secrow.cs-secrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:transparent;color:inherit;}
+.cs-secrow.fm-intro, .cs-secrow.fm-verse, .cs-secrow.fm-pre, .cs-secrow.fm-chorus, .cs-secrow.fm-bridge, .cs-secrow.fm-ending, .cs-secrow.fm-interlude{background:transparent;border-color:transparent;}
+.cs-secrow-main{flex:1 1 132px;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:5px;border:1px solid var(--sd);background:var(--sb);border-radius:13px;padding:10px 10px 10px 11px;font-family:inherit;font-size:13.5px;font-weight:800;color:var(--sf);touch-action:manipulation;text-align:left;}
+.cs-secrow-main .cs-sec-dot{width:7px;height:7px;border-radius:50%;flex:none;background:currentColor;opacity:.72;}
+.cs-secrow-main b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sf);}
+.cs-secrow-main .t{flex:none;font-size:12.5px;font-weight:800;color:var(--sf);font-variant-numeric:tabular-nums;}
+.cs-secrow-main .t.unset{font-size:11px;font-weight:600;color:#98A3B2;}
+.cs-secrow-main .go{flex:none;width:22px;height:22px;border-radius:50%;background:var(--sonb);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-style:normal;}
+.cs-secrow-main .go.none{background:transparent;color:#98A3B2;font-size:16px;}
+.cs-secrow .cs-sec-live{display:none;flex:none;align-items:center;font-size:9.5px;font-weight:800;letter-spacing:-.01em;color:#1E7A4C;background:#E4F4EA;border:1px solid #BFE2CC;border-radius:999px;padding:1px 5px;line-height:1.3;}
+.cs-secrow.live .cs-sec-live{display:inline-flex;}
+.cs-secrow.live .cs-sec-dot{background:#2F7D57;opacity:1;box-shadow:0 0 0 3px rgba(47,125,87,.2);}
+.cs-secrow.live .cs-secrow-main{outline:2px solid #2F7D57;outline-offset:1px;}
+.cs-secrow.on .cs-secrow-main{background:var(--sb2);border-color:var(--sonb);box-shadow:inset 0 0 0 1.5px var(--sonb);}
+.cs-sec-acts{flex:none;display:flex;align-items:center;gap:4px;margin-left:auto;}
+.cs-sec-acts button{flex:none;width:auto;height:34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #E7E0D4;background:#fff;border-radius:10px;font-family:inherit;font-size:11px;font-weight:800;color:#0A2C59;line-height:1;padding:0 9px;touch-action:manipulation;white-space:nowrap;}
+.cs-sec-acts .cs-sec-save{background:#0A2C59;border-color:#0A2C59;color:#fff;box-shadow:0 3px 8px rgba(10,44,89,.18);padding:0 10px;}
+.cs-sec-acts .cs-sec-edit{color:#3B4A61;padding:0 8px;}
+.cs-sec-acts .cs-sec-del{color:#8A4A44;border-color:#E6D3CF;padding:0 8px;font-size:14px;}
+.cs-sec-acts button:active{transform:scale(.96);}
+
+/* ⑤ 구간반복 미설정 안내 한 줄 */
+.cs-loop-hint{margin:8px 0 0;font-size:11px;font-weight:600;line-height:1.45;color:#5B6B82;background:#F5EFE3;border:1px solid #E7DCC8;border-radius:10px;padding:7px 9px;}
+.cs-loop-hint[hidden]{display:none;}
+
+/* ⑥ 송폼 칩 Interlude 색 (fm-* 팔레트에 추가) */
+.fm-interlude{background:#E6F1F5;color:#2D6478;border-color:#BFDCE6;}
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.5 · 악보 자료실 — 같은 곡 묶음 카드 + 📥 저장(다운로드) + 묶음 뷰어(키·쪽 칩)
+   ══════════════════════════════════════════════════════════════ */
+.sheet-item{align-items:center;}
+.sh-thumb-wrap{position:relative;flex:none;display:block;line-height:0;border-radius:10px;}
+.sh-stack{position:absolute;right:-5px;bottom:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#0A2C59;color:#fff;font-size:10.5px;font-weight:800;line-height:20px;text-align:center;border:1.5px solid #fff;font-style:normal;letter-spacing:-.01em;}
+.sh-acts{flex:none;display:flex;flex-direction:column;align-items:stretch;gap:6px;align-self:stretch;justify-content:center;}
+.sh-dl{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:32px;padding:0 9px;border-radius:10px;border:1px solid #C9D4E3;background:#F4F7FB;color:#0A2C59;font-family:inherit;font-size:11px;font-weight:800;line-height:1;white-space:nowrap;touch-action:manipulation;}
+.sh-dl svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+.sh-dl:active{transform:scale(.97);background:#E8EFF8;}
+.sh-dl.busy,.sh-dl:disabled{opacity:.75;background:#E8EFF8;color:#3B4A61;}
+.sh-acts .sh-del{width:32px;height:32px;align-self:center;}
+.sh-gcount{background:#0A2C59;color:#fff;border-color:#0A2C59;}
+.sh-gsum{background:#FAF6F0;color:#7A5A1F;border-color:#E4D3AE;}
+
+/* 묶음 뷰어 — 상단 버전 칩(스티키) + 아래로 모든 버전 나란히 */
+.viewer-body{position:relative;}
+.shv-tabs{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:9px 12px;background:rgba(11,22,41,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid rgba(201,169,110,.28);}
+.shv-tabs::-webkit-scrollbar{display:none;height:0;}
+.shv-chip{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,169,110,.45);background:rgba(255,255,255,.06);color:#F0E6D2;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;touch-action:manipulation;}
+.shv-chip.on{background:#C9A76A;border-color:#C9A76A;color:#0B1629;box-shadow:0 3px 8px rgba(0,0,0,.28);}
+.shv-chip:active{transform:scale(.97);}
+.shv-stack{display:block;}
+.shv-sec{scroll-margin-top:54px;border-top:1px solid rgba(201,169,110,.22);}
+.shv-sec:first-child{border-top:0;}
+.shv-sec-h{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#0F1D36;border-bottom:1px solid rgba(201,169,110,.22);}
+.shv-sec-h b{flex:none;font-size:12.5px;font-weight:800;color:#C9A76A;letter-spacing:-.01em;white-space:nowrap;}
+.shv-sec-sub{flex:1;min-width:0;font-size:11px;font-weight:600;color:#9FAFC6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.shv-dl{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:32px;padding:0 10px;border-radius:10px;border:1px solid #C9A76A;background:rgba(201,169,110,.14);color:#EBD9B4;font-family:inherit;font-size:11.5px;font-weight:800;line-height:1;white-space:nowrap;touch-action:manipulation;}
+.shv-dl svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+.shv-dl:active{transform:scale(.97);background:rgba(201,169,110,.26);}
+.shv-dl.busy,.shv-dl:disabled{opacity:.7;}
+.shv-sec .viewer-img{width:100%;}
+.shv-wait{display:flex;align-items:center;justify-content:center;min-height:180px;padding:24px 16px;font-size:12.5px;font-weight:600;color:#6E7E93;background:#F3EFE6;text-align:center;}
+.shv-linkbox{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 20px;background:#F3EFE6;text-align:center;}
+.shv-linkbox p{margin:0;font-size:12.5px;font-weight:600;color:#3B4A61;}
+.shv-pdf{background:#F3EFE6;}
+.viewer-head .shv-hd-dl{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:32px;padding:0 9px;border-radius:10px;border:1px solid #C9A76A;background:rgba(201,169,110,.14);color:#EBD9B4;font-family:inherit;font-size:11px;font-weight:800;line-height:1;white-space:nowrap;touch-action:manipulation;}
+.viewer-head .shv-hd-dl svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+@media(max-width:345px){
+  .sh-dl{padding:0 7px;font-size:10.5px;}
+  .sh-acts .sh-del{width:28px;height:28px;}
+  .viewer-head .btn{padding:6px 8px;font-size:11px;}
+}
+
+/* v4.3.5 보정 — 송폼 탭 팔레트가 기본값(--sb)보다 우선하도록 특이도 상향 */
+.cs-sec-tab.cs-sec-tab.fm-intro{--sf:#3F5375;--sb:#ECEEF3;--sb2:#DDE3EC;--sd:#C9D2E0;--sonb:#3F5375;}
+.cs-sec-tab.cs-sec-tab.fm-verse{--sf:#2F6B52;--sb:#EAF2EC;--sb2:#D6E9DE;--sd:#BFD8CA;--sonb:#2F6B52;}
+.cs-sec-tab.cs-sec-tab.fm-pre{--sf:#8A6A2F;--sb:#F6ECD5;--sb2:#F0DFBC;--sd:#E4D3AE;--sonb:#8A6A2F;}
+.cs-sec-tab.cs-sec-tab.fm-chorus{--sf:#0A2C59;--sb:#E6ECF6;--sb2:#CFDCEE;--sd:#B4C5DC;--sonb:#0A2C59;}
+.cs-sec-tab.cs-sec-tab.fm-bridge{--sf:#7A4A7E;--sb:#F1EAF2;--sb2:#E5D5E8;--sd:#DCCBE0;--sonb:#7A4A7E;}
+.cs-sec-tab.cs-sec-tab.fm-ending{--sf:#5C6675;--sb:#F1ECE2;--sb2:#E6DDCC;--sd:#D8CFBE;--sonb:#5C6675;}
+.cs-sec-tab.cs-sec-tab.fm-interlude{--sf:#2D6478;--sb:#E6F1F5;--sb2:#D0E4EC;--sd:#BFDCE6;--sonb:#2D6478;}
+/* 양 끝 눈금은 손잡이 반지름(11px)만큼 안쪽으로 — 손잡이 중심과 글자 중심을 정확히 일치 */
+.cs-rate-ticks span[data-rate="0.5"]{left:11px;transform:translateX(-50%);}
+.cs-rate-ticks span[data-rate="2"]{right:11px;transform:translateX(50%);}

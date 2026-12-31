@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.4 (v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.5 (v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.4';
+  var APP_VERSION = '4.3.5';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -427,7 +427,7 @@
     return seq;
   }
   function formClass(f) {
-    return f === 'Intro' ? 'intro' : f === 'Verse' ? 'verse' : f === 'Pre-Chorus' ? 'pre' : f === 'Chorus' ? 'chorus' : f === 'Bridge' ? 'bridge' : 'ending';
+    return f === 'Intro' ? 'intro' : f === 'Verse' ? 'verse' : f === 'Pre-Chorus' ? 'pre' : f === 'Chorus' ? 'chorus' : f === 'Bridge' ? 'bridge' : f === 'Interlude' ? 'interlude' : 'ending';
   }
   function formChipsHtml(seq) {
     if (!seq || !seq.length) return '';
@@ -2613,7 +2613,7 @@
   }
 
   /* ───────────────────────── PLAYER (연속재생 · v3.9 라이트) ───────────────────────── */
-  var PL = { date: null, songs: [], idx: 0, playing: false, time: 0, dur: 0, state: -1, rate: 1, iframe: null, pendingPlay: false, loop: false, loopSec: '' };
+  var PL = { date: null, songs: [], idx: 0, playing: false, time: 0, dur: 0, state: -1, rate: 1, iframe: null, pendingPlay: false, loop: false, loopSec: '', rateCmdAt: 0 };
 
   function playerYtCmd(func, args) {
     var wrap = document.getElementById('playerFrame');
@@ -2635,7 +2635,7 @@
       toast('유튜브 링크가 있는 곡이 없어요 — 곡 카드를 눌러 유튜브 링크를 넣어 주세요');
       return;
     }
-    PL.date = date; PL.songs = withYt; PL.idx = 0; PL.playing = false; PL.time = 0; PL.dur = 0; PL.state = -1; PL.rate = 1; PL.pendingPlay = false; PL.loop = false;
+    PL.date = date; PL.songs = withYt; PL.idx = 0; PL.playing = false; PL.time = 0; PL.dur = 0; PL.state = -1; PL.rate = 1; PL.rateCmdAt = 0; PL.pendingPlay = false; PL.loop = false;
     PL.loopSec = (songFormOf(withYt[0])[0]) || 'Intro';
     document.getElementById('player').hidden = false;
     document.documentElement.classList.add('player-open');
@@ -2656,6 +2656,122 @@
     });
     out.sort(function (a, b) { return a[1] - b[1]; });
     return out;
+  }
+  /* v4.3.5: 구간 시간(초) — 없으면 null */
+  function secTimeOf(s, f) {
+    if (!s || !s.sections || s.sections[f] == null) return null;
+    var n = Number(s.sections[f]);
+    return isFinite(n) ? n : null;
+  }
+  /* v4.3.5: 현재 재생 위치(PL.time)가 속한 구간 — 저장된 시작시간 중 PL.time 이하의 가장 늦은 구간 */
+  function plNowSec(s) {
+    var list = plSectionsWithTime(s);
+    if (!list.length) return '';
+    var t = Number(PL.time) || 0, cur = '';
+    for (var i = 0; i < list.length; i++) if (list[i][1] <= t + 0.4) cur = list[i][0];
+    return cur;
+  }
+  /* v4.3.5: 재생속도 UI 동기화 — #plRateVal · 슬라이더 #plRate · 눈금 · 원터치 속도 칩(.on) */
+  function syncPlayerRateUi() {
+    var pl = document.getElementById('player'); if (!pl || pl.hidden) return;
+    var rv = document.getElementById('plRateVal'); if (rv) rv.textContent = fmtRate(PL.rate);
+    var rr = document.getElementById('plRate');
+    if (rr) {
+      if (document.activeElement !== rr) rr.value = PL.rate;
+      rr.setAttribute('aria-valuetext', fmtRate(PL.rate));
+    }
+    var chips = pl.querySelectorAll('.cs-rate-chip');
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', Math.abs(Number(chips[i].dataset.rate) - PL.rate) < 0.001);
+    var ticks = pl.querySelectorAll('.cs-rate-ticks span');
+    for (var j = 0; j < ticks.length; j++) ticks[j].classList.toggle('on', Math.abs(Number(ticks[j].dataset.rate) - PL.rate) < 0.001);
+  }
+  /* v4.3.5: 속도 변경 한 곳으로 모음 — 슬라이더 입력 · 속도 칩 — PL.rate 갱신 + YouTube setPlaybackRate + UI */
+  function plApplyRate(r) {
+    var v = Math.round((Number(r) || 1) * 100) / 100;
+    PL.rate = Math.max(0.5, Math.min(2, v));
+    PL.rateCmdAt = Date.now();
+    playerYtCmd('setPlaybackRate', [PL.rate]);
+    syncPlayerRateUi();
+    return PL.rate;
+  }
+  /* v4.3.5: 재생 중 구간 하이라이트 — 재생 위치가 속한 구간 행·탭에 .live */
+  function syncPlayerNowSec() {
+    var pl = document.getElementById('player'); if (!pl || pl.hidden) return;
+    var s = playerCurrent(); if (!s) return;
+    var now = plNowSec(s);
+    var tabs = pl.querySelectorAll('.cs-sec-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var tl = !!now && tabs[i].dataset.sec === now;
+      tabs[i].classList.toggle('live', tl);
+      if (tl) tabs[i].setAttribute('aria-current', 'true'); else tabs[i].removeAttribute('aria-current');
+    }
+    var rows = pl.querySelectorAll('.cs-secrow');
+    for (var j = 0; j < rows.length; j++) {
+      var on = !!now && rows[j].dataset.sec === now;
+      rows[j].classList.toggle('live', on);
+      var lv = rows[j].querySelector('.cs-sec-live'); if (lv) lv.textContent = on ? '재생 중' : '';
+    }
+  }
+  /* v4.3.5: 구간반복 영역 한 줄 안내 — 저장된 시간이 없을 때(임원/팀원 문구 분리) · 선택 구간만 없을 때 */
+  function plSyncSecHint() {
+    var pl = document.getElementById('player'); if (!pl || pl.hidden) return;
+    var s = playerCurrent(); if (!s) return;
+    var hint = document.getElementById('plSecHint'); if (!hint) return;
+    var exec = isExec(), msg = '';
+    var list = plSectionsWithTime(s);
+    if (!list.length) {
+      msg = exec ? "아직 구간 시간이 없어요 — 임원이 영상 보며 '지금 찍기'로 설정하면 모든 팀원에게 공유돼요" : '아직 설정된 구간 시간이 없어요';
+    } else {
+      var cur = PL.loopSec || (songFormOf(s)[0] || '');
+      if (secTimeOf(s, cur) == null) msg = exec ? (cur + " 구간은 아직 시간이 없어요 — '지금 찍기'로 지금 위치를 저장해 보세요") : (cur + ' 구간은 아직 설정되지 않았어요');
+    }
+    hint.textContent = msg;
+    hint.hidden = !msg;
+  }
+  /* v4.3.5: 구간 시간 저장/삭제 후 — 행·탭의 시간(0:42)/미설정 · ▶/› · 하이라이트 · 안내를 다시 그림 */
+  function plRefreshSectionMeta() {
+    var pl = document.getElementById('player'); if (!pl || pl.hidden) return;
+    var s = playerCurrent(); if (!s) return;
+    var tabs = pl.querySelectorAll('.cs-sec-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var f = tabs[i].dataset.sec, tt = secTimeOf(s, f);
+      tabs[i].classList.toggle('unset', tt == null);
+      tabs[i].dataset.has = tt == null ? '0' : '1';
+      var te = tabs[i].querySelector('.cs-sec-t');
+      if (te) { te.textContent = tt != null ? fmtSec(tt) : '미설정'; te.classList.toggle('unset', tt == null); }
+    }
+    var rows = pl.querySelectorAll('.cs-secrow');
+    for (var j = 0; j < rows.length; j++) {
+      var g = rows[j].dataset.sec, rt = secTimeOf(s, g);
+      rows[j].classList.toggle('unset', rt == null);
+      rows[j].dataset.has = rt == null ? '0' : '1';
+      var tEl = rows[j].querySelector('.t');
+      if (tEl) { tEl.textContent = rt != null ? fmtSec(rt) : '미설정'; tEl.classList.toggle('unset', rt == null); }
+      var go = rows[j].querySelector('.go');
+      if (go) { go.classList.toggle('none', rt == null); go.textContent = rt != null ? '▶' : '›'; }
+    }
+    syncPlayerNowSec();
+    syncPlayerLoopUi();
+  }
+  /* v4.3.5: 구간 시간 저장/삭제 한 곳으로 — s.sections 갱신 + RC().saveSections(markers.sections) + UI */
+  function plSaveSectionTime(sec, t, okMsg) {
+    var s = playerCurrent(); if (!s) return false;
+    if (!isExec()) { toast('구간 시간 저장은 팀장·임원만 할 수 있어요'); return false; }
+    sec = sec || PL.loopSec;
+    if (!sec) return false;
+    s.sections = s.sections || {};
+    if (t == null) delete s.sections[sec];
+    else s.sections[sec] = Math.max(0, Math.round(Math.max(0, Number(t) || 0)));
+    var payload = {};
+    Object.keys(s.sections).forEach(function (k) { payload[k] = s.sections[k]; });
+    if (cloudOn()) {
+      RC().saveSections(s.id, PL.date, payload).then(function (ok) { cloudErr(); if (!ok) toast('구간 시간을 저장하지 못했어요'); });
+    } else {
+      lsSet(K.songs, LS.songs);
+    }
+    plRefreshSectionMeta();
+    if (okMsg) toast(okMsg);
+    return true;
   }
   function plLoopRange() {
     var s = playerCurrent(); if (!s) return null;
@@ -2686,8 +2802,8 @@
       if (PL.dur) seek.max = Math.round(PL.dur);
       seek.value = Math.round(PL.time);
     }
-    var rv = document.getElementById('plRateVal'); if (rv) rv.textContent = fmtRate(PL.rate);
-    var rr = document.getElementById('plRate'); if (rr && document.activeElement !== rr) rr.value = PL.rate;
+    syncPlayerRateUi();
+    syncPlayerNowSec();
     var btns = pl.querySelectorAll('.pl-toggle-btn');
     for (var i = 0; i < btns.length; i++) btns[i].textContent = PL.playing ? '⏸ 일시정지' : '▶ 재생';
     var ck = pl.querySelector('.cs-cur-k');
@@ -2707,6 +2823,7 @@
     for (var j = 0; j < rows.length; j++) rows[j].classList.toggle('on', rows[j].dataset.sec === PL.loopSec);
     var info = document.getElementById('plLoopInfo');
     if (info) info.textContent = PL.loop ? plLoopLabel() : ((PL.loopSec || '구간 없음') + ' 구간');
+    plSyncSecHint();
   }
   function renderPlayer() {
     var root = document.getElementById('playerRoot');
@@ -2715,16 +2832,32 @@
     var vid = ytId(s.yt);
     var secs = songFormOf(s);
     var curSec = PL.loopSec || (secs[0] || '');
+    var nowSec = plNowSec(s);
     var secTabs = secs.map(function (f) {
-      return '<button type="button" class="cs-sec-tab' + (curSec === f ? ' on' : '') + '" data-act="pl-sec-tab" data-sec="' + esc(f) + '">' + esc(f) + '</button>';
+      var t = secTimeOf(s, f);
+      var cls = 'cs-sec-tab fm-' + formClass(f) + (curSec === f ? ' on' : '') + (nowSec === f ? ' live' : '') + (t == null ? ' unset' : '');
+      return '<button type="button" class="' + cls + '" data-act="pl-sec-tab" data-sec="' + esc(f) + '" data-has="' + (t != null ? '1' : '0') + '">' +
+        '<i class="cs-sec-dot" aria-hidden="true"></i><span class="cs-sec-nm">' + esc(f) + '</span>' +
+        '<em class="cs-sec-t' + (t != null ? '' : ' unset') + '">' + (t != null ? fmtSec(t) : '미설정') + '</em></button>';
     }).join('');
     var secRows = secs.map(function (f) {
-      var t = (s.sections && s.sections[f] != null) ? Number(s.sections[f]) : null;
-      var on = curSec === f;
+      var t = secTimeOf(s, f);
+      var on = curSec === f, live = nowSec === f;
       var go = t != null ? '<i class="go">▶</i>' : '<i class="go none">›</i>';
-      return '<div class="cs-secrow' + (on ? ' on' : '') + '" data-sec="' + esc(f) + '">' +
-        '<button type="button" class="cs-secrow-main" data-act="pl-sec" data-sec="' + esc(f) + '"><b>' + esc(f) + '</b><span class="t">' + (t != null ? fmtSec(t) : '—') + '</span>' + go + '</button>' +
-        (isExec() ? '<button type="button" class="cs-sec-save" data-act="pl-mark" data-sec="' + esc(f) + '" aria-label="' + esc(f) + ' 위치 저장">저장</button>' : '') +
+      return '<div class="cs-secrow fm-' + formClass(f) + (on ? ' on' : '') + (live ? ' live' : '') + (t == null ? ' unset' : '') + '" data-sec="' + esc(f) + '" data-has="' + (t != null ? '1' : '0') + '">' +
+        '<button type="button" class="cs-secrow-main" data-act="pl-sec" data-sec="' + esc(f) + '">' +
+          '<i class="cs-sec-dot" aria-hidden="true"></i>' +
+          '<b>' + esc(f) + '</b>' +
+          '<span class="cs-sec-live">' + (live ? '재생 중' : '') + '</span>' +
+          '<span class="t' + (t != null ? '' : ' unset') + '">' + (t != null ? fmtSec(t) : '미설정') + '</span>' + go +
+        '</button>' +
+        (isExec()
+          ? '<div class="cs-sec-acts">' +
+              '<button type="button" class="cs-sec-save" data-act="pl-mark" data-sec="' + esc(f) + '" aria-label="' + esc(f) + ' 지금 시간 찍기" title="지금 시간 찍기">지금 찍기</button>' +
+              '<button type="button" class="cs-sec-edit" data-act="pl-mark-edit" data-sec="' + esc(f) + '" aria-label="' + esc(f) + ' 직접 입력" title="직접 입력">직접</button>' +
+              '<button type="button" class="cs-sec-del" data-act="pl-mark-del" data-sec="' + esc(f) + '" aria-label="' + esc(f) + ' 시간 삭제" title="시간 삭제">×</button>' +
+            '</div>'
+          : '') +
       '</div>';
     }).join('');
     var queue = PL.songs.map(function (q, i) {
@@ -2759,11 +2892,19 @@
           '<input type="range" class="cs-range" id="plSeek" min="0" max="' + Math.max(1, Math.round(PL.dur || 0)) + '" step="1" value="' + Math.round(PL.time || 0) + '" aria-label="재생 위치">' +
           '<div class="cs-speed-row"><span>재생속도</span><b id="plRateVal">' + rateTxt + '</b></div>' +
           '<input type="range" class="cs-range" id="plRate" min="0.5" max="2" step="0.05" value="' + PL.rate + '" aria-label="재생 속도">' +
-          '<div class="cs-rate-ticks"><span>0.5x</span><span>1x</span><span>2x</span></div>' +
+          '<div class="cs-rate-ticks" id="plRateTicks" aria-hidden="true"><span data-rate="0.5">0.5x</span><span data-rate="1">1x</span><span data-rate="1.5">1.5x</span><span data-rate="2">2x</span></div>' +
+          '<div class="cs-rate-chips" id="plRateChips" role="group" aria-label="재생 속도 빠른 선택">' +
+            '<button type="button" class="cs-rate-chip" data-act="pl-rate-set" data-rate="0.75">0.75x</button>' +
+            '<button type="button" class="cs-rate-chip" data-act="pl-rate-set" data-rate="1">1x</button>' +
+            '<button type="button" class="cs-rate-chip" data-act="pl-rate-set" data-rate="1.25">1.25x</button>' +
+            '<button type="button" class="cs-rate-chip" data-act="pl-rate-set" data-rate="1.5">1.5x</button>' +
+            '<button type="button" class="cs-rate-chip" data-act="pl-rate-set" data-rate="2">2x</button>' +
+          '</div>' +
           '<div class="cs-loop-row">' +
             '<div><b>구간반복</b><small id="plLoopInfo">' + esc(curSec || '구간 없음') + ' 구간</small></div>' +
             '<div class="cs-loop-tog"><button type="button" class="' + (!PL.loop ? 'on' : '') + '" data-act="pl-loop-off">반복 OFF</button><button type="button" class="' + (PL.loop ? 'on' : '') + '" data-act="pl-loop-on">반복 ON</button></div>' +
           '</div>' +
+          '<p class="cs-loop-hint" id="plSecHint" hidden></p>' +
           '<div class="cs-sec-tabs" id="plSecTabs">' + (secTabs || '<span class="tiny muted">송폼이 아직 없어요</span>') + '</div>' +
         '</div>' +
         '<div class="cs-card cs-cur">' +
@@ -2773,7 +2914,7 @@
         '</div>' +
         '<div class="cs-card cs-sections">' +
           '<div class="cs-sec-h2"><b>곡 구성 및 구간반복</b><span>' + secs.length + '개</span></div>' +
-          '<p class="cs-sec-sub">구간을 누르면 해당 위치로 이동합니다.</p>' +
+          '<p class="cs-sec-sub">' + (isExec() ? "구간을 누르면 이동 · [지금 찍기]는 현재 재생 위치를 그 구간 시작으로 저장해요" : '구간을 누르면 해당 위치로 이동합니다.') + '</p>' +
           '<div class="cs-seclist">' + (secRows || '<div class="cs-dp-none">송폼이 아직 없어요 — 곡 상세에서 켜 주세요</div>') + '</div>' +
         '</div>' +
         '<div class="cs-card cs-queue">' +
@@ -2787,6 +2928,9 @@
         '<button class="cs-qbtn next" type="button" data-act="pl-next"' + (PL.idx >= PL.songs.length - 1 ? ' disabled' : '') + '>다음 곡 ›</button>' +
       '</div>' +
     '</div>';
+    syncPlayerRateUi();
+    syncPlayerNowSec();
+    plSyncSecHint();
     bindPlayerFrame();
   }
 
@@ -2816,20 +2960,38 @@
     if (!isExec()) { toast('구간 시간 저장은 팀장·임원만 할 수 있어요'); return; }
     sec = sec || PL.loopSec;
     if (!sec) return;
-    s.sections = s.sections || {};
-    s.sections[sec] = Math.round(PL.time);
-    if (cloudOn()) {
-      RC().saveSections(s.id, PL.date, s.sections).then(function (ok) { cloudErr(); if (!ok) toast('구간 시간을 저장하지 못했어요'); });
-    } else {
-      lsSet(K.songs, LS.songs);
-    }
-    var row = document.querySelector('#player .cs-secrow[data-sec="' + sec.replace(/"/g, '') + '"]');
-    if (row) {
-      var tt = row.querySelector('.t'); if (tt) tt.textContent = fmtSec(s.sections[sec]);
-      var go = row.querySelector('.go'); if (go) { go.classList.remove('none'); go.textContent = '▶'; }
-    }
-    syncPlayerLoopUi();
-    toast(sec + ' 구간을 ' + fmtSec(s.sections[sec]) + '에 저장했어요');
+    var t = Math.round(Number(PL.time) || 0);
+    plSaveSectionTime(sec, t, sec + ' 구간을 ' + fmtSec(t) + '에 저장했어요');
+  }
+  /* v4.3.5: [직접] — mm:ss 직접 입력 시트 → plSaveSectionTime */
+  function plEditSectionTime(sec) {
+    var s = playerCurrent(); if (!s) return;
+    if (!isExec()) { toast('구간 시간 저장은 팀장·임원만 할 수 있어요'); return; }
+    if (!sec) return;
+    var cur = secTimeOf(s, sec);
+    fieldSheet({
+      title: sec + ' 구간 시간 직접 입력',
+      desc: '영상에서 <b>' + esc(sec) + '</b> 구간이 시작하는 시간을 <b>분:초</b>로 적어 주세요. (예: 1:05)',
+      label: '시작 시간 (mm:ss)',
+      value: cur != null ? fmtSec(cur) : '',
+      placeholder: '0:00',
+      required: true,
+      saveLabel: '저장',
+      save: function (v) {
+        var txt = String(v || '').trim();
+        if (!/^(\d{1,3}:\d{1,2}|\d{1,4})$/.test(txt)) { toast('mm:ss 형식으로 적어 주세요 (예: 1:05)'); return; }
+        var t = parseSec(txt);
+        plSaveSectionTime(sec, t, sec + ' 구간을 ' + fmtSec(t) + '에 저장했어요');
+      }
+    });
+  }
+  /* v4.3.5: [×] — 해당 구간 시간 삭제 */
+  function plDeleteSectionTime(sec) {
+    var s = playerCurrent(); if (!s) return;
+    if (!isExec()) { toast('구간 시간 저장은 팀장·임원만 할 수 있어요'); return; }
+    if (!sec) return;
+    if (secTimeOf(s, sec) == null) { toast(sec + ' 구간은 저장된 시간이 없어요'); return; }
+    plSaveSectionTime(sec, null, sec + ' 구간 시간을 지웠어요');
   }
   function plSeekBy(delta) {
     var cur = Number(PL.time) || 0;
@@ -2851,7 +3013,10 @@
     var info = m.info;
     if (typeof info.currentTime === 'number') PL.time = info.currentTime;
     if (typeof info.duration === 'number' && info.duration > 0) PL.dur = info.duration;
-    if (typeof info.playbackRate === 'number' && info.playbackRate) PL.rate = info.playbackRate;
+    /* v4.3.5: 사용자가 방금 바꾼 속도(2초 안)는 늦게 도착한 예전 값으로 되돌리지 않는다 */
+    if (typeof info.playbackRate === 'number' && info.playbackRate > 0) {
+      if (!PL.rateCmdAt || (Date.now() - PL.rateCmdAt) > 2000 || Math.abs(info.playbackRate - PL.rate) < 0.001) PL.rate = info.playbackRate;
+    }
     if (typeof info.playerState === 'number') {
       var st = info.playerState;
       var was = PL.state; PL.state = st;
@@ -2928,35 +3093,130 @@
     if (r.file_type === 'pdf') return '<span class="sh-thumb"><span class="sh-thumb-ic pdf">PDF</span></span>';
     return '<span class="sh-thumb"><span class="sh-thumb-ic link">🔗</span></span>';
   }
-  function sheetCardHtml(r) {
+  /* ── v4.3.5: 악보 같은 곡 묶기 — 제목 꼬리표((1/3)·(2-3)·(E키)·(코드차트)·G키·PDF)를 떼고 같은 곡끼리 한 카드 ──
+     프런트엔드 그룹핑만 · DB sheet_music 79행 그대로 (같은 곡이면 눌렀을 때 모든 키/쪽을 함께 본다) */
+  var SHEET_KEY_TAIL_RE = /^[A-Ga-g][#b♯♭]?(\s*(?:→|->|-|~|\/|,|·)\s*[A-Ga-g][#b♯♭]?)*\s*키$/;
+  var SHEET_VERBOSE_RE = /^(코드\s*차트|코드|차트|chord\s*chart|chart|score|악보|pdf)$/i;
+  function sheetPageMarker(title) {
+    var m = String(title || '').match(/[\(\[]\s*(\d{1,2})\s*[-\/]\s*(\d{1,2})\s*[\)\]]\s*$/);
+    return m ? (Number(m[1]) + '/' + Number(m[2])) : '';
+  }
+  /* 표시용 곡명 — 쪽수·키·코드차트·PDF 꼬리표만 제거 (부제 괄호는 그대로)
+     '거룩하신 전능의 주 (1/3)' → '거룩하신 전능의 주' · '더 원합니다 (예수 사랑합니다)' 는 그대로 */
+  function sheetBaseTitle(title) {
+    var orig = String(title || '').trim();
+    var s = orig;
+    for (var i = 0; i < 4; i++) {
+      var m = s.match(/[\(\[]\s*([^\(\)\[\]]*?)\s*[\)\]]\s*$/);
+      if (!m) break;
+      var inner = m[1];
+      var isPage = /^\d{1,2}\s*[-\/]\s*\d{1,2}$/.test(inner);
+      var isKey = SHEET_KEY_TAIL_RE.test(inner) || /^키\s*[:：]?\s*[A-Ga-g][#b♯♭]?$/i.test(inner);
+      if (!(isPage || isKey || SHEET_VERBOSE_RE.test(inner))) break;
+      s = s.slice(0, m.index).trim();
+    }
+    s = s.replace(/\s*(코드\s*차트|chord\s*chart|pdf)\s*$/i, '').trim();
+    var km = s.match(/\s+([A-Ga-g][#b♯♭]?(\s*(?:→|->|-|~|\/|,|·)\s*[A-Ga-g][#b♯♭]?)*\s*키)$/);
+    if (km) s = s.slice(0, km.index).trim();
+    return s || orig;
+  }
+  function sheetGroupKey(r) {
+    var t = sheetBaseTitle(r && r.title);
+    return String(t).toLowerCase().replace(/[\s\-_·.,'"“”‘’()\[\]{}]/g, '');
+  }
+  function sheetRowTime(r) { var t = (r && r.created_at) ? Date.parse(r.created_at) : 0; return (t && !isNaN(t)) ? t : 0; }
+  function sheetRowPage(r) { var p = sheetPageMarker(r && r.title); return p ? (Number(p.split('/')[0]) || 0) : 0; }
+  function sheetOrderRows(rows) {
+    return rows.slice().sort(function (a, b) {
+      var pa = sheetRowPage(a), pb = sheetRowPage(b);
+      if (pa !== pb) return pa - pb;
+      var ka = String(a.song_key || ''), kb = String(b.song_key || '');
+      if (ka !== kb) return ka.localeCompare(kb);
+      return sheetRowTime(a) - sheetRowTime(b);
+    });
+  }
+  /* 검색어까지 적용한 곡 그룹 목록 (최근 올린 곡 먼저) */
+  function sheetGroups() {
+    var c = RC();
+    var all = (c && c.sheets) ? c.sheets() : [];
+    var q = String(UI.sheetQ || '').trim().toLowerCase();
+    var map = {}, order = [];
+    all.forEach(function (r) {
+      var k = sheetGroupKey(r);
+      if (!map[k]) { map[k] = { key: k, title: sheetBaseTitle(r.title) || r.title, rows: [] }; order.push(k); }
+      map[k].rows.push(r);
+      var bt = sheetBaseTitle(r.title) || r.title;
+      if (bt.length < map[k].title.length) map[k].title = bt;
+    });
+    var groups = order.map(function (k) {
+      var g = map[k];
+      g.rows = sheetOrderRows(g.rows);
+      g.rep = g.rows[0];
+      g.time = Math.max.apply(null, g.rows.map(sheetRowTime).concat([0]));
+      return g;
+    });
+    groups.sort(function (a, b) { return (b.time - a.time) || a.title.localeCompare(b.title); });
+    if (q) {
+      groups = groups.filter(function (g) {
+        var hay = [g.title].concat(g.rows.map(function (r) { return [r.title || '', r.song_key || '', r.note || '', r.file_name || ''].join(' '); })).join(' ').toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+    }
+    return groups;
+  }
+  function sheetGroupInfo(g) {
+    var keys = [], pages = [], kinds = [];
+    g.rows.forEach(function (r) {
+      var k = String(r.song_key || '').trim();
+      if (k && keys.indexOf(k) < 0) keys.push(k);
+      var p = sheetPageMarker(r.title);
+      if (p && pages.indexOf(p) < 0) pages.push(p);
+      var kl = sheetKindLabel(r.file_type);
+      if (kinds.indexOf(kl) < 0) kinds.push(kl);
+    });
+    return { keys: keys, pages: pages, kinds: kinds, n: g.rows.length };
+  }
+  /* 배지 — 「3개」 + 「E · G · A」 또는 「3쪽」 처럼 안에 뭐가 들었는지 한눈에 */
+  function sheetGroupMetaHtml(g) {
+    var info = sheetGroupInfo(g), out = [];
+    if (info.n > 1) out.push('<span class="pill p-navy sh-gcount">' + info.n + '개</span>');
+    if (info.pages.length > 1) out.push('<span class="pill p-gold sh-gsum">' + info.pages.length + '쪽</span>');
+    else if (info.keys.length > 1) {
+      var kl = info.keys.join(' · ');
+      out.push('<span class="pill p-gold sh-gsum">' + esc(kl.length > 16 ? (info.n + '개') : kl) + '</span>');
+    } else if (info.keys.length === 1) out.push('<span class="pill p-navy">Key ' + esc(info.keys[0]) + '</span>');
+    out.push('<span class="pill ' + (g.rep.file_type === 'pdf' ? 'p-out' : (g.rep.file_type === 'link' ? 'p-soft' : 'p-gold')) + '">' + esc(info.kinds.join(' · ')) + '</span>');
+    return out.join('');
+  }
+  function sheetCardHtml(g) {
     var isE = isExec();
-    var meta = [];
-    if (r.song_key) meta.push('<span class="pill p-navy">Key ' + esc(r.song_key) + '</span>');
-    meta.push('<span class="pill ' + (r.file_type === 'pdf' ? 'p-out' : (r.file_type === 'link' ? 'p-soft' : 'p-gold')) + '">' + sheetKindLabel(r.file_type) + '</span>');
-    return '<div class="sheet-item" data-act="sheet-view" data-id="' + esc(r.id) + '" role="button" tabindex="0">' +
-      sheetThumbHtml(r) +
+    var rep = g.rep;
+    var note = '';
+    for (var i = 0; i < g.rows.length; i++) if (g.rows[i].note) { note = g.rows[i].note; break; }
+    var by = (rep.author_name ? esc(rep.author_name) : '팀');
+    if (g.rows.length > 1) by = g.rows.length + '개 버전 · ' + by;
+    if (fmtSheetDate(rep.created_at)) by += ' · ' + fmtSheetDate(rep.created_at);
+    return '<div class="sheet-item" data-act="sheet-view" data-id="' + esc(rep.id) + '" data-gkey="' + esc(g.key) + '" role="button" tabindex="0">' +
+      '<span class="sh-thumb-wrap">' + sheetThumbHtml(rep) + (g.rows.length > 1 ? '<span class="sh-stack">' + g.rows.length + '</span>' : '') + '</span>' +
       '<div class="sh-main">' +
-        '<div class="sh-title">' + esc(r.title) + '</div>' +
-        '<div class="sh-meta">' + meta.join('') + '</div>' +
-        (r.note ? '<div class="sh-note">' + esc(r.note) + '</div>' : '') +
-        '<div class="sh-by">' + (r.author_name ? esc(r.author_name) : '팀') + (fmtSheetDate(r.created_at) ? ' · ' + fmtSheetDate(r.created_at) : '') + '</div>' +
+        '<div class="sh-title">' + esc(g.title) + '</div>' +
+        '<div class="sh-meta">' + sheetGroupMetaHtml(g) + '</div>' +
+        (note ? '<div class="sh-note">' + esc(note) + '</div>' : '') +
+        '<div class="sh-by">' + by + '</div>' +
       '</div>' +
-      (isE ? '<button class="mini-btn sh-del" type="button" data-act="sheet-del" data-id="' + esc(r.id) + '" aria-label="악보 삭제">' + ICON.trash + '</button>' : '') +
+      '<div class="sh-acts">' +
+        '<button class="sh-dl" type="button" data-act="sheet-dl" data-id="' + esc(rep.id) + '" aria-label="' + esc(g.title) + ' 악보 저장" title="' + esc(sheetSaveName(rep)) + '">' + ICON.download + '저장</button>' +
+        (isE ? '<button class="mini-btn sh-del" type="button" data-act="sheet-del" data-id="' + esc(rep.id) + '" aria-label="악보 삭제">' + ICON.trash + '</button>' : '') +
+      '</div>' +
     '</div>';
   }
   function sheetListHtml() {
-    var c = RC();
-    var all = c.sheets();
+    var groups = sheetGroups();
     var q = String(UI.sheetQ || '').trim().toLowerCase();
-    var list = all.filter(function (r) {
-      if (!q) return true;
-      var hay = [r.title || '', r.song_key ? 'key ' + r.song_key : '', r.song_key || '', r.note || '', r.file_name || ''].join(' ').toLowerCase();
-      return hay.indexOf(q) >= 0;
-    });
-    if (!list.length) {
+    if (!groups.length) {
       return '<div class="empty-note">' + (q ? '검색 결과가 없어요.' : '아직 올라온 악보가 없어요. 팀장·임원이 + 악보 올리기로 추가할 수 있어요.') + '</div>';
     }
-    return list.map(sheetCardHtml).join('');
+    return groups.map(sheetCardHtml).join('');
   }
   function libraryHtml() {
     if (!loggedIn()) {
@@ -2971,7 +3231,7 @@
     var isE = isExec();
     return '<div class="pad" style="padding-top:14px">' +
       '<div class="sh" style="margin-top:4px"><div><div class="sh-k">SHEET MUSIC · 자료실</div><div class="sh-t">악보 자료실</div></div><div class="sh-r">악보 ' + all.length + '개</div></div>' +
-      '<p class="lead">예배에 쓰는 <b>악보만</b> 모아 둔 자료실이에요. 곡명 · Key로 찾고, 누르면 크게 볼 수 있어요.</p>' +
+      '<p class="lead">예배에 쓰는 <b>악보만</b> 모아 둔 자료실이에요. 같은 곡은 한 카드로 묶여 있고, 누르면 모든 키·쪽을 한 번에 보며 <b>📥 저장</b>으로 내려받을 수 있어요.</p>' +
       '<div class="sch-search"><input id="sheetSearch" type="search" placeholder="곡명 · Key 검색" maxlength="40" value="' + esc(UI.sheetQ || '') + '" enterkeyhint="search" autocomplete="off"></div>' +
       (isE ? '<button class="btn gold block" type="button" data-act="sheet-add" style="margin-top:10px">+ 악보 올리기</button>' : '<div class="tiny muted" style="margin-top:10px">악보 업로드 · 삭제는 팀장·임원만 할 수 있어요</div>') +
       '<div class="sheet-list" id="sheetList" style="margin-top:12px">' + sheetListHtml() + '</div>' +
@@ -3011,52 +3271,212 @@
     document.getElementById('viewerBody').innerHTML = '';
   }
   function setViewerZoom(idx) {
-    var img = document.getElementById('viewerImg');
-    if (!img) return;
+    var imgs = document.querySelectorAll('#viewerImg, #viewerBody .shv-img');
+    if (!imgs.length) return;
     viewZoomIdx = Math.max(0, Math.min(VIEW_ZOOMS.length - 1, idx));
-    img.style.width = Math.round(VIEW_ZOOMS[viewZoomIdx] * 100) + '%';
-    img.dataset.zoom = String(VIEW_ZOOMS[viewZoomIdx]);
+    for (var i = 0; i < imgs.length; i++) {
+      imgs[i].style.width = Math.round(VIEW_ZOOMS[viewZoomIdx] * 100) + '%';
+      imgs[i].dataset.zoom = String(VIEW_ZOOMS[viewZoomIdx]);
+    }
     var zb = document.getElementById('viewerZoom');
     if (zb) zb.textContent = viewZoomIdx === 0 ? '확대' : (VIEW_ZOOMS[viewZoomIdx] + '× 원래대로');
   }
-  function openSheetRow(row) {
+  /* ── v4.3.5: 악보 저장(다운로드) — 서명 URL → fetch → Blob → a[download] (iOS 는 공유 시트 → 실패하면 새 창) ── */
+  function sheetSaveName(row) {
+    if (!row) return '악보';
+    var base = String(row.file_name || '').trim();
+    if (base && /\.[A-Za-z0-9]{2,5}$/.test(base)) return base;
+    var ext = '';
+    var m = String(row.file_path || '').match(/\.([A-Za-z0-9]{2,5})$/);
+    if (m) ext = m[1].toLowerCase();
+    if (!ext) ext = row.file_type === 'pdf' ? 'pdf' : 'png';
+    var t = sheetBaseTitle(row.title || '') || String(row.title || '').trim();
+    return (t || '악보') + '.' + ext;
+  }
+  function sheetSaveAnchor(blob, name) {
+    var objUrl = '';
+    try { objUrl = URL.createObjectURL(blob); } catch (e) { objUrl = ''; }
+    if (!objUrl) { toast('저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요'); return false; }
+    var a = document.createElement('a');
+    a.href = objUrl; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) {}
+    setTimeout(function () {
+      try { URL.revokeObjectURL(objUrl); } catch (e) {}
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 6000);
+    return true;
+  }
+  function sheetDownload(id, btn) {
+    var row = (RC() && RC().sheetById) ? RC().sheetById(id) : null;
     if (!row) { toast('악보를 찾을 수 없어요'); return; }
     if (row.file_type === 'link') {
       if (!/^https?:\/\//i.test(row.file_url || '')) { toast('링크가 비어 있어요'); return; }
       window.open(row.file_url, '_blank', 'noopener');
+      toast('링크를 새 창에서 열었어요');
       return;
     }
-    function paint() {
-      var url = RC().sheetUrl(row.file_path);
-      if (!url) { toast('악보를 여는 데 실패했어요 — 잠시 뒤 다시 시도해 주세요'); return; }
-      var html;
-      if (row.file_type === 'pdf') {
-        var dl = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'download=' + encodeURIComponent(row.file_name || (row.title + '.pdf'));
-        html = '<div class="viewer-pdf"><span class="sh-thumb-ic pdf big">PDF</span>' +
-          '<div class="viewer-pdf-name">' + esc(row.file_name || row.title) + '</div>' +
-          '<div class="viewer-pdf-acts">' +
-            '<a class="btn gold block" href="' + esc(url) + '" target="_blank" rel="noopener">PDF 새 탭에서 열기</a>' +
-            '<a class="btn ghost block" href="' + esc(dl) + '" target="_blank" rel="noopener">' + ICON.download + 'PDF 다운로드</a>' +
-          '</div></div>';
-      } else {
-        html = '<div class="viewer-scroll" id="viewerScroll"><img class="viewer-img" id="viewerImg" src="' + esc(url) + '" alt="' + esc(row.title) + ' 악보" data-zoom="1" style="width:100%"></div>';
-      }
-      document.getElementById('viewerTitle').textContent = row.title;
-      document.getElementById('viewerMeta').textContent = [row.song_key ? 'Key ' + row.song_key : '', row.note || '', fmtSheetDate(row.created_at)].filter(Boolean).join(' · ');
-      document.getElementById('viewerBody').innerHTML = html;
-      var zb = document.getElementById('viewerZoom');
-      zb.hidden = row.file_type === 'pdf';
-      viewZoomIdx = 0;
-      zb.textContent = '확대';
-      document.getElementById('sheetViewer').hidden = false;
+    var name = sheetSaveName(row);
+    function busy() { if (!btn) return; btn.disabled = true; btn.classList.add('busy'); btn.textContent = '저장 중…'; }
+    function idle() { if (!btn) return; btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = ICON.download + '저장'; }
+    busy();
+    function fallback(url) {
+      try { window.open(url, '_blank', 'noopener'); toast('새 창에서 열었어요 — 길게 눌러 저장해 주세요'); }
+      catch (e) { toast('저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요'); }
     }
-    if (RC().prepareSheetUrl) {
-      RC().prepareSheetUrl(row.file_path).then(function (u) {
-        if (!u) { toast('악보를 여는 데 실패했어요 — 잠시 뒤 다시 시도해 주세요'); return; }
-        paint();
-      }, function () { toast('악보를 여는 데 실패했어요 — 잠시 뒤 다시 시도해 주세요'); });
-    } else paint();
+    RC().prepareSheetUrl(row.file_path).then(function (url) {
+      if (!url) { idle(); toast('악보 주소를 받지 못했어요 — 잠시 뒤 다시 시도해 주세요'); return; }
+      fetch(url, { mode: 'cors', cache: 'no-store' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.blob();
+      }).then(function (blob) {
+        if (!blob || !blob.size) throw new Error('empty');
+        var file = null;
+        try {
+          if (window.File) file = new File([blob], name, { type: blob.type || (row.file_type === 'pdf' ? 'application/pdf' : 'image/png') });
+        } catch (e) { file = null; }
+        if (file && isIOS() && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+          idle();
+          navigator.share({ files: [file], title: sheetBaseTitle(row.title) || row.title }).then(function () {
+            toast('악보를 저장했어요 — ' + name);
+          }, function () { if (sheetSaveAnchor(blob, name)) toast('악보를 저장했어요 — ' + name); });
+          return;
+        }
+        var ok = sheetSaveAnchor(blob, name);
+        idle();
+        if (ok) toast('악보를 저장했어요 — ' + name);
+      }).catch(function () { idle(); fallback(url); });
+    }, function () { idle(); toast('악보 주소를 받지 못했어요 — 잠시 뒤 다시 시도해 주세요'); });
   }
+
+  /* ── v4.3.5: 같은 곡 묶음 뷰어 — 상단 키·쪽 칩으로 전환 + 아래로 모든 버전 나란히 보기 ── */
+  var SHEET_V = { rows: [], cur: 0 };
+  function sheetVerLabel(r) {
+    if (!r) return '';
+    var page = sheetPageMarker(r.title);
+    var k = String(r.song_key || '').trim();
+    var parts = [];
+    if (page) parts.push(page);
+    if (k) parts.push(k + '키');
+    var lab = parts.join(' · ');
+    if (r.file_type === 'pdf') lab = lab ? (lab + ' PDF') : 'PDF';
+    if (!lab) lab = sheetKindLabel(r.file_type);
+    return lab;
+  }
+  function sheetViewerMetaText() {
+    var rows = SHEET_V.rows || [];
+    if (!rows.length) return '';
+    var r = rows[SHEET_V.cur] || rows[0];
+    var keys = [], pages = [];
+    rows.forEach(function (x) {
+      var k = String(x.song_key || '').trim();
+      if (k && keys.indexOf(k) < 0) keys.push(k);
+      var p = sheetPageMarker(x.title);
+      if (p && pages.indexOf(p) < 0) pages.push(p);
+    });
+    var bits = [];
+    if (rows.length > 1) bits.push(rows.length + '개 버전');
+    if (pages.length > 1) { bits.push(pages.length + '쪽'); bits.push(sheetVerLabel(r)); }
+    else if (keys.length > 1) bits.push(keys.join(' · '));
+    else if (keys.length === 1) bits.push('Key ' + keys[0]);
+    if (r.note) bits.push(r.note);
+    bits.push(fmtSheetDate(r.created_at));
+    return bits.filter(Boolean).join(' · ');
+  }
+  function sheetVersionBodyHtml(r, i) {
+    var body;
+    if (r.file_type === 'link') {
+      body = '<div class="shv-linkbox"><p>외부 링크 악보예요 — 새 창에서 열립니다.</p>' +
+        '<a class="btn gold block" href="' + esc(r.file_url || '#') + '" target="_blank" rel="noopener">링크 열기</a></div>';
+    } else if (r.file_type === 'pdf') {
+      var url = (RC() && RC().sheetUrl) ? RC().sheetUrl(r.file_path) : '';
+      body = '<div class="viewer-pdf shv-pdf"><span class="sh-thumb-ic pdf big">PDF</span>' +
+        '<div class="viewer-pdf-name">' + esc(r.file_name || r.title) + '</div>' +
+        '<div class="viewer-pdf-acts">' +
+          (url ? '<a class="btn gold block" href="' + esc(url) + '" target="_blank" rel="noopener">PDF 새 탭에서 열기</a>' : '<span class="tiny muted">PDF 주소를 불러오는 중…</span>') +
+        '</div></div>';
+    } else {
+      var u2 = (RC() && RC().sheetUrl) ? RC().sheetUrl(r.file_path) : '';
+      body = u2 ? '<img class="viewer-img shv-img" src="' + esc(u2) + '" alt="' + esc(r.title) + ' 악보">'
+                : '<div class="shv-wait" data-path="' + esc(r.file_path) + '">악보를 불러오는 중…</div>';
+    }
+    return '<section class="shv-sec' + (i === 0 ? ' on' : '') + '" id="shv_' + i + '" data-id="' + esc(r.id) + '">' +
+      '<div class="shv-sec-h">' +
+        '<b>' + esc(sheetVerLabel(r)) + '</b>' +
+        '<span class="shv-sec-sub">' + esc(r.file_name || '') + '</span>' +
+        '<button class="shv-dl" type="button" data-act="sheet-dl" data-id="' + esc(r.id) + '" aria-label="' + esc(sheetVerLabel(r)) + ' 저장" title="' + esc(sheetSaveName(r)) + '">' + ICON.download + '저장</button>' +
+      '</div>' + body + '</section>';
+  }
+  function sheetViewerLoadImages() {
+    var waits = document.querySelectorAll('#viewerBody .shv-wait[data-path], #viewerBody .shv-wait');
+    for (var i = 0; i < waits.length; i++) (function (el) {
+      var path = el.getAttribute('data-path') || '';
+      if (!path || !RC().prepareSheetUrl) return;
+      RC().prepareSheetUrl(path).then(function (u) {
+        if (!u) { el.textContent = '악보를 열지 못했어요 — 잠시 뒤 다시 시도해 주세요'; return; }
+        var img = document.createElement('img');
+        img.className = 'viewer-img shv-img';
+        img.src = u; img.alt = '악보';
+        img.style.width = Math.round(VIEW_ZOOMS[viewZoomIdx] * 100) + '%';
+        if (el.parentNode) el.parentNode.replaceChild(img, el);
+      }, function () { el.textContent = '악보를 열지 못했어요 — 잠시 뒤 다시 시도해 주세요'; });
+    })(waits[i]);
+  }
+  function sheetVerActivate(id, scroll) {
+    var body = document.getElementById('viewerBody'); if (!body) return;
+    var secs = body.querySelectorAll('.shv-sec'), target = null;
+    for (var i = 0; i < secs.length; i++) {
+      var on = secs[i].dataset.id === id;
+      secs[i].classList.toggle('on', on);
+      if (on) { target = secs[i]; SHEET_V.cur = i; }
+    }
+    var chips = body.querySelectorAll('.shv-chip');
+    for (var j = 0; j < chips.length; j++) {
+      var c = chips[j].dataset.id === id;
+      chips[j].classList.toggle('on', c);
+      chips[j].setAttribute('aria-selected', c ? 'true' : 'false');
+    }
+    var row = (RC() && RC().sheetById) ? RC().sheetById(id) : null;
+    if (row) {
+      var zb = document.getElementById('viewerZoom');
+      if (zb) zb.hidden = row.file_type !== 'image';
+      var meta = document.getElementById('viewerMeta');
+      if (meta) meta.textContent = sheetViewerMetaText();
+    }
+    if (target && scroll) {
+      try { target.scrollIntoView({ block: 'start' }); } catch (e) { body.scrollTop = target.offsetTop; }
+    }
+  }
+  function openSheetGroup(row, focusId) {
+    if (!row) { toast('악보를 찾을 수 없어요'); return; }
+    var all = (cloudOn() && RC().sheets) ? RC().sheets() : [row];
+    var gk = sheetGroupKey(row);
+    var rows = all.filter(function (r) { return sheetGroupKey(r) === gk; });
+    if (!rows.length) rows = [row];
+    rows = sheetOrderRows(rows);
+    var want = focusId || row.id, cur = 0;
+    for (var i = 0; i < rows.length; i++) if (rows[i].id === want) cur = i;
+    SHEET_V.rows = rows; SHEET_V.cur = cur;
+    var group = rows.length > 1;
+    var chips = group ? '<div class="shv-tabs" id="sheetVerTabs" role="tablist" aria-label="같은 곡 악보 버전">' + rows.map(function (r, i) {
+      return '<button class="shv-chip' + (i === cur ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (i === cur ? 'true' : 'false') + '" data-act="sheet-ver" data-id="' + esc(r.id) + '">' + esc(sheetVerLabel(r)) + '</button>';
+    }).join('') + '</div>' : '';
+    var stack = rows.map(sheetVersionBodyHtml).join('');
+    document.getElementById('viewerTitle').textContent = sheetBaseTitle(row.title) || row.title;
+    document.getElementById('viewerMeta').textContent = sheetViewerMetaText();
+    document.getElementById('viewerBody').innerHTML = chips + '<div class="shv-stack" id="sheetVerStack">' + stack + '</div>';
+    var zb = document.getElementById('viewerZoom');
+    viewZoomIdx = 0;
+    zb.textContent = '확대';
+    zb.hidden = rows[cur].file_type !== 'image';
+    document.getElementById('sheetViewer').hidden = false;
+    var bodyEl = document.getElementById('viewerBody');
+    bodyEl.scrollTop = 0;
+    sheetVerActivate(rows[cur].id, false);
+    sheetViewerLoadImages();
+  }
+  /* 기존 이름 유지 — 이제 같은 곡 묶음 뷰어로 연다 */
+  function openSheetRow(row, focusId) { openSheetGroup(row, focusId); }
 
   /* ── 악보 올리기 시트 (팀장·임원만 · 이미지/PDF 파일 또는 외부 링크) ── */
   function openSheetAddSheet() {
@@ -3984,7 +4404,7 @@
   function finBudget() { var c = RC(); return (c && c.financeBudget) ? Number(c.financeBudget()) || 0 : 0; }              /* 식비 예산 (annual_budget) */
   function finOpsBudget() { var c = RC(); return (c && c.financeOpsBudget) ? Number(c.financeOpsBudget()) || 0 : 0; }    /* 중앙예산 (operating_budget) */
   function finDuesBudget() { var c = RC(); return (c && c.financeTeamBudget) ? Number(c.financeTeamBudget()) || 0 : 0; }  /* v4.3.2: 팀 회비 수입/이월 (team_dues_budget) */
-  var FIN_DUES_UNIT = 5000;   /* 회비 완납 1건 기준 참고 단가 */
+  var FIN_DUES_UNIT = 5000;   /* 회비 완납 1건 기준 단가 — 팀 회비 수입에 자동 합산 */
   function finDuesAuto() {
     var checks = (RC() && RC().D && RC().D.dues && RC().D.dues.checks) || [];
     var n = 0;
@@ -4012,9 +4432,29 @@
       if (bk === 'food') foodSpent += amt; else if (bk === 'dues') duesSpent += amt; else opsSpent += amt;
     });
     var foodBudget = finBudget(), opsBudget = finOpsBudget(), duesBudget = finDuesBudget();
+    /* v4.3.5: 팀 회비 수입 = 이월/기본액 + 완납 건수 × 5,000원 → 완납(O) 체크하면 잔액이 바로 올라간다 */
+    var da = finDuesAuto();
+    var duesCarry = duesBudget, duesIncome = da.amount, duesTotal = duesCarry + duesIncome;
     return { foodBudget: foodBudget, opsBudget: opsBudget, duesBudget: duesBudget,
       foodSpent: foodSpent, opsSpent: opsSpent, duesSpent: duesSpent,
-      foodRemain: foodBudget - foodSpent, opsRemain: opsBudget - opsSpent, duesRemain: duesBudget - duesSpent, count: items.length };
+      duesCarry: duesCarry, duesIncome: duesIncome, duesTotal: duesTotal, duesPaid: da.n,
+      foodRemain: foodBudget - foodSpent, opsRemain: opsBudget - opsSpent, duesRemain: duesTotal - duesSpent, count: items.length };
+  }
+  /* v4.3.5: 회비(O) 체크 순간 #finSummary 팀 회비 수입·잔액을 0초에 다시 쓴다 (스크롤·다른 카드 그대로) */
+  function finSyncDuesCard() {
+    var t = finTotals();
+    var b = document.getElementById('finDuesBudget');
+    if (b) b.innerHTML = num(t.duesTotal) + '<em>원</em>';
+    var s = document.getElementById('finDuesSpent');
+    if (s) s.innerHTML = num(t.duesSpent) + '<em>원</em>';
+    var r = document.getElementById('finDuesRemain');
+    if (r) {
+      r.innerHTML = num(t.duesRemain) + '<em>원</em>';
+      var cell = r.parentNode;
+      if (cell) cell.classList.toggle('over', t.duesRemain < 0);
+    }
+    var note = document.getElementById('finDuesAuto');
+    if (note) note.innerHTML = '이월 <b>' + num(t.duesCarry) + '원</b> + 완납 <b>' + t.duesPaid + '건 × ' + num(FIN_DUES_UNIT) + '원</b> = <b>' + num(t.duesTotal) + '원</b>';
   }
   function finSummaryHtml() {
     var t = finTotals();
@@ -4042,14 +4482,41 @@
       '<div class="fin-card fin-card-dues" id="finCardDues">' +
         '<div class="fin-card-k">TEAM DUES · 팀 회비</div>' +
         '<div class="fin-row2">' +
-          '<div class="fin-cell"><div class="fin-lbl">수입/예산<button class="fin-edit" type="button" data-act="fin-budget-edit" data-b="dues" aria-label="팀 회비 수입/예산 수정" title="팀 회비 수입/예산 수정">' + ICON.edit + '</button></div><b id="finDuesBudget">' + num(t.duesBudget) + '<em>원</em></b></div>' +
+          '<div class="fin-cell"><div class="fin-lbl">팀 회비 수입<button class="fin-edit" type="button" data-act="fin-budget-edit" data-b="dues" aria-label="팀 회비 이월/기본액 수정" title="팀 회비 이월/기본액 수정">' + ICON.edit + '</button></div><b id="finDuesBudget">' + num(t.duesTotal) + '<em>원</em></b></div>' +
           '<div class="fin-cell"><div class="fin-lbl">팀 회비 지출</div><b id="finDuesSpent">' + num(t.duesSpent) + '<em>원</em></b></div>' +
         '</div>' +
         '<div class="fin-remain' + (t.duesRemain < 0 ? ' over' : '') + '"><div class="fin-lbl">팀 회비 잔액</div><b id="finDuesRemain">' + num(t.duesRemain) + '<em>원</em></b></div>' +
-        (da.total > 0 ? '<div class="fin-auto" id="finDuesAuto">완납 기준 자동 합계 참고: <b>' + da.n + '건 × ' + num(FIN_DUES_UNIT) + '원 = ' + num(da.amount) + '원</b></div>' : '') +
+        '<div class="fin-auto" id="finDuesAuto">이월 <b>' + num(t.duesCarry) + '원</b> + 완납 <b>' + t.duesPaid + '건 × ' + num(FIN_DUES_UNIT) + '원</b> = <b>' + num(t.duesTotal) + '원</b></div>' +
         '<div class="fin-lock">' + ICON.lock + '<span>팀 회비 별도 관리</span></div>' +
       '</div>' +
     '</div>';
+  }
+  /* v4.3.5: 회비 체크 즉시 반영 — D.dues.checks · 명단 버튼 · 팀 회비 수입/잔액을 동시에 */
+  function duesStatusOfId(memberId, month) {
+    var checks = ((RC() && RC().D && RC().D.dues && RC().D.dues.checks) || []);
+    for (var i = 0; i < checks.length; i++) {
+      var x = checks[i];
+      if (x && x.member_id === memberId && Number(x.month) === Number(month)) return x.status || '';
+    }
+    return '';
+  }
+  function duesApplyLocal(memberId, month, status) {
+    var D = (RC() && RC().D) || null;
+    if (!D) return false;
+    D.dues = D.dues || { members: [], checks: [] };
+    D.dues.checks = D.dues.checks || [];
+    var st = status || '', found = false;
+    for (var i = 0; i < D.dues.checks.length; i++) {
+      var x = D.dues.checks[i];
+      if (x && x.member_id === memberId && Number(x.month) === Number(month)) { x.status = st; found = true; break; }
+    }
+    if (!found) D.dues.checks.push({ member_id: memberId, month: Number(month), status: st });
+    return true;
+  }
+  function duesRefreshUi() {
+    var box = document.getElementById('duesBox');
+    if (box && isExec()) box.innerHTML = duesExecHtml();
+    finSyncDuesCard();
   }
   function finReceiptPreviewHtml() {
     var r = UI.finReceipt;
@@ -5136,11 +5603,18 @@
         var dmem = null, dms = duesMembers();
         for (var di = 0; di < dms.length; di++) if (dms[di].id === dmid) dmem = dms[di];
         if (!dmem) break;
+        var dprev = duesStatusOfId(dmid, dm);
+        /* v4.3.5: 누르는 순간 팀 회비 수입·잔액이 먼저 오르고, 저장 실패하면 되돌린다 */
+        duesApplyLocal(dmid, dm, ds);
+        duesRefreshUi();
         c.setDuesCheck(dmid, dm, ds).then(function (ok) {
           cloudErr();
           if (ok) {
             toast(dmem.display_name + ' · ' + dm + '월 ' + duesStatusLabel(ds));
             duesAutoPush(dmem.sheet_row, dm, ds);
+          } else {
+            duesApplyLocal(dmid, dm, dprev);
+            duesRefreshUi();
           }
         });
         break;
@@ -5685,7 +6159,7 @@
         PL.loopSec = el.dataset.sec || PL.loopSec;
         var t = pc.sections ? pc.sections[el.dataset.sec] : null;
         syncPlayerLoopUi();
-        if (t == null) { toast('아직 저장된 시간이 없어요 — 재생 위치를 맞춘 뒤 「저장」을 눌러 주세요'); break; }
+        if (t == null) { toast(isExec() ? '아직 시간이 없어요 — 재생 위치를 맞춘 뒤 「지금 찍기」를 눌러 주세요' : '아직 설정된 구간 시간이 없어요'); break; }
         PL.time = Number(t);
         playerYtCmd('seekTo', [Number(t), true]);
         syncPlayerUi();
@@ -5693,6 +6167,13 @@
         break;
       }
       case 'pl-mark': plMarkSection(el.dataset.sec); break;
+      case 'pl-mark-edit': plEditSectionTime(el.dataset.sec); break;
+      case 'pl-mark-del': plDeleteSectionTime(el.dataset.sec); break;
+      case 'pl-rate-set': {
+        var nr = plApplyRate(el.dataset.rate);
+        toast('재생속도 ' + fmtRate(nr));
+        break;
+      }
       case 'pl-jump': plSwitchTo(Number(el.dataset.idx), true); break;
 
       /* ── conti order ── */
@@ -5774,7 +6255,14 @@
       case 'sheet-add': openSheetAddSheet(); break;
       case 'sheet-view': {
         var srow = RC().sheetById ? RC().sheetById(el.dataset.id) : null;
-        if (srow) openSheetRow(srow);
+        if (srow) openSheetGroup(srow, '');
+        break;
+      }
+      case 'sheet-ver': { sheetVerActivate(el.dataset.id, true); break; }
+      case 'sheet-dl': { sheetDownload(el.dataset.id, el); break; }
+      case 'sheet-dl-current': {
+        var curV = SHEET_V.rows[SHEET_V.cur];
+        if (curV) sheetDownload(curV.id, el);
         break;
       }
       case 'sheet-del': {
@@ -5845,12 +6333,7 @@
       var ptNow = document.getElementById('plTimeNow'); if (ptNow) ptNow.textContent = fmtSec(psv);
       return;
     }
-    if (t.id === 'plRate') {
-      PL.rate = Math.max(0.5, Math.min(2, Number(t.value) || 1));
-      var rvEl = document.getElementById('plRateVal'); if (rvEl) rvEl.textContent = fmtRate(PL.rate);
-      playerYtCmd('setPlaybackRate', [PL.rate]);
-      return;
-    }
+    if (t.id === 'plRate') { plApplyRate(t.value); return; }
     if (t.id === 'contiSearch') {
       UI.contiQ = t.value;
       refreshContiList();

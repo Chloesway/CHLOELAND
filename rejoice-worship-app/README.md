@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.3.4
+# REJOICE 찬양팀 2027 — v4.3.5
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,34 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3.5 변경 (🎚 재생속도 1x 눈금 정렬 · 🎨 송폼 구간 색 구분/1탭 찍기 · 📥 악보 저장·같은 곡 묶음 · 💰 팀 회비 완납 자동 합산)
+- **🎚 재생속도 — 「1x로 되어있는곳이 그게 아니야」**
+  - 원인: 슬라이더 thumb 중심은 `0.5x`~`2x` 범위에서 `value=1`일 때 **33.333%**(`11px + (폭-22px)/3`)인데, 눈금은 `space-between` 3칸이라 `1x`가 정확히 50%에 놓여 **손잡이와 어긋남**
+  - `.cs-rate-ticks` → **`position:relative; height:18px`** + 각 눈금을 실제 비율로 배치(`left:calc(11px + (100% - 22px) * 0.333333)` / `0.666667`) · 양 끝(`0.5x`·`2x`)은 **thumb 반지름 11px** 만큼 안쪽 정렬 → **value=1 손잡이 중심 ↔ `1x` 글자 중심 오차 0.02px** (0.5x 0.5px · 1.5x 0px · 2x 0px)
+  - 눈금 `0.5x`(0%) · **`1x`(33.333%)** · `1.5x`(66.667%) · `2x`(100%) — 현재 속도 눈금은 네이비 굵게
+  - **원터치 속도 칩** `.cs-rate-chip` **`0.75x · 1x · 1.25x · 1.5x · 2x`** — 현재 속도와 같으면 `.on`(네이비) · 탭하면 슬라이더·`#plRateVal`·YouTube `setPlaybackRate` **즉시 동기화** (`plApplyRate()` 한 곳으로 모음) · 0.5~2x 슬라이더(0.05 단위) 그대로 유지
+  - YouTube `infoDelivery` 의 늦게 도착한 예전 `playbackRate` 가 방금 바꾼 속도를 되돌리지 않도록 2초 가드(`PL.rateCmdAt`)
+- **🎨 송폼 구간 구분 — 「intro verse chorus 이런거는 왜 구별이 안되어있어?」**
+  - 플레이어 `.cs-sec-tab`(칩)과 `.cs-secrow`(행)에 **기존 송폼 팔레트(`fm-*`)** 적용 — **Intro**(슬레이트) · **Verse**(초록) · **Pre-Chorus**(골드) · **Chorus**(네이비) · **Bridge**(퍼플) · **Ending**(샌드) · **Interlude**(틸) → 6색 이상 구분 · 선택 `.on` 은 그 색의 진한 톤
+  - **시간 상태 표시**: 저장됐으면 **`0:42`**(탭·행), 안 됐으면 **`미설정`** 작은 회색 글씨
+  - **임원 1탭 찍기**: 각 구간 행에 **`지금 찍기`**(현재 재생 위치를 그 구간 시작으로 즉시 저장 — `plMarkSection`→`plSaveSectionTime`) · **`직접`**(`mm:ss` 입력 시트) · **`×`**(해당 구간 시간 삭제) → `RC().saveSections()` 가 `conti_songs.markers.sections` 에 저장, 실시간으로 모든 팀원에게 공유
+  - **재생 중 하이라이트**: `infoDelivery` 의 `PL.time` 이 속한 구간 행·탭에 **`재생 중`** 배지 + 초록 외곽선(`.live`)이 자동 이동
+  - **구간반복 미설정 안내 한 줄**: 임원 `아직 구간 시간이 없어요 — 임원이 영상 보며 '지금 찍기'로 설정하면 모든 팀원에게 공유돼요` / 팀원 `아직 설정된 구간 시간이 없어요`
+  - 팀원은 읽기 전용(버튼 0개) — 색 구분·시간·재생 중 표시는 그대로
+- **📥 악보 자료실 — 「악보는 자료실에서 다운받을 수 있게 해주고」**
+  - 목록 카드·전체화면 뷰어·묶음 뷰어 섹션마다 **`📥 저장`** — Supabase 1시간 서명 URL → `fetch` → `Blob` → `<a download="원본 한글 파일명">` (iOS 는 `navigator.share({files})` → 실패 시 blob 저장 → 그것도 막히면 새 창) · 저장 중 `저장 중…` → 토스트 `악보를 저장했어요 — 파일명` · **팀장·임원·팀원 전원 사용 가능**
+- **🎼 같은 곡은 한 카드로 — 「같은곡이면 하나 눌렀을때 거기에 다 보이게 해줘야지」** (DB 79행 무변경 · 프런트 그룹핑)
+  - `sheetGroupKey(title)` — 제목 끝의 **쪽수 `(1/3)`·`(2-3)`**, **키 `(E키)`·`G키`**, **`(코드차트)`·`PDF`** 꼬리표만 떼고 공백·대소문자 무시. 부제 괄호(`더 원합니다 (예수 사랑합니다)`)와 날짜(`청년부 금성 기도회 콘티 (2026-12-11)`)는 그대로 → **79행 → 60개 곡 카드**
+  - 묶인 카드 배지: **`3개`** + **`3쪽`**(쪽수 여러 장) 또는 **`A · E · G`**(키 여러 개) · 썸네일 우하단 개수 배지
+  - 카드를 누르면 **묶음 뷰어**: 상단 스티키 칩(`1/3 · G키` / `2/3 · G키` / `3/3 · G키`, `A키` / `E키 PDF` / `G키`)으로 전환 + **아래로 모든 버전 나란히**(각 섹션에 `📥 저장`) · 콘티에서 `sheet_id` 로 열면 그 버전이 선택된 채 열림 · 상단 `📥 저장` 은 현재 보는 파일
+- **💰 회계 — 「회비 완납 체크하면 회비 잔액도 올라가야하는거 아니야?」**
+  - `finTotals()`: **팀 회비 수입 = 이월/기본액(`team_dues_budget`) + 완납 건수 × 5,000원** · **잔액 = 수입 − 지출** (전에는 참고 문구만 있고 잔액에 반영 안 됨)
+  - 카드: 첫 칸 라벨 **`팀 회비 수입`** · 설명 줄 **`이월 0원 + 완납 5건 × 5,000원 = 25,000원`** · `팀 회비 지출` · **`팀 회비 잔액`**(음수면 빨강)
+  - `O 완납`/`미납`/`- 면제` 탭 즉시(낙관적 반영) `#finSummary` 팀 회비 수입·잔액과 명단 완납 카운트가 함께 갱신 — 저장 실패하면 원래 상태로 되돌림
+- DB 스키마 변경 없음(`sheet_music`·`conti_songs`·`dues_checks`·`worship_contis` 그대로) · `app.js`·`styles.css`·`index.html`(뷰어 헤더 저장 버튼)·`sw.js`·`version.json` 만 변경
+- `APP_VERSION = '4.3.5'` · `?v=4.3.5` · `sw.js CACHE = 'rejoice-v4.3.5'` · `version.json`
+- 검증: `verify_v435_live.py` 로컬/실배포 **95/95 PASS** · 보드 `shots/live435_player_speed_sections.png`
 
 ## v4.3.4 변경 (📅 콘티 연도 분리 · 🎨 iOS 상단 fixed 단색 매트 #0A2C59)
 - **📅 콘티 연도 분리 (`#23940` "그리고 콘티는 연도도 나눠야해")**
@@ -265,7 +293,7 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
 
 - 역할은 서버 RLS로 강제(`profiles.role` check · `is_leader()` / `is_exec()` / `is_approved()` · `guard_profile_role` 트리거 — 승인 상태 변경은 팀장만).
 - Realtime(웹소켓): 콘티·곡·연습 체크·의견·기도제목·함께 기도·팀 공지 + **달력 일정(전용 채널)**.
-- Service Worker 캐시: `rejoice-v4.2.0` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
+- Service Worker 캐시: `rejoice-v4.3.5` (앱 셸 오프라인 캐시 + 새 버전 자동 갱신).
 
 ## Supabase 스키마 (요약)
 `profiles`(+`approval_status`·`email` v4.2) · `worship_contis` · `conti_songs` · `practice_checks`(보존, 프런트 호출 없음) · `conti_comments` · `tee_orders`(보존, 프런트 미사용) · `exec_notes` · `budget_items`(+`receipt_path` v4.2) · `finance_settings`(v4.2 · 연 예산 싱글턴) · `prayer_requests` · `prayer_amens` · `prayer_exec_notes` · `team_notices`(v3.3) · `calendar_events`(v3.5) · **`sheet_music`(v3.7)** + Storage 버킷 **`sheet-music`**(v3.7 · 비공개) · **`dues_members` · `dues_checks`(v4.0)** + `get_my_dues()` · **Storage 버킷 `receipts`(v4.2 · 비공개 · 영수증)** + `set_user_approval()` · `is_approved()`
