@@ -38,6 +38,7 @@
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;background:#0B1629;}
+html{overflow-x:hidden;overflow-x:clip;}
 body{
   font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   color:var(--ink);
@@ -45,6 +46,7 @@ body{
   line-height:1.55;
   -webkit-font-smoothing:antialiased;
   overflow-x:hidden;
+  overflow-x:clip;
   word-break:keep-all;
   overflow-wrap:anywhere;
 }
@@ -56,12 +58,20 @@ img,svg{display:block;}
 
 .app{
   position:relative;
+  width:100%;
   max-width:480px;
   margin:0 auto;
   min-height:100vh;
   min-height:100dvh;
   background:var(--cream);
   overflow-x:hidden;
+  overflow-x:clip;
+}
+/* v4.3.2: 좁은 화면(폰)에서는 배경도 크림 → 우측 가장자리 어두운 틈새가 생길 수 없음 */
+@media(max-width:559px){
+  html,body{background:var(--cream);}
+  .app{max-width:100%;}
+  .card,.sec,.fin-card{width:100%;max-width:100%;}
 }
 @media(min-width:560px){
   body{background:linear-gradient(160deg,#0B1629 0%,#152949 55%,#0B1629 100%);background-attachment:fixed;}
@@ -1014,11 +1024,16 @@ img,svg{display:block;}
 .pstat-top b{font-size:13.5px;color:var(--navy);}
 .pstat-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
 
-.role-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line);}
-.role-row:first-child{border-top:none;padding-top:0;}
-.role-main{font-size:12.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;}
-.role-main b{font-size:13px;color:var(--navy);}
-.role-row .chip{padding:5px 10px;font-size:11px;flex:none;}
+/* 팀원 관리 행 (v4.3.2: 2줄 카드형 — 윗줄 이름·파트·배지 / 아랫줄 버튼) */
+.role-row{padding:12px 0;border-bottom:1px solid var(--line);min-width:0;}
+.role-row:last-child{border-bottom:none;padding-bottom:4px;}
+.role-line1{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+.role-who{display:flex;align-items:baseline;gap:5px;min-width:0;flex-wrap:wrap;}
+.role-name{font-size:15px;font-weight:800;color:var(--navy);letter-spacing:-.01em;line-height:1.3;}
+.role-part{font-size:12px;font-weight:600;color:var(--muted);}
+.role-badges{display:flex;align-items:center;gap:4px;flex:none;}
+.role-line2{display:flex;justify-content:flex-end;margin-top:9px;}
+.role-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
 
 /* 5탭 하단바 폭 맞춤 */
 .tabbar{grid-template-columns:repeat(5,1fr);}
@@ -2000,42 +2015,46 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 
 /* ══════════════════════════════════════════════════════════════
    v4.3.1 · 📅 콘티 목록 월별 칩 · 날짜 선택 필터
+   v4.3.2 · 금요일 날짜 칩 바 (달력 피커 제거 · 월 칩 아래 2줄 가로 스크롤)
    ══════════════════════════════════════════════════════════════ */
-.cf-bar{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;}
-.cf-months{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;padding:1px 1px 2px;}
-.cf-months::-webkit-scrollbar{display:none;height:0;}
-.cf-months.fade-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to right,#000 calc(100% - 24px),rgba(0,0,0,0));}
-.cf-months.fade-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to left,#000 calc(100% - 24px),rgba(0,0,0,0));}
-.cf-months.fade-l.fade-r{-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 24px,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 24px,#000 calc(100% - 24px),rgba(0,0,0,0));}
+.cf-bar{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;max-width:100%;}
+.cf-months{flex:none;min-width:0;max-width:100%;display:flex;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;padding:1px 1px 2px;}
+.cf-days{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;padding:1px 1px 3px;}
+.cf-months::-webkit-scrollbar,.cf-days::-webkit-scrollbar{display:none;height:0;}
+.cf-months.fade-r,.cf-days.fade-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to right,#000 calc(100% - 24px),rgba(0,0,0,0));}
+.cf-months.fade-l,.cf-days.fade-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to left,#000 calc(100% - 24px),rgba(0,0,0,0));}
+.cf-months.fade-l.fade-r,.cf-days.fade-l.fade-r{-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 24px,#000 calc(100% - 24px),rgba(0,0,0,0));mask-image:linear-gradient(to right,rgba(0,0,0,0),#000 24px,#000 calc(100% - 24px),rgba(0,0,0,0));}
 .cf-chip{flex:none;display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:999px;border:1px solid #E7E0D4;background:#fff;color:#3B4A61;font-family:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;touch-action:manipulation;box-shadow:0 1px 2px rgba(15,29,54,.04);}
 .cf-chip .cf-n{color:#98A3B2;font-weight:700;font-size:11.5px;margin-left:4px;}
 .cf-chip.on{background:#0A2C59;border-color:#0A2C59;color:#FAF6F0;box-shadow:0 4px 10px rgba(10,44,89,.22);}
 .cf-chip.on .cf-n{color:#C9A76A;}
 .cf-chip:active{transform:scale(.97);}
-.cf-date{flex:none;display:inline-flex;align-items:center;border-radius:999px;border:1px solid #E7E0D4;background:#fff;box-shadow:0 1px 2px rgba(15,29,54,.04);max-width:100%;}
-.cf-date-btn{position:relative;display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 11px 0 12px;color:#0A2C59;font-size:12.5px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;line-height:1;touch-action:manipulation;}
-.cf-date-ic{font-size:12.5px;line-height:1;}
-.cf-date-tx{font-variant-numeric:tabular-nums;}
-.cf-date-inp{position:absolute;inset:0;width:100%;height:100%;min-width:0;max-width:100%;margin:0;padding:0;border:0;opacity:0;-webkit-appearance:none;appearance:none;font-size:16px;line-height:1;cursor:pointer;color:transparent;background:transparent;}
-.cf-date-inp::-webkit-date-and-time-value{font-size:0;color:transparent;}
-.cf-date.on{background:#0A2C59;border-color:#0A2C59;}
-.cf-date.on .cf-date-btn{color:#FAF6F0;padding-right:4px;}
-.cf-date-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 3px 0 0;padding:0;border:0;border-radius:50%;background:rgba(250,246,240,.18);color:#FAF6F0;font-family:inherit;font-size:15px;font-weight:800;line-height:1;touch-action:manipulation;}
-.cf-date-x:active{background:rgba(250,246,240,.34);}
+.cf-day{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 11px;border-radius:11px;border:1px dashed #E2DACB;background:#fff;color:#98A3B2;font-family:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1;white-space:nowrap;touch-action:manipulation;box-shadow:0 1px 2px rgba(15,29,54,.04);}
+.cf-day.has{border-style:solid;border-color:#C9D4E3;background:#F4F7FB;color:#0A2C59;}
+.cf-day-dot{width:6px;height:6px;border-radius:50%;background:#0A2C59;flex:none;}
+.cf-day-t{font-variant-numeric:tabular-nums;}
+.cf-day.on{background:#0A2C59;border-color:#0A2C59;border-style:solid;color:#FAF6F0;box-shadow:0 4px 10px rgba(10,44,89,.22);}
+.cf-day.on .cf-day-dot{background:#C9A76A;}
+.cf-day-x{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:1px;border-radius:50%;background:rgba(250,246,240,.2);color:#FAF6F0;font-size:13px;font-weight:800;line-height:1;}
+.cf-day:active{transform:scale(.97);}
 .cf-empty{padding:18px 16px;}
 .cf-empty .empty-note{padding:4px 0 2px;}
 .cf-empty-act{margin-top:12px;display:flex;justify-content:center;}
 .cf-reset-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 18px;border-radius:999px;border:1px solid #0A2C59;background:#0A2C59;color:#FAF6F0;font-family:inherit;font-size:13.5px;font-weight:800;touch-action:manipulation;}
 .cf-reset-btn:active{transform:scale(.97);}
 
-/* v4.3.1 추가 · 운영 → 팀원 관리: 팀장·임원 / 팀원 2개 섹션 분리 */
-.roles-grp + .roles-grp{margin-top:14px;}
-.roles-grp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:12px;background:var(--navy);color:#FAF7F2;font-size:12.5px;font-weight:800;letter-spacing:-.01em;}
+/* v4.3.1 추가 · v4.3.2 기본 접힘 아코디언(팀장·임원 / 팀원) — 누르면 아래 명단 펼침 */
+.roles-grp + .roles-grp{margin-top:10px;}
+.roles-grp-h{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:10px 14px;border-radius:14px;border:0;font-family:inherit;font-size:13.5px;font-weight:800;letter-spacing:-.01em;line-height:1.2;text-align:left;touch-action:manipulation;}
 .roles-grp-h b{font-weight:800;min-width:0;}
-.roles-grp-n{flex:none;font-size:11.5px;font-weight:800;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums;}
-.roles-grp[data-group="member"] .roles-grp-h{background:var(--gold-soft);border:1px solid var(--gold-line);color:var(--navy);}
+.roles-grp[data-group="exec"] .roles-grp-h{background:linear-gradient(135deg,#0A2C59 0%,#123A6E 62%,#0A2C59 100%);color:#FAF7F2;box-shadow:0 6px 16px rgba(10,44,89,.18);}
+.roles-grp-n{flex:none;font-size:12px;font-weight:800;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.roles-grp[data-group="member"] .roles-grp-h{background:linear-gradient(160deg,#FFFCF6 0%,#F8F0DE 100%);border:1px solid var(--gold-line);color:var(--navy);}
 .roles-grp[data-group="member"] .roles-grp-n{color:var(--gold-2);}
-.roles-grp-b{margin-top:2px;}
+.roles-grp-chev{flex:none;font-size:13px;line-height:1;opacity:.85;transition:transform .18s ease;}
+.roles-grp.open .roles-grp-chev{transform:rotate(180deg);}
+.roles-grp-b{margin-top:8px;padding:2px 14px 4px;border:1px solid var(--line);border-radius:14px;background:#fff;}
+.roles-grp-b[hidden]{display:none !important;}
 
 /* v4.3.1 추가 · 회원가입 실명 필수 안내 */
 .auth-realnote{margin-top:6px;padding:8px 10px 8px 11px;border-radius:10px;background:var(--gold-soft);border:1px solid var(--gold-line);border-left:3px solid var(--navy);color:var(--navy);font-size:12px;font-weight:800;line-height:1.45;letter-spacing:-.01em;}
@@ -2078,10 +2097,17 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 .fin-fchip.on{background:var(--navy);border-color:var(--navy);color:#FAF6F0;}
 .fin-fchip:active{transform:scale(.97);}
 
-/* 운영 → 팀원 관리: 탈퇴 버튼 · 확인 시트 */
-.role-acts{display:flex;align-items:center;gap:6px;flex:none;}
-.role-kick{flex:none;min-height:28px;padding:4px 10px;border-radius:999px;border:1px solid #E3B4A8;background:#fff;color:#B3261E;font-family:inherit;font-size:11px;font-weight:800;line-height:1.2;touch-action:manipulation;}
+/* 운영 → 팀원 관리: 행 버튼(임원 승인/해제 · 탈퇴) · 확인 시트 (v4.3.2: 높이 38px · 패딩 0 14px · 8px 간격) */
+.role-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.role-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid #C9D4E3;background:#fff;color:var(--navy);font-family:inherit;font-size:12.5px;font-weight:800;line-height:1;letter-spacing:-.01em;white-space:nowrap;touch-action:manipulation;}
+.role-btn.on{background:var(--navy);border-color:var(--navy);color:#FAF6F0;}
+.role-btn:active{transform:scale(.97);}
+.role-kick{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid #E3B4A8;background:#fff;color:#B3261E;font-family:inherit;font-size:12.5px;font-weight:800;line-height:1;letter-spacing:-.01em;white-space:nowrap;touch-action:manipulation;}
 .role-kick:active{background:#FDECEC;}
+.role-protect{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border-radius:999px;background:var(--gold-soft);border:1px solid var(--gold-line);color:#7A5B22;font-size:11.5px;font-weight:800;}
+.role-protect svg{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.role-note{display:flex;align-items:flex-start;gap:5px;margin-top:10px;line-height:1.5;}
+.role-note svg{flex:none;width:12px;height:12px;margin-top:3px;}
 .kick-box{display:flex;flex-direction:column;gap:12px;}
 .kick-ic{width:46px;height:46px;border-radius:50%;margin:2px auto 0;background:var(--out-soft);color:var(--out);display:flex;align-items:center;justify-content:center;}
 .kick-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
@@ -2098,3 +2124,24 @@ button.dues-pill{border:none;font-family:inherit;cursor:pointer;touch-action:man
 .budget-hook .field-lbl{margin-top:8px;}
 .role-row .chip{display:inline-flex;align-items:center;gap:3px;}
 .role-row .chip svg{flex:none;}
+.budget-sheets .bs-wide{grid-column:1 / -1;}
+
+/* v4.3.2 · 회계 세 번째 주머니 「팀 회비」 카드 (화이트/슬레이트 + 네이비·골드 포인트) */
+.fin-card-dues{background:linear-gradient(165deg,#FFFFFF 0%,#F5F8FC 55%,#EBF0F7 100%);border:1.5px solid #C9D4E3;color:#0A2C59;box-shadow:0 8px 22px rgba(10,44,89,.07);}
+.fin-card-dues .fin-card-k{color:#2C4F73;}
+.fin-card-dues .fin-cell{background:rgba(10,44,89,.04);border:1px solid rgba(10,44,89,.12);}
+.fin-card-dues .fin-lbl{color:#5B6B82;}
+.fin-card-dues .fin-cell b{color:#0A2C59;}
+.fin-card-dues .fin-cell b em{color:#5B6B82;}
+.fin-card-dues .fin-edit{background:rgba(10,44,89,.1);color:#0A2C59;}
+.fin-card-dues .fin-remain{border-top-color:rgba(10,44,89,.14);}
+.fin-card-dues .fin-remain .fin-lbl{color:#5B6B82;}
+.fin-card-dues .fin-remain b{color:#0A2C59;}
+.fin-card-dues .fin-remain b em{color:#A7864B;}
+.fin-card-dues .fin-remain.over b{color:#B3261E;}
+.fin-card-dues .fin-lock{background:#EEF3FA;border:1px solid #C9D4E3;color:#0A2C59;}
+.fin-card-dues .fin-auto{margin-top:7px;font-size:11.5px;font-weight:700;color:#5B6B82;line-height:1.45;font-variant-numeric:tabular-nums;}
+.fin-card-dues .fin-auto b{color:#0A2C59;font-weight:800;}
+.fin-cat-badge.c6{background:#E8EEF7;color:#1F3F6B;border-color:#C4D4E8;}
+.fin-filter-row{flex-wrap:wrap;}
+.fin-filter{flex-wrap:wrap;}

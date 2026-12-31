@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.1 (v4.3.1: 📅 콘티 목록 월별 칩·날짜 선택 필터(검색어와 AND · 날짜 없음 안내+전체 보기) · v4.3: 🔔 무료 Web Push 알림 설정(운영 → 알림 설정 · iOS 홈 화면 안내 · 항목 토글 · 팀장 테스트 발송) · 백그라운드 복귀 자동 재동기화(visibilitychange/pageshow/focus/online · 10초 쿨다운) · 모바일 당겨서 새로고침 · 새 버전 감지 골드 띠 · 회계 지출 입력 날짜/금액 겹침 수정 · 회비 입금 현황 기본 접힘→탭 펼침) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.2 (v4.3.2: 📅 콘티 목록 달력 피커 → 금요일 날짜 칩 바(월 선택=그 달 금요일 전부+특별예배 · 전체=콘티 있는 날 최신순 · 다시 탭/× 해제 · 검색어 AND) · 운영→팀원 관리 기본 접힘 아코디언(팀장·임원/팀원)+2줄 카드형 행 · 회계 세 번째 주머니 「팀 회비」(team_dues_budget · 완납 기준 자동 합계 참고 · 지출 분류/필터 팀 회비 · 회비 시트 열기 · 3시트 연결) · 좁은 화면 우측 배경 틈새 0 · v4.3.1: 콘티 목록 월별 칩·날짜 선택 필터 · 팀원 관리 2섹션 분리·탈퇴 처리 · 가입 실명 안내 · 회계 식비/중앙예산 분리 · v4.3: 무료 Web Push 알림 · 자동/당겨서 새로고침 · 새 버전 배너) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.1';
+  var APP_VERSION = '4.3.2';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -209,7 +209,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '' };
+    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', rolesOpen: {}, sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '' };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -1065,7 +1065,7 @@
   function contiStatusLabel(cf) {
     return (cf && cf.row && cf.row.is_published === false) ? '초안' : '확정';
   }
-  /* ── v4.3.1 콘티 목록 필터: 월별 칩 · 날짜 선택 · 검색어 AND ── */
+  /* ── v4.3.1 콘티 목록 필터: 월별 칩 · 검색어 AND · v4.3.2 날짜 달력 피커 → 금요일 날짜 칩 바 ── */
   function contiMonthsInfo() {
     var c = RC();
     var map = {};
@@ -1091,31 +1091,75 @@
     }
     return list;
   }
+  /* v4.3.2: 그 달의 금요일 날짜 전부 (최신순 아님 · 오름차순) */
+  function contiFridaysOfMonth(ym) {
+    var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
+    var out = [], d = new Date(y, m - 1, 1);
+    while (d.getMonth() === m - 1) {
+      if (d.getDay() === 5) out.push(ymd(d));
+      d.setDate(d.getDate() + 1);
+    }
+    return out;
+  }
+  /* v4.3.2 날짜 칩 목록: 월 선택 = 그 달의 콘티 있는 날(최신순, 특별예배 포함) → 콘티 없는 금요일(최신순)
+     전체 = 실제 콘티가 있는 날 최신순 (금요일이 아닌 특별예배는 요일 표기) */
+  function contiDayChips() {
+    var c = RC();
+    var dates = c.contiDates();
+    var hasMap = {};
+    dates.forEach(function (dt) { hasMap[dt] = true; });
+    var curM = String(UI.contiMonth || '');
+    var out = [];
+    if (curM) {
+      dates.filter(function (dt) { return dt.slice(0, 7) === curM; }).slice().reverse().forEach(function (dt) { out.push({ date: dt, has: true }); });
+      contiFridaysOfMonth(curM).filter(function (dt) { return !hasMap[dt]; }).reverse().forEach(function (dt) { out.push({ date: dt, has: false }); });
+    } else {
+      dates.slice().reverse().forEach(function (dt) { out.push({ date: dt, has: true }); });
+    }
+    return out;
+  }
+  function contiDayLabel(dt, withWeek) {
+    var p = String(dt).split('-');
+    var d = parseYmd(dt);
+    var lbl = parseInt(p[1], 10) + '/' + parseInt(p[2], 10);
+    if (withWeek) lbl += '(' + WD[d.getDay()] + ')';
+    return lbl;
+  }
+  function contiDaysHtml() {
+    var curD = String(UI.contiDay || '');
+    var curM = String(UI.contiMonth || '');
+    var chips = contiDayChips();
+    var h = '<div class="cf-days" id="contiDays" role="group" aria-label="콘티 날짜 칩">';
+    chips.forEach(function (x) {
+      var on = (x.date === curD);
+      var d = parseYmd(x.date);
+      var week = !!curM || d.getDay() !== 5;   /* 월 보기 = 요일 표시 · 전체 보기 = 금요일이 아닌 특별예배만 (일) */
+      var cls = 'cf-day' + (x.has ? ' has' : '') + (on ? ' on' : '');
+      h += '<button type="button" class="' + cls + '" data-act="conti-day" data-date="' + esc(x.date) + '" data-has="' + (x.has ? '1' : '0') + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(x.date + (x.has ? ' 콘티' : ' 콘티 없음')) + '">' +
+        (x.has ? '<i class="cf-day-dot" aria-hidden="true"></i>' : '') +
+        '<span class="cf-day-t">' + esc(contiDayLabel(x.date, week)) + '</span>' +
+        (on ? '<span class="cf-day-x" data-act="conti-date-clear" role="button" aria-label="날짜 필터 해제">×</span>' : '') +
+      '</button>';
+    });
+    h += '</div>';
+    return h;
+  }
   function contiFilterBarHtml() {
     var months = contiMonthsInfo();
     var years = {};
     months.forEach(function (m) { years[m.ym.slice(0, 4)] = 1; });
     var multiYear = Object.keys(years).length > 1;
     var curM = String(UI.contiMonth || '');
-    var curD = String(UI.contiDay || '');
-    var allOn = (!curM && !curD);
+    var allOn = !curM;
     var chips = '<button type="button" class="cf-chip' + (allOn ? ' on' : '') + '" data-act="conti-month" data-ym="" aria-pressed="' + (allOn ? 'true' : 'false') + '">전체</button>';
     months.forEach(function (m) {
       var lbl = (multiYear ? m.ym.slice(2, 4) + '년 ' : '') + parseInt(m.ym.slice(5, 7), 10) + '월';
       var on = (curM === m.ym);
       chips += '<button type="button" class="cf-chip' + (on ? ' on' : '') + '" data-act="conti-month" data-ym="' + esc(m.ym) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + lbl + ' <span class="cf-n">(' + m.n + ')</span></button>';
     });
-    var dHtml = '<div class="cf-date' + (curD ? ' on' : '') + '" id="contiDateChip">' +
-      '<div class="cf-date-btn">' +
-        '<span class="cf-date-ic" aria-hidden="true">📅</span>' +
-        '<span class="cf-date-tx">' + esc(curD || '날짜 선택') + '</span>' +
-        '<input type="date" id="contiDatePick" class="cf-date-inp" value="' + esc(curD) + '" aria-label="콘티 날짜 선택" autocomplete="off">' +
-      '</div>' +
-      (curD ? '<button type="button" class="cf-date-x" data-act="conti-date-clear" aria-label="날짜 필터 해제">×</button>' : '') +
-    '</div>';
     return '<div class="cf-bar" id="contiFilterBar" role="group" aria-label="콘티 월·날짜 필터">' +
       '<div class="cf-months" id="contiMonths" role="group" aria-label="월별 콘티 칩">' + chips + '</div>' +
-      dHtml +
+      contiDaysHtml() +
     '</div>';
   }
   function contiChipFade(box) {
@@ -1124,16 +1168,18 @@
     box.classList.toggle('fade-r', can && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
   }
   function contiScrollActiveChip() {
-    var box = document.getElementById('contiMonths');
-    if (!box) return;
-    var on = box.querySelector('.cf-chip.on');
-    if (on && on.offsetWidth) {
-      var br = box.getBoundingClientRect(), or = on.getBoundingClientRect();
-      var left = or.left - br.left + box.scrollLeft;
-      box.scrollLeft = Math.max(0, Math.round(left - (box.clientWidth - on.offsetWidth) / 2));
-    } else { box.scrollLeft = 0; }
-    contiChipFade(box);
-    if (!box._cfFade) { box._cfFade = true; box.addEventListener('scroll', function () { contiChipFade(box); }, { passive: true }); }
+    ['contiMonths', 'contiDays'].forEach(function (id) {
+      var box = document.getElementById(id);
+      if (!box) return;
+      var on = box.querySelector('.cf-chip.on, .cf-day.on');
+      if (on && on.offsetWidth) {
+        var br = box.getBoundingClientRect(), or = on.getBoundingClientRect();
+        var left = or.left - br.left + box.scrollLeft;
+        box.scrollLeft = Math.max(0, Math.round(left - (box.clientWidth - on.offsetWidth) / 2));
+      } else { box.scrollLeft = 0; }
+      contiChipFade(box);
+      if (!box._cfFade) { box._cfFade = true; box.addEventListener('scroll', function () { contiChipFade(box); }, { passive: true }); }
+    });
   }
   function contiMetaHtml() {
     var n = contiFilteredList().length;
@@ -3469,6 +3515,7 @@
   }
   /* 자동 업로드(선택): Apps Script 웹 앱 주소가 저장돼 있으면 지출 등록 직후 한 줄 POST (응답은 읽지 않음) */
   function budgetAutoPush(item) {
+    if (finBucketOf(item.category) === 'dues') return;   /* v4.3.2: 팀 회비는 회비 장부 시트 구조가 달라 자동 추가를 하지 않아요 */
     var url = finBucketOf(item.category) === 'food' ? budgetHookUrl() : budgetOpsHookUrl();
     if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) return;
     try {
@@ -3709,7 +3756,8 @@
       .catch(function (e) { toast('시트에서 불러오지 못했어요: ' + ((e && e.message) || '연결 오류')); });
   }
 
-  /* ── 팀원 관리: 팀장만 임원 승인/해제 · 임원은 목록 보기만 · 팀장·임원 / 팀원 2개 섹션 (v4.3.1) ── */
+  /* ── 팀원 관리: 팀장만 임원 승인/해제 · 임원은 목록 보기만 (v4.3.1)
+     v4.3.2: 기본 접힘 아코디언(팀장·임원 / 팀원) + 2줄 카드형 행(이름·파트·배지 / 버튼 아랫줄) ── */
   function rolesHtml() {
     var all = (RC().D.profiles || []).slice();
     var leader = isLeader();
@@ -3718,41 +3766,48 @@
     var byRank = function (a, b) { return (rank(a) - rank(b)) || byName(a, b); };
     var execs = all.filter(function (p) { return p.role === 'leader' || p.role === 'exec'; }).sort(byRank);
     var members = all.filter(function (p) { return p.role !== 'leader' && p.role !== 'exec'; }).sort(byRank);
+    var open = UI.rolesOpen || (UI.rolesOpen = {});
     function rowHtml(p) {
       var isL = p.role === 'leader';
       var isE = p.role === 'exec';
       var self = p.id === myUid();
       var pill = isL ? '<span class="pill p-gold">팀장</span>' : (isE ? '<span class="pill p-gold">임원</span>' : '<span class="pill p-navy">팀원</span>');
       var ap = p.approval_status || 'approved';
-      var apPill = ap === 'pending' ? ' <span class="pill p-pending">승인 대기</span>' : (ap === 'rejected' ? ' <span class="pill p-rejected">거절</span>' : '');
-      var acts;
+      var apPill = ap === 'pending' ? '<span class="pill p-pending">승인 대기</span>' : (ap === 'rejected' ? '<span class="pill p-rejected">거절</span>' : '');
+      var acts = '', kick = '';
       if (isL) {
-        acts = '<span class="chip on" style="pointer-events:none;opacity:.92">' + ICON.lock + ' 보호</span>';
+        if (leader && !self) acts = '<span class="role-protect">' + ICON.lock + ' 보호</span>';
       } else if (leader && ap !== 'approved') {
         acts = '<span class="tiny muted">가입 승인 요청함에서 승인</span>';
       } else if (leader) {
-        acts = '<button class="chip' + (isE ? ' on' : '') + '" type="button" data-act="role-toggle" data-uid="' + esc(p.id) + '" data-next="' + (isE ? 'member' : 'exec') + '">' + (isE ? '팀원으로' : '임원으로 승인') + '</button>';
-      } else {
-        acts = '<span class="tiny muted">' + (isE ? '임원' : '팀원') + '</span>';
+        acts = '<button class="role-btn role-toggle' + (isE ? ' on' : '') + '" type="button" data-act="role-toggle" data-uid="' + esc(p.id) + '" data-next="' + (isE ? 'member' : 'exec') + '">' + (isE ? '팀원으로' : '임원으로 승인') + '</button>';
       }
-      var kick = '';
       if (leader && !isL && !self) {
         kick = '<button class="role-kick" type="button" data-act="member-kick" data-uid="' + esc(p.id) + '" data-name="' + esc(p.display_name || '팀원') + '" aria-label="' + esc((p.display_name || '팀원') + ' 님 탈퇴 처리') + '">탈퇴</button>';
       }
-      return '<div class="role-row">' +
-        '<div class="role-main"><b>' + esc(p.display_name || '이름 없음') + '</b>' + (p.part ? '<span class="tiny muted"> · ' + esc(p.part) + '</span>' : '') + (self ? ' <span class="pill p-gold">나</span>' : '') +
-        ' ' + pill + apPill + '</div><div class="role-acts">' + acts + kick + '</div>' +
+      var line2 = (acts || kick) ? '<div class="role-line2"><div class="role-acts">' + acts + kick + '</div></div>' : '';
+      return '<div class="role-row" data-uid="' + esc(p.id) + '">' +
+        '<div class="role-line1">' +
+          '<div class="role-who"><b class="role-name">' + esc(p.display_name || '이름 없음') + '</b>' + (p.part ? '<span class="role-part">· ' + esc(p.part) + '</span>' : '') + '</div>' +
+          '<div class="role-badges">' + (self ? '<span class="pill p-gold">나</span>' : '') + pill + apPill + '</div>' +
+        '</div>' + line2 +
       '</div>';
     }
     function groupHtml(key, title, arr, emptyTxt) {
-      return '<div class="roles-grp" data-group="' + key + '">' +
-        '<div class="roles-grp-h"><b>' + title + '</b> <span class="roles-grp-n">(' + arr.length + '명)</span></div>' +
-        '<div class="roles-grp-b">' + (arr.length ? arr.map(rowHtml).join('') : '<div class="empty-note" style="padding:8px 0 4px">' + emptyTxt + '</div>') + '</div>' +
+      var isOpen = !!open[key];
+      return '<div class="roles-grp' + (isOpen ? ' open' : '') + '" data-group="' + key + '">' +
+        '<button class="roles-grp-h" type="button" data-act="roles-grp-toggle" data-group="' + key + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '" aria-controls="rolesGrp-' + key + '">' +
+          '<span class="roles-grp-t"><b>' + title + '</b> <span class="roles-grp-n">(' + arr.length + '명)</span></span>' +
+          '<span class="roles-grp-chev" aria-hidden="true">▾</span>' +
+        '</button>' +
+        '<div class="roles-grp-b" id="rolesGrp-' + key + '"' + (isOpen ? '' : ' hidden') + '>' +
+          (arr.length ? arr.map(rowHtml).join('') : '<div class="empty-note" style="padding:12px 2px 6px">' + emptyTxt + '</div>') +
+        '</div>' +
       '</div>';
     }
     var note = leader
-      ? '<div class="tiny muted" style="margin-top:10px;line-height:1.5">' + ICON.lock + ' 팀장만 임원을 승인·해제할 수 있어요. 팀장 역할은 보호되어 바꿀 수 없어요.</div>'
-      : '<div class="tiny muted" style="margin-top:10px;line-height:1.5">' + ICON.lock + ' 임원 승인·해제는 팀장만 가능해요</div>';
+      ? '<div class="tiny muted role-note">' + ICON.lock + '<span>팀장만 임원을 승인·해제할 수 있어요. 팀장 역할은 보호되어 바꿀 수 없어요.</span></div>'
+      : '<div class="tiny muted role-note">' + ICON.lock + '<span>임원 승인·해제는 팀장만 가능해요</span></div>';
     return groupHtml('exec', '팀장 · 임원', execs, '아직 팀장·임원이 없어요') +
       groupHtml('member', '팀원', members, '아직 팀원이 없어요') + note;
   }
@@ -3814,29 +3869,49 @@
   }
 
   /* ───────────────────────── v4.2 회계 탭 (팀장·임원 전용) ───────────────────────── */
-  var FIN_CATS = ['식비', '중앙예산', '간식', '장비', '기타'];
-  function finCatClass(c) { return (c === '중앙예산' || c === '운영비') ? ' c2' : (c === '장비' ? ' c3' : (c === '간식' ? ' c4' : (c === '식비' ? '' : ' c5'))); }
+  var FIN_CATS = ['식비', '중앙예산', '팀 회비', '간식', '장비', '기타'];
+  function finCatClass(c) { var s = String(c || ''); return (s === '팀 회비' || s === '팀회비') ? ' c6' : ((s === '중앙예산' || s === '운영비') ? ' c2' : (s === '장비' ? ' c3' : (s === '간식' ? ' c4' : (s === '식비' ? '' : ' c5')))); }
   /* v4.3.1: 식비 / 중앙예산 두 주머니 — 목간이동 불가 (서로 합산·이동하지 않음 · 합산 잔액 표시 금지)
+     v4.3.2: 세 번째 주머니 「팀 회비」 추가 (team_dues_budget · 드라이브 시트 3개와 1:1)
      화면 표기는 중앙예산 · DB 컬럼은 operating_budget 그대로 */
   function finBudget() { var c = RC(); return (c && c.financeBudget) ? Number(c.financeBudget()) || 0 : 0; }              /* 식비 예산 (annual_budget) */
   function finOpsBudget() { var c = RC(); return (c && c.financeOpsBudget) ? Number(c.financeOpsBudget()) || 0 : 0; }    /* 중앙예산 (operating_budget) */
-  function finBucketOf(cat) { var s = String(cat || ''); return (s === '식비' || s === '금요 식비') ? 'food' : 'ops'; }
+  function finDuesBudget() { var c = RC(); return (c && c.financeTeamBudget) ? Number(c.financeTeamBudget()) || 0 : 0; }  /* v4.3.2: 팀 회비 수입/이월 (team_dues_budget) */
+  var FIN_DUES_UNIT = 5000;   /* 회비 완납 1건 기준 참고 단가 */
+  function finDuesAuto() {
+    var checks = (RC() && RC().D && RC().D.dues && RC().D.dues.checks) || [];
+    var n = 0;
+    checks.forEach(function (x) { if (x && x.status === 'O') n++; });
+    return { n: n, amount: n * FIN_DUES_UNIT, total: checks.length };
+  }
+  function finBucketOf(cat) {
+    var s = String(cat || '').trim();
+    if (s === '식비' || s === '금요 식비') return 'food';
+    if (s === '팀 회비' || s === '팀회비' || s === '회비' || s === '금요 회비') return 'dues';
+    return 'ops';
+  }
   function finCatNoteText(cat) {
-    return finBucketOf(cat) === 'food' ? '식비 잔액에서만 차감 (목간이동 불가)' : '중앙예산 잔액에서만 차감 (목간이동 불가)';
+    var bk = finBucketOf(cat);
+    if (bk === 'food') return '식비 잔액에서만 차감 (목간이동 불가)';
+    if (bk === 'dues') return '팀 회비 잔액에서만 차감 (목간이동 불가)';
+    return '중앙예산 잔액에서만 차감 (목간이동 불가)';
   }
   function finTotals() {
     var items = ((RC() && RC().D && RC().D.budget) || []);
-    var foodSpent = 0, opsSpent = 0;
+    var foodSpent = 0, opsSpent = 0, duesSpent = 0;
     items.forEach(function (b) {
       var amt = Math.round(Number(b.amount) || 0);
-      if (finBucketOf(b.category) === 'food') foodSpent += amt; else opsSpent += amt;
+      var bk = finBucketOf(b.category);
+      if (bk === 'food') foodSpent += amt; else if (bk === 'dues') duesSpent += amt; else opsSpent += amt;
     });
-    var foodBudget = finBudget(), opsBudget = finOpsBudget();
-    return { foodBudget: foodBudget, opsBudget: opsBudget, foodSpent: foodSpent, opsSpent: opsSpent,
-      foodRemain: foodBudget - foodSpent, opsRemain: opsBudget - opsSpent, count: items.length };
+    var foodBudget = finBudget(), opsBudget = finOpsBudget(), duesBudget = finDuesBudget();
+    return { foodBudget: foodBudget, opsBudget: opsBudget, duesBudget: duesBudget,
+      foodSpent: foodSpent, opsSpent: opsSpent, duesSpent: duesSpent,
+      foodRemain: foodBudget - foodSpent, opsRemain: opsBudget - opsSpent, duesRemain: duesBudget - duesSpent, count: items.length };
   }
   function finSummaryHtml() {
     var t = finTotals();
+    var da = finDuesAuto();
     return '<div class="fin-cards" id="finSummary">' +
       '<div class="fin-card fin-card-food" id="finCardFood">' +
         '<div class="fin-card-k">FOOD · 식비</div>' +
@@ -3856,6 +3931,16 @@
         '<div class="fin-remain' + (t.opsRemain < 0 ? ' over' : '') + '"><div class="fin-lbl">중앙예산 잔액</div><b id="finOpsRemain">' + num(t.opsRemain) + '<em>원</em></b></div>' +
         '<div class="fin-sub">중앙예산 · 간식 · 장비 · 기타 합산</div>' +
         '<div class="fin-lock">' + ICON.lock + '<span>중앙예산 전용 · 목간이동 불가</span></div>' +
+      '</div>' +
+      '<div class="fin-card fin-card-dues" id="finCardDues">' +
+        '<div class="fin-card-k">TEAM DUES · 팀 회비</div>' +
+        '<div class="fin-row2">' +
+          '<div class="fin-cell"><div class="fin-lbl">수입/예산<button class="fin-edit" type="button" data-act="fin-budget-edit" data-b="dues" aria-label="팀 회비 수입/예산 수정" title="팀 회비 수입/예산 수정">' + ICON.edit + '</button></div><b id="finDuesBudget">' + num(t.duesBudget) + '<em>원</em></b></div>' +
+          '<div class="fin-cell"><div class="fin-lbl">팀 회비 지출</div><b id="finDuesSpent">' + num(t.duesSpent) + '<em>원</em></b></div>' +
+        '</div>' +
+        '<div class="fin-remain' + (t.duesRemain < 0 ? ' over' : '') + '"><div class="fin-lbl">팀 회비 잔액</div><b id="finDuesRemain">' + num(t.duesRemain) + '<em>원</em></b></div>' +
+        (da.total > 0 ? '<div class="fin-auto" id="finDuesAuto">완납 기준 자동 합계 참고: <b>' + da.n + '건 × ' + num(FIN_DUES_UNIT) + '원 = ' + num(da.amount) + '원</b></div>' : '') +
+        '<div class="fin-lock">' + ICON.lock + '<span>팀 회비 별도 관리</span></div>' +
       '</div>' +
     '</div>';
   }
@@ -3891,7 +3976,7 @@
   }
   function finFilterHtml() {
     var ff = String(UI.finFilter || '');
-    var opts = [['', '전체'], ['food', '식비'], ['ops', '중앙예산']];
+    var opts = [['', '전체'], ['food', '식비'], ['ops', '중앙예산'], ['dues', '팀 회비']];
     return '<div class="fin-filter-row" id="finFilterRow">' +
       '<span class="fin-filter-k">지출 내역</span>' +
       '<div class="fin-filter" id="finFilter" role="group" aria-label="지출 내역 필터">' + opts.map(function (o) {
@@ -3909,7 +3994,7 @@
     var ff = String(UI.finFilter || '');
     var items = ff ? allItems.filter(function (b) { return finBucketOf(b.category) === ff; }) : allItems;
     if (!allItems.length) return '<div class="fin-empty">아직 기록된 지출이 없어요 — 위에서 첫 지출을 기록해 보세요.</div>';
-    if (!items.length) return '<div class="fin-empty">' + (ff === 'food' ? '식비 지출 기록이 없어요.' : '중앙예산 지출 기록이 없어요.') + '</div>';
+    if (!items.length) return '<div class="fin-empty">' + (ff === 'food' ? '식비 지출 기록이 없어요.' : (ff === 'dues' ? '팀 회비 지출 기록이 없어요.' : '중앙예산 지출 기록이 없어요.')) + '</div>';
     return items.map(function (b) {
       var cat = String(b.category || '기타');
       return '<div class="brow fin-row" data-id="' + esc(b.id) + '" data-bucket="' + finBucketOf(cat) + '">' +
@@ -3927,7 +4012,7 @@
   }
   function budgetDriveHtml() {
     return '<div class="budget-drive">' +
-        '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 식비 · 중앙예산 지출 장부(2027)</div>' +
+        '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 식비 · 중앙예산 · 팀 회비 지출 장부(2027)</div>' +
         '<div class="budget-drive-acts">' +
           '<button class="btn ghost sm" type="button" data-act="budget-csv">📥 CSV 내려받기</button>' +
           '<button class="btn ghost sm" type="button" data-act="budget-copy">📋 시트 복붙 복사</button>' +
@@ -3935,8 +4020,9 @@
         '<div class="budget-sheets" id="budgetSheets">' +
           '<a class="btn gold sm block" href="' + esc(BUDGET_SHEET_URL) + '" target="_blank" rel="noopener">↗ 식비 시트 열기</a>' +
           '<a class="btn gold sm block" href="' + esc(BUDGET_OPS_SHEET_URL) + '" target="_blank" rel="noopener">↗ 중앙예산 시트 열기</a>' +
+          '<a class="btn gold sm block bs-wide" href="' + esc(DUES_SHEET_URL) + '" target="_blank" rel="noopener">↗ 회비 시트 열기 (팀 회비)</a>' +
         '</div>' +
-        '<div class="budget-sync-note">↓ CSV · 복붙은 지출 내역 필터(<b>전체 · 식비 · 중앙예산</b>)에 맞춰 만들어져요. (식비 → 식비 시트 · 중앙예산 → 중앙예산 시트)</div>' +
+        '<div class="budget-sync-note">↓ CSV · 복붙은 지출 내역 필터(<b>전체 · 식비 · 중앙예산 · 팀 회비</b>)에 맞춰 만들어져요. (식비 → 식비 시트 · 중앙예산 → 중앙예산 시트 · 팀 회비 → 팀 회비 시트)</div>' +
         '<details class="acc budget-hook">' +
           '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + budgetHookSummaryTxt() + '</em></span><i></i></summary>' +
           '<div class="acc-body">' +
@@ -3964,7 +4050,7 @@
       '<div class="sec" style="margin-top:4px"><div class="sh"><div><div class="sh-k">FINANCE · 회계</div><div class="sh-t">2027 예산 · 지출 · 회비</div></div><div class="sh-r">팀장·임원 전용</div></div>' +
         finSummaryHtml() +
       '</div>' +
-      '<div class="sec"><div class="sh"><div><div class="sh-k">BUDGET · 지출 장부</div><div class="sh-t">지출 기록 · 영수증</div></div><div class="sh-r">식비 · 중앙예산 · 간식 · 장비 · 기타</div></div>' +
+      '<div class="sec"><div class="sh"><div><div class="sh-k">BUDGET · 지출 장부</div><div class="sh-t">지출 기록 · 영수증</div></div><div class="sh-r">식비 · 중앙예산 · 팀 회비 · 간식 · 장비 · 기타</div></div>' +
         '<div class="card" id="budgetBox">' + finBudgetCardHtml() + '</div>' +
       '</div>' +
       '<div class="sec"><div class="sh"><div><div class="sh-k">DUES · 회비 입금</div><div class="sh-t">회비 입금 현황 · 시트 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
@@ -4726,17 +4812,17 @@
       /* ── v4.2 회계 탭 · 지출 장부 + 영수증 ── */
       case 'fin-budget-edit': {
         if (!cloudOn() || !isExec()) break;
-        var bWhich = el.dataset.b === 'ops' ? 'ops' : 'food';
-        var curB = bWhich === 'ops' ? finOpsBudget() : finBudget();
-        fieldSheet({ title: bWhich === 'ops' ? '중앙예산 수정' : '식비 예산 수정',
-          label: (bWhich === 'ops' ? '2027 중앙예산 (원) · 목간이동 불가' : '2027 식비 예산 (원) · 목간이동 불가'),
-          type: 'text', value: String(curB), placeholder: bWhich === 'ops' ? '예: 1300000' : '예: 3600000', required: true, saveLabel: '저장',
+        var bWhich = el.dataset.b === 'ops' ? 'ops' : (el.dataset.b === 'dues' ? 'dues' : 'food');
+        var curB = bWhich === 'ops' ? finOpsBudget() : (bWhich === 'dues' ? finDuesBudget() : finBudget());
+        fieldSheet({ title: bWhich === 'ops' ? '중앙예산 수정' : (bWhich === 'dues' ? '팀 회비 수입/예산 수정' : '식비 예산 수정'),
+          label: (bWhich === 'ops' ? '2027 중앙예산 (원) · 목간이동 불가' : (bWhich === 'dues' ? '2027 팀 회비 수입/이월 (원) · 팀 회비 전용' : '2027 식비 예산 (원) · 목간이동 불가')),
+          type: 'text', value: String(curB), placeholder: bWhich === 'ops' ? '예: 1300000' : (bWhich === 'dues' ? '예: 0' : '예: 3600000'), required: true, saveLabel: '저장',
           save: function (v) {
             var digits = String(v).replace(/[^0-9]/g, '');
-            if (!digits) { toast('예산을 숫자로 넣어 주세요'); return; }
+            if (!digits) { toast('금액을 숫자로 넣어 주세요'); return; }
             var nv = Number(digits);
-            var pr = bWhich === 'ops' ? c.setOperatingBudget(nv) : c.setAnnualBudget(nv);
-            pr.then(function (ok) { cloudErr(); if (ok) toast((bWhich === 'ops' ? '중앙예산을 ' : '식비 예산을 ') + num(nv) + '원으로 바꿨어요'); });
+            var pr = bWhich === 'ops' ? c.setOperatingBudget(nv) : (bWhich === 'dues' ? c.setTeamDuesBudget(nv) : c.setAnnualBudget(nv));
+            pr.then(function (ok) { cloudErr(); if (ok) toast((bWhich === 'ops' ? '중앙예산을 ' : (bWhich === 'dues' ? '팀 회비 수입/예산을 ' : '식비 예산을 ')) + num(nv) + '원으로 바꿨어요'); });
           } });
         break;
       }
@@ -4894,7 +4980,7 @@
       case 'budget-csv': {
         var csvRows = budgetRows();
         var ffCsv = String(UI.finFilter || '');
-        var csvTag = ffCsv === 'food' ? '식비' : (ffCsv === 'ops' ? '중앙예산' : '전체');
+        var csvTag = ffCsv === 'food' ? '식비' : (ffCsv === 'ops' ? '중앙예산' : (ffCsv === 'dues' ? '팀회비' : '전체'));
         downloadBlob(new Blob(['\uFEFF' + budgetCsvText()], { type: 'text/csv;charset=utf-8' }), '리조이스_' + csvTag + '지출장부_' + ymd(today0()) + '.csv');
         toast(csvRows.length ? (csvTag === '전체' ? '' : csvTag + ' ') + csvRows.length + '건을 CSV로 내려받았어요' : '빈 장부 CSV를 내려받았어요');
         break;
@@ -4903,7 +4989,7 @@
         var tsvText = budgetTsvText();
         if (!tsvText) { toast('복사할 지출 내역이 없어요'); break; }
         var ffCopy = String(UI.finFilter || '');
-        var sheetTgt = ffCopy === 'food' ? '식비 시트' : (ffCopy === 'ops' ? '중앙예산 시트' : '각 시트(필터를 식비/중앙예산으로 고르면 해당 시트에만)');
+        var sheetTgt = ffCopy === 'food' ? '식비 시트' : (ffCopy === 'ops' ? '중앙예산 시트' : (ffCopy === 'dues' ? '팀 회비 시트' : '각 시트(필터를 식비/중앙예산/팀 회비로 고르면 해당 시트에만)'));
         copyText(tsvText, sheetTgt + ' 「지출 내역」 A5 칸에 붙여넣기 하세요 (' + budgetRows().length + '건)');
         break;
       }
@@ -4952,7 +5038,14 @@
         if (!cloudOn() || !isLeader()) { toast('임원 승인·해제는 팀장만 가능해요'); break; }
         var ruid = el.dataset.uid, rnext = el.dataset.next;
         if (ruid === myUid()) { toast('내 팀장 역할은 스스로 바꿀 수 없어요'); break; }
-        c.setRole(ruid, rnext).then(function (ok) { cloudErr(); if (ok) toast(rnext === 'exec' ? '임원으로 승인했어요' : '팀원으로 바꿨어요'); });
+        c.setRole(ruid, rnext).then(function (ok) {
+          cloudErr();
+          if (ok) {
+            UI.rolesOpen = UI.rolesOpen || {};
+            UI.rolesOpen[rnext === 'exec' ? 'exec' : 'member'] = true;   /* 옴긴 사람이 보이도록 해당 섹션을 펼쳐 둔다 */
+            toast(rnext === 'exec' ? '임원으로 승인했어요' : '팀원으로 바꿨어요');
+          }
+        });
         break;
       }
       case 'myprofile-save': {
@@ -5169,9 +5262,24 @@
         renderConti();
         break;
       }
+      case 'conti-day': {
+        var cdy = el.dataset.date || '';
+        if (!cdy) break;
+        UI.contiDay = (String(UI.contiDay || '') === cdy) ? '' : cdy;   /* 선택한 날짜 칩을 다시 탭하면 해제 */
+        renderConti();
+        break;
+      }
       case 'conti-date-clear': {
         UI.contiDay = '';
         renderConti();
+        break;
+      }
+      case 'roles-grp-toggle': {
+        var rgk = el.dataset.group === 'member' ? 'member' : 'exec';
+        UI.rolesOpen = UI.rolesOpen || {};
+        UI.rolesOpen[rgk] = !UI.rolesOpen[rgk];
+        var rgb = document.getElementById('rolesBox');
+        if (rgb) rgb.innerHTML = rolesHtml();
         break;
       }
       case 'conti-filter-reset': {
@@ -5609,13 +5717,6 @@
       PL.loopSec = t.value;
       var li = document.getElementById('plLoopInfo');
       if (li) li.textContent = PL.loop ? plLoopLabel() : '저장한 송폼 시간 사이를 반복해요';
-      return;
-    }
-    if (t.id === 'contiDatePick') {
-      var cpv = String(t.value || '');
-      UI.contiDay = cpv;
-      if (cpv) UI.contiMonth = '';
-      renderConti();
       return;
     }
     if (t.id === 'contiDate' && t.value) { UI.contiDate = t.value; UI.cardPage = 0; renderConti(); return; }
