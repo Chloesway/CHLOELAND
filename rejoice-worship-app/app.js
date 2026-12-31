@@ -1,11 +1,12 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.0 (v4.3: 🔔 무료 Web Push 알림 설정(운영 → 알림 설정 · iOS 홈 화면 안내 · 항목 토글 · 팀장 테스트 발송) · 백그라운드 복귀 자동 재동기화(visibilitychange/pageshow/focus/online · 10초 쿨다운) · 모바일 당겨서 새로고침 · 새 버전 감지 골드 띠 · 회계 지출 입력 날짜/금액 겹침 수정 · 회비 입금 현황 기본 접힘→탭 펼침) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.1 (v4.3.1: 📅 콘티 목록 월별 칩·날짜 선택 필터(검색어와 AND · 날짜 없음 안내+전체 보기) · v4.3: 🔔 무료 Web Push 알림 설정(운영 → 알림 설정 · iOS 홈 화면 안내 · 항목 토글 · 팀장 테스트 발송) · 백그라운드 복귀 자동 재동기화(visibilitychange/pageshow/focus/online · 10초 쿨다운) · 모바일 당겨서 새로고침 · 새 버전 감지 골드 띠 · 회계 지출 입력 날짜/금액 겹침 수정 · 회비 입금 현황 기본 접힘→탭 펼침) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.0';
+  var APP_VERSION = '4.3.1';
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
+  var BUDGET_OPS_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1npfQzs2aMqpLWpeXbKui6dwutZSAiltH7CZ_3vo5_-g/edit';   /* v4.3.1: 리조이스 중앙예산 지출 장부(2027) */
   /* v4.0: 같은 폴더의 리조이스 회비 장부(2027) — 탭 「납부 체크」 F6:Q26 (21명 × 12개월) */
   var DUES_SHEET_URL = 'https://docs.google.com/spreadsheets/d/125HJcDD2g081foZOKiEFSRBKBzsJC8LZVK2dyv0OpQg/edit';
   var K = {
@@ -208,7 +209,7 @@
   var PRAYER_MONTH = null;
 
   var UI = { tab: 'home', sub: 'songs', mood: 'all', month: 'all', os: isIOS() ? 'ios' : 'android', cardPage: 0, cardTheme: LS.settings.card.theme || 'record',
-    contiView: 'list', contiQ: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finReceipt: null, duesOpen: false, duesFilter: '' };
+    contiView: 'list', contiQ: '', contiMonth: '', contiDay: '', sheetQ: '', cardTitleDraft: null, cardOrderDraft: null, cardDateDraft: null, cardOrderSelLine: 0, pdfOpts: {}, pdfSongOpts: {}, duesMonth: null, codeKey: '', finCat: '식비', finFilter: '', finReceipt: null, duesOpen: false, duesFilter: '' };
   var deferredPrompt = null;
   var swReg = null;
 
@@ -1064,12 +1065,23 @@
   function contiStatusLabel(cf) {
     return (cf && cf.row && cf.row.is_published === false) ? '초안' : '확정';
   }
-  function contiListHtml() {
+  /* ── v4.3.1 콘티 목록 필터: 월별 칩 · 날짜 선택 · 검색어 AND ── */
+  function contiMonthsInfo() {
+    var c = RC();
+    var map = {};
+    c.contiDates().forEach(function (dt) { var ym = String(dt).slice(0, 7); if (/^\d{4}-\d{2}$/.test(ym)) map[ym] = (map[ym] || 0) + 1; });
+    return Object.keys(map).sort().reverse().map(function (ym) { return { ym: ym, n: map[ym] }; });
+  }
+  function contiFilteredList() {
     var c = RC();
     var dates = c.contiDates().slice().reverse();   /* 최신 날짜 먼저 */
     var q = String(UI.contiQ || '').trim().toLowerCase();
+    var ym = String(UI.contiMonth || '');
+    var day = String(UI.contiDay || '');
     var list = [];
     dates.forEach(function (dt) { var cf = c.contiFor(dt); if (cf) list.push({ date: dt, cf: cf }); });
+    if (day) list = list.filter(function (x) { return x.date === day; });
+    else if (ym) list = list.filter(function (x) { return x.date.slice(0, 7) === ym; });
     if (q) {
       list = list.filter(function (x) {
         var songs = c.songsFor(x.date).map(function (s) { return s.title || ''; }).join(' ');
@@ -1077,8 +1089,80 @@
         return hay.indexOf(q) >= 0;
       });
     }
+    return list;
+  }
+  function contiFilterBarHtml() {
+    var months = contiMonthsInfo();
+    var years = {};
+    months.forEach(function (m) { years[m.ym.slice(0, 4)] = 1; });
+    var multiYear = Object.keys(years).length > 1;
+    var curM = String(UI.contiMonth || '');
+    var curD = String(UI.contiDay || '');
+    var allOn = (!curM && !curD);
+    var chips = '<button type="button" class="cf-chip' + (allOn ? ' on' : '') + '" data-act="conti-month" data-ym="" aria-pressed="' + (allOn ? 'true' : 'false') + '">전체</button>';
+    months.forEach(function (m) {
+      var lbl = (multiYear ? m.ym.slice(2, 4) + '년 ' : '') + parseInt(m.ym.slice(5, 7), 10) + '월';
+      var on = (curM === m.ym);
+      chips += '<button type="button" class="cf-chip' + (on ? ' on' : '') + '" data-act="conti-month" data-ym="' + esc(m.ym) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + lbl + ' <span class="cf-n">(' + m.n + ')</span></button>';
+    });
+    var dHtml = '<div class="cf-date' + (curD ? ' on' : '') + '" id="contiDateChip">' +
+      '<div class="cf-date-btn">' +
+        '<span class="cf-date-ic" aria-hidden="true">📅</span>' +
+        '<span class="cf-date-tx">' + esc(curD || '날짜 선택') + '</span>' +
+        '<input type="date" id="contiDatePick" class="cf-date-inp" value="' + esc(curD) + '" aria-label="콘티 날짜 선택" autocomplete="off">' +
+      '</div>' +
+      (curD ? '<button type="button" class="cf-date-x" data-act="conti-date-clear" aria-label="날짜 필터 해제">×</button>' : '') +
+    '</div>';
+    return '<div class="cf-bar" id="contiFilterBar" role="group" aria-label="콘티 월·날짜 필터">' +
+      '<div class="cf-months" id="contiMonths" role="group" aria-label="월별 콘티 칩">' + chips + '</div>' +
+      dHtml +
+    '</div>';
+  }
+  function contiChipFade(box) {
+    var can = box.scrollWidth > box.clientWidth + 1;
+    box.classList.toggle('fade-l', can && box.scrollLeft > 2);
+    box.classList.toggle('fade-r', can && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+  }
+  function contiScrollActiveChip() {
+    var box = document.getElementById('contiMonths');
+    if (!box) return;
+    var on = box.querySelector('.cf-chip.on');
+    if (on && on.offsetWidth) {
+      var br = box.getBoundingClientRect(), or = on.getBoundingClientRect();
+      var left = or.left - br.left + box.scrollLeft;
+      box.scrollLeft = Math.max(0, Math.round(left - (box.clientWidth - on.offsetWidth) / 2));
+    } else { box.scrollLeft = 0; }
+    contiChipFade(box);
+    if (!box._cfFade) { box._cfFade = true; box.addEventListener('scroll', function () { contiChipFade(box); }, { passive: true }); }
+  }
+  function contiMetaHtml() {
+    var n = contiFilteredList().length;
+    var q = String(UI.contiQ || '').trim();
+    var ym = String(UI.contiMonth || '');
+    var day = String(UI.contiDay || '');
+    var base;
+    if (day) base = day;
+    else if (ym) base = ym.slice(0, 4) + '년 ' + parseInt(ym.slice(5, 7), 10) + '월';
+    else base = '전체';
+    return '<span>' + esc(base + (q ? ' 검색 결과' : ' 콘티')) + '</span><b>' + n + '개</b>';
+  }
+  function contiListHtml() {
+    var c = RC();
+    var list = contiFilteredList();
+    var q = String(UI.contiQ || '').trim().toLowerCase();
+    var curM = String(UI.contiMonth || '');
+    var curD = String(UI.contiDay || '');
+    var total = c.contiDates().length;
     if (!list.length) {
-      return '<div class="cs-card"><div class="empty-note">' + (q ? '검색 결과가 없어요.' : (isExec() ? '아직 콘티가 없어요 — 위 「+ 새 콘티 만들기」로 만들어 보세요.' : '아직 올라온 콘티가 없어요. 팀장·임원이 콘티를 만들면 여기에 보여요.')) + '</div></div>';
+      var msg;
+      if (curD) msg = c.contiFor(curD) ? '검색어에 맞는 콘티가 없어요.' : '그 날짜 콘티가 없어요';
+      else if (q) msg = '검색 결과가 없어요.';
+      else if (curM) msg = '이 달에는 콘티가 없어요.';
+      else msg = isExec() ? '아직 콘티가 없어요 — 위 「+ 새 콘티 만들기」로 만들어 보세요.' : '아직 올라온 콘티가 없어요. 팀장·임원이 콘티를 만들면 여기에 보여요.';
+      var canReset = total > 0 && (q || curM || curD);
+      return '<div class="cs-card cf-empty" id="contiEmpty"><div class="empty-note">' + msg + '</div>' +
+        (canReset ? '<div class="cf-empty-act"><button type="button" class="cf-reset-btn" data-act="conti-filter-reset">전체 보기</button></div>' : '') +
+        '</div>';
     }
     return list.map(function (x) {
       var cf = x.cf, dt = x.date;
@@ -1113,12 +1197,12 @@
       return;
     }
     UI.contiView = 'list';
-    var total = RC().contiDates().length;
     var isE = isExec();
     host.innerHTML = '<div class="cs-page cs-list">' +
       '<header class="cs-list-head"><h1>콘티 목록</h1><p>예배 순서를 정리하고 팀과 함께 준비하세요.</p></header>' +
       '<div class="cs-list-top">' +
         '<div class="cs-search">' + ICON.search + '<input id="contiSearch" type="search" placeholder="콘티 제목 · 예배 이름 · 설명 검색" maxlength="40" value="' + esc(UI.contiQ || '') + '" enterkeyhint="search" autocomplete="off"></div>' +
+        contiFilterBarHtml() +
         (isE
           ? '<div class="cs-list-actions">' +
               '<button class="cs-btn-blue" type="button" data-act="conti-new">＋ 새 콘티 만들기</button>' +
@@ -1126,9 +1210,10 @@
             '</div>'
           : '') +
       '</div>' +
-      '<div class="cs-list-meta"><span>전체 콘티</span><b>' + total + '개</b></div>' +
+      '<div class="cs-list-meta" id="contiMeta">' + contiMetaHtml() + '</div>' +
       '<div class="conti-list" id="contiList">' + contiListHtml() + '</div>' +
     '</div>';
+    contiScrollActiveChip();
   }
 
   function renderContiDetail(host) {
@@ -3343,7 +3428,8 @@
   }
   /* 시트 「지출 내역」 5행부터 차례대로 쌓이도록 날짜 오름차순(같은 날은 등록 순) */
   function budgetRows() {
-    return (RC().D.budget || []).slice().sort(function (a, b) {
+    var ff = String(UI.finFilter || '');
+    return (RC().D.budget || []).slice().filter(function (b) { return !ff || finBucketOf(b.category) === ff; }).sort(function (a, b) {
       var da = String(a.item_date || ''), db = String(b.item_date || '');
       if (da !== db) return da < db ? -1 : 1;
       return String(a.created_at || '').localeCompare(String(b.created_at || ''));
@@ -3372,10 +3458,18 @@
       return r.map(function (v) { return String(v).replace(/[\t\r\n]+/g, ' '); }).join('\t');
     }).join('\n');
   }
-  function budgetHookUrl() { return String(LS.settings.budgetHook || '').trim(); }
+  function budgetHookUrl() { return String(LS.settings.budgetHook || '').trim(); }             /* v3.8: 식비 장부 자동 업로드 */
+  function budgetOpsHookUrl() { return String(LS.settings.budgetOpsHook || '').trim(); }       /* v4.3.1: 중앙예산 장부 자동 업로드 */
+  function budgetHookSummaryTxt() {
+    var hf = !!budgetHookUrl(), ho = !!budgetOpsHookUrl();
+    if (hf && ho) return '식비 · 중앙예산 연결됨';
+    if (hf) return '식비 연결됨 · 중앙예산 미연결';
+    if (ho) return '중앙예산 연결됨 · 식비 미연결';
+    return '식비 / 중앙예산 Apps Script 웹 앱 주소';
+  }
   /* 자동 업로드(선택): Apps Script 웹 앱 주소가 저장돼 있으면 지출 등록 직후 한 줄 POST (응답은 읽지 않음) */
   function budgetAutoPush(item) {
-    var url = budgetHookUrl();
+    var url = finBucketOf(item.category) === 'food' ? budgetHookUrl() : budgetOpsHookUrl();
     if (!url || !/^https:\/\/script\.google\.com\//i.test(url)) return;
     try {
       fetch(url, {
@@ -3615,11 +3709,16 @@
       .catch(function (e) { toast('시트에서 불러오지 못했어요: ' + ((e && e.message) || '연결 오류')); });
   }
 
-  /* ── 팀원 관리: 팀장만 임원 승인/해제 · 임원은 목록 보기만 ── */
+  /* ── 팀원 관리: 팀장만 임원 승인/해제 · 임원은 목록 보기만 · 팀장·임원 / 팀원 2개 섹션 (v4.3.1) ── */
   function rolesHtml() {
-    var profs = (RC().D.profiles || []).slice().sort(function (a, b) { return String(a.display_name || '').localeCompare(String(b.display_name || '')); });
+    var all = (RC().D.profiles || []).slice();
     var leader = isLeader();
-    var rows = profs.map(function (p) {
+    var rank = function (p) { return p.role === 'leader' ? 0 : (p.role === 'exec' ? 1 : 2); };
+    var byName = function (a, b) { return String(a.display_name || '').localeCompare(String(b.display_name || '')); };
+    var byRank = function (a, b) { return (rank(a) - rank(b)) || byName(a, b); };
+    var execs = all.filter(function (p) { return p.role === 'leader' || p.role === 'exec'; }).sort(byRank);
+    var members = all.filter(function (p) { return p.role !== 'leader' && p.role !== 'exec'; }).sort(byRank);
+    function rowHtml(p) {
       var isL = p.role === 'leader';
       var isE = p.role === 'exec';
       var self = p.id === myUid();
@@ -3636,15 +3735,26 @@
       } else {
         acts = '<span class="tiny muted">' + (isE ? '임원' : '팀원') + '</span>';
       }
+      var kick = '';
+      if (leader && !isL && !self) {
+        kick = '<button class="role-kick" type="button" data-act="member-kick" data-uid="' + esc(p.id) + '" data-name="' + esc(p.display_name || '팀원') + '" aria-label="' + esc((p.display_name || '팀원') + ' 님 탈퇴 처리') + '">탈퇴</button>';
+      }
       return '<div class="role-row">' +
         '<div class="role-main"><b>' + esc(p.display_name || '이름 없음') + '</b>' + (p.part ? '<span class="tiny muted"> · ' + esc(p.part) + '</span>' : '') + (self ? ' <span class="pill p-gold">나</span>' : '') +
-        ' ' + pill + apPill + '</div>' + acts +
+        ' ' + pill + apPill + '</div><div class="role-acts">' + acts + kick + '</div>' +
       '</div>';
-    }).join('');
+    }
+    function groupHtml(key, title, arr, emptyTxt) {
+      return '<div class="roles-grp" data-group="' + key + '">' +
+        '<div class="roles-grp-h"><b>' + title + '</b> <span class="roles-grp-n">(' + arr.length + '명)</span></div>' +
+        '<div class="roles-grp-b">' + (arr.length ? arr.map(rowHtml).join('') : '<div class="empty-note" style="padding:8px 0 4px">' + emptyTxt + '</div>') + '</div>' +
+      '</div>';
+    }
     var note = leader
-      ? '<div class="tiny muted" style="margin-top:8px;line-height:1.5">' + ICON.lock + ' 팀장만 임원을 승인·해제할 수 있어요. 팀장 역할은 보호되어 바꿀 수 없어요.</div>'
-      : '<div class="tiny muted" style="margin-top:8px;line-height:1.5">' + ICON.lock + ' 임원 승인·해제는 팀장만 가능해요</div>';
-    return rows + note;
+      ? '<div class="tiny muted" style="margin-top:10px;line-height:1.5">' + ICON.lock + ' 팀장만 임원을 승인·해제할 수 있어요. 팀장 역할은 보호되어 바꿀 수 없어요.</div>'
+      : '<div class="tiny muted" style="margin-top:10px;line-height:1.5">' + ICON.lock + ' 임원 승인·해제는 팀장만 가능해요</div>';
+    return groupHtml('exec', '팀장 · 임원', execs, '아직 팀장·임원이 없어요') +
+      groupHtml('member', '팀원', members, '아직 팀원이 없어요') + note;
   }
 
   /* ── 내 정보 (로그인 사용자) ── */
@@ -3704,32 +3814,50 @@
   }
 
   /* ───────────────────────── v4.2 회계 탭 (팀장·임원 전용) ───────────────────────── */
-  var FIN_CATS = ['식비', '운영비', '간식', '장비', '기타'];
-  function finCatClass(c) { return c === '운영비' ? ' c2' : (c === '장비' ? ' c3' : (c === '간식' ? ' c4' : (c === '식비' ? '' : ' c5'))); }
-  function finBudget() { var c = RC(); return (c && c.financeBudget) ? Number(c.financeBudget()) || 0 : 0; }
+  var FIN_CATS = ['식비', '중앙예산', '간식', '장비', '기타'];
+  function finCatClass(c) { return (c === '중앙예산' || c === '운영비') ? ' c2' : (c === '장비' ? ' c3' : (c === '간식' ? ' c4' : (c === '식비' ? '' : ' c5'))); }
+  /* v4.3.1: 식비 / 중앙예산 두 주머니 — 목간이동 불가 (서로 합산·이동하지 않음 · 합산 잔액 표시 금지)
+     화면 표기는 중앙예산 · DB 컬럼은 operating_budget 그대로 */
+  function finBudget() { var c = RC(); return (c && c.financeBudget) ? Number(c.financeBudget()) || 0 : 0; }              /* 식비 예산 (annual_budget) */
+  function finOpsBudget() { var c = RC(); return (c && c.financeOpsBudget) ? Number(c.financeOpsBudget()) || 0 : 0; }    /* 중앙예산 (operating_budget) */
+  function finBucketOf(cat) { var s = String(cat || ''); return (s === '식비' || s === '금요 식비') ? 'food' : 'ops'; }
+  function finCatNoteText(cat) {
+    return finBucketOf(cat) === 'food' ? '식비 잔액에서만 차감 (목간이동 불가)' : '중앙예산 잔액에서만 차감 (목간이동 불가)';
+  }
   function finTotals() {
     var items = ((RC() && RC().D && RC().D.budget) || []);
-    var total = 0, food = 0, ops = 0;
+    var foodSpent = 0, opsSpent = 0;
     items.forEach(function (b) {
-      var amt = Math.round(Number(b.amount) || 0); total += amt;
-      var cat = String(b.category || '');
-      if (cat === '식비' || cat === '금요 식비') food += amt;
-      else if (cat === '운영비') ops += amt;
+      var amt = Math.round(Number(b.amount) || 0);
+      if (finBucketOf(b.category) === 'food') foodSpent += amt; else opsSpent += amt;
     });
-    var budget = finBudget();
-    return { budget: budget, total: total, remain: budget - total, food: food, ops: ops, count: items.length };
+    var foodBudget = finBudget(), opsBudget = finOpsBudget();
+    return { foodBudget: foodBudget, opsBudget: opsBudget, foodSpent: foodSpent, opsSpent: opsSpent,
+      foodRemain: foodBudget - foodSpent, opsRemain: opsBudget - opsSpent, count: items.length };
   }
   function finSummaryHtml() {
     var t = finTotals();
-    return '<div class="fin-hero" id="finSummary">' +
-        '<div class="fin-hero-k">REJOICE · 2027 회계</div>' +
+    return '<div class="fin-cards" id="finSummary">' +
+      '<div class="fin-card fin-card-food" id="finCardFood">' +
+        '<div class="fin-card-k">FOOD · 식비</div>' +
         '<div class="fin-row2">' +
-          '<div class="fin-cell"><div class="fin-lbl">예산<button class="fin-edit" type="button" data-act="fin-budget-edit" aria-label="예산 수정" title="예산 수정">' + ICON.edit + '</button></div><b id="finBudgetNum">' + num(t.budget) + '<em>원</em></b></div>' +
-          '<div class="fin-cell"><div class="fin-lbl">총 지출</div><b id="finTotalNum">' + num(t.total) + '<em>원</em></b></div>' +
+          '<div class="fin-cell"><div class="fin-lbl">예산<button class="fin-edit" type="button" data-act="fin-budget-edit" data-b="food" aria-label="식비 예산 수정" title="식비 예산 수정">' + ICON.edit + '</button></div><b id="finFoodBudget">' + num(t.foodBudget) + '<em>원</em></b></div>' +
+          '<div class="fin-cell"><div class="fin-lbl">식비 지출</div><b id="finFoodSpent">' + num(t.foodSpent) + '<em>원</em></b></div>' +
         '</div>' +
-        '<div class="fin-remain' + (t.remain < 0 ? ' over' : '') + '"><div class="fin-lbl">남은 잔액</div><b id="finRemainNum">' + num(t.remain) + '<em>원</em></b>' +
-          '<div class="fin-sub" id="finSubNum">식비 ' + num(t.food) + '원 · 운영비 ' + num(t.ops) + '원</div></div>' +
-      '</div>';
+        '<div class="fin-remain' + (t.foodRemain < 0 ? ' over' : '') + '"><div class="fin-lbl">식비 잔액</div><b id="finFoodRemain">' + num(t.foodRemain) + '<em>원</em></b></div>' +
+        '<div class="fin-lock">' + ICON.lock + '<span>식비 전용 · 목간이동 불가</span></div>' +
+      '</div>' +
+      '<div class="fin-card fin-card-ops" id="finCardOps">' +
+        '<div class="fin-card-k">CENTRAL · 중앙예산</div>' +
+        '<div class="fin-row2">' +
+          '<div class="fin-cell"><div class="fin-lbl">예산<button class="fin-edit" type="button" data-act="fin-budget-edit" data-b="ops" aria-label="중앙예산 예산 수정" title="중앙예산 예산 수정">' + ICON.edit + '</button></div><b id="finOpsBudget">' + num(t.opsBudget) + '<em>원</em></b></div>' +
+          '<div class="fin-cell"><div class="fin-lbl">중앙예산 지출</div><b id="finOpsSpent">' + num(t.opsSpent) + '<em>원</em></b></div>' +
+        '</div>' +
+        '<div class="fin-remain' + (t.opsRemain < 0 ? ' over' : '') + '"><div class="fin-lbl">중앙예산 잔액</div><b id="finOpsRemain">' + num(t.opsRemain) + '<em>원</em></b></div>' +
+        '<div class="fin-sub">중앙예산 · 간식 · 장비 · 기타 합산</div>' +
+        '<div class="fin-lock">' + ICON.lock + '<span>중앙예산 전용 · 목간이동 불가</span></div>' +
+      '</div>' +
+    '</div>';
   }
   function finReceiptPreviewHtml() {
     var r = UI.finReceipt;
@@ -3749,6 +3877,7 @@
         '<div class="fin-cats" id="biCats" role="group" aria-label="지출 분류">' + FIN_CATS.map(function (c) {
           return '<button type="button" class="fin-cat' + (cat === c ? ' on' : '') + '" data-act="bi-cat" data-c="' + c + '" aria-pressed="' + (cat === c) + '">' + c + '</button>';
         }).join('') + '</div>' +
+        '<div class="fin-cat-note" id="biCatNote">' + esc(finCatNoteText(cat)) + '</div>' +
         '<label class="field-lbl" for="biTitle">내용</label><input class="sheet-inp" id="biTitle" type="text" maxlength="60" placeholder="예: 1/15 새내기 MT 간식">' +
         '<label class="field-lbl" for="biMemo">메모</label><input class="sheet-inp" id="biMemo" type="text" maxlength="60" placeholder="선택">' +
         '<label class="field-lbl">영수증 사진</label>' +
@@ -3760,16 +3889,30 @@
         '<button class="btn gold block" type="button" data-act="bitem-add" style="margin-top:11px">+ 지출 기록 추가</button>' +
       '</div>';
   }
+  function finFilterHtml() {
+    var ff = String(UI.finFilter || '');
+    var opts = [['', '전체'], ['food', '식비'], ['ops', '중앙예산']];
+    return '<div class="fin-filter-row" id="finFilterRow">' +
+      '<span class="fin-filter-k">지출 내역</span>' +
+      '<div class="fin-filter" id="finFilter" role="group" aria-label="지출 내역 필터">' + opts.map(function (o) {
+        var on = ff === o[0];
+        return '<button type="button" class="fin-fchip' + (on ? ' on' : '') + '" data-act="fin-filter" data-f="' + o[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + o[1] + '</button>';
+      }).join('') + '</div>' +
+    '</div>';
+  }
   function finListHtml() {
-    var items = ((RC().D.budget) || []).slice().sort(function (a, b) {
+    var allItems = ((RC().D.budget) || []).slice().sort(function (a, b) {
       var da = String(a.item_date || ''), db = String(b.item_date || '');
       if (da !== db) return da < db ? 1 : -1;
       return String(b.created_at || '').localeCompare(String(a.created_at || ''));
     });
-    if (!items.length) return '<div class="fin-empty">아직 기록된 지출이 없어요 — 위에서 첫 지출을 기록해 보세요.</div>';
+    var ff = String(UI.finFilter || '');
+    var items = ff ? allItems.filter(function (b) { return finBucketOf(b.category) === ff; }) : allItems;
+    if (!allItems.length) return '<div class="fin-empty">아직 기록된 지출이 없어요 — 위에서 첫 지출을 기록해 보세요.</div>';
+    if (!items.length) return '<div class="fin-empty">' + (ff === 'food' ? '식비 지출 기록이 없어요.' : '중앙예산 지출 기록이 없어요.') + '</div>';
     return items.map(function (b) {
       var cat = String(b.category || '기타');
-      return '<div class="brow fin-row" data-id="' + esc(b.id) + '">' +
+      return '<div class="brow fin-row" data-id="' + esc(b.id) + '" data-bucket="' + finBucketOf(cat) + '">' +
         '<div class="brow-main">' +
           '<span class="tiny muted">' + esc(b.item_date || '') + '</span> ' +
           '<span class="fin-cat-badge' + finCatClass(cat) + '">' + esc(cat) + '</span> ' +
@@ -3783,25 +3926,31 @@
     }).join('');
   }
   function budgetDriveHtml() {
-    var hookOn = !!budgetHookUrl();
     return '<div class="budget-drive">' +
-        '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 리조이스 식비 지출 장부(2027)</div>' +
+        '<div class="budget-drive-k">GOOGLE DRIVE · 예산·회비 폴더 · 식비 · 중앙예산 지출 장부(2027)</div>' +
         '<div class="budget-drive-acts">' +
           '<button class="btn ghost sm" type="button" data-act="budget-csv">📥 CSV 내려받기</button>' +
           '<button class="btn ghost sm" type="button" data-act="budget-copy">📋 시트 복붙 복사</button>' +
-          '<a class="btn gold sm block budget-drive-open" href="' + esc(BUDGET_SHEET_URL) + '" target="_blank" rel="noopener">↗ 드라이브 시트 열기</a>' +
         '</div>' +
+        '<div class="budget-sheets" id="budgetSheets">' +
+          '<a class="btn gold sm block" href="' + esc(BUDGET_SHEET_URL) + '" target="_blank" rel="noopener">↗ 식비 시트 열기</a>' +
+          '<a class="btn gold sm block" href="' + esc(BUDGET_OPS_SHEET_URL) + '" target="_blank" rel="noopener">↗ 중앙예산 시트 열기</a>' +
+        '</div>' +
+        '<div class="budget-sync-note">↓ CSV · 복붙은 지출 내역 필터(<b>전체 · 식비 · 중앙예산</b>)에 맞춰 만들어져요. (식비 → 식비 시트 · 중앙예산 → 중앙예산 시트)</div>' +
         '<details class="acc budget-hook">' +
-          '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + (hookOn ? '연결됨 · 지출 등록 시 시트에 자동 추가' : 'Apps Script 웹 앱 주소') + '</em></span><i></i></summary>' +
+          '<summary><span><b>⚡ 자동 업로드 연결 (선택)</b><em>' + budgetHookSummaryTxt() + '</em></span><i></i></summary>' +
           '<div class="acc-body">' +
-            '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">시트 → 확장 프로그램 → Apps Script에 「식비장부_드라이브_자동연동_스크립트」 코드를 붙여넣고 웹 앱으로 배포한 뒤, 그 주소(…/exec)를 여기에 붙여넣으면 지출을 등록할 때마다 시트에 자동으로 한 줄씩 추가돼요.</div>' +
+            '<div class="tiny muted" style="line-height:1.55;margin-bottom:7px">각 시트 → 확장 프로그램 → Apps Script에 자동연동 스크립트를 붙여넣고 웹 앱으로 배포한 뒤, 그 주소(…/exec)를 아래에 붙여넣으면 지출을 등록할 때마다 해당 시트에 자동으로 한 줄씩 추가돼요.</div>' +
+            '<label class="field-lbl" for="budgetHook">식비 장부 웹앱 URL</label>' +
             '<input class="sheet-inp" id="budgetHook" type="url" inputmode="url" data-setting="budgetHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetHookUrl()) + '">' +
+            '<label class="field-lbl" for="budgetOpsHook">중앙예산 장부 웹앱 URL</label>' +
+            '<input class="sheet-inp" id="budgetOpsHook" type="url" inputmode="url" data-setting="budgetOpsHook" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(budgetOpsHookUrl()) + '">' +
           '</div>' +
         '</details>' +
       '</div>';
   }
   function finBudgetCardHtml() {
-    return budgetDriveHtml() + finFormHtml() + '<div class="bd-list" id="finList">' + finListHtml() + '</div>';
+    return budgetDriveHtml() + finFormHtml() + finFilterHtml() + '<div class="bd-list" id="finList">' + finListHtml() + '</div>';
   }
   function renderFinance() {
     var host = document.getElementById('tab-finance');
@@ -3815,7 +3964,7 @@
       '<div class="sec" style="margin-top:4px"><div class="sh"><div><div class="sh-k">FINANCE · 회계</div><div class="sh-t">2027 예산 · 지출 · 회비</div></div><div class="sh-r">팀장·임원 전용</div></div>' +
         finSummaryHtml() +
       '</div>' +
-      '<div class="sec"><div class="sh"><div><div class="sh-k">BUDGET · 지출 장부</div><div class="sh-t">지출 기록 · 영수증</div></div><div class="sh-r">식비 · 운영비 · 간식 · 장비 · 기타</div></div>' +
+      '<div class="sec"><div class="sh"><div><div class="sh-k">BUDGET · 지출 장부</div><div class="sh-t">지출 기록 · 영수증</div></div><div class="sh-r">식비 · 중앙예산 · 간식 · 장비 · 기타</div></div>' +
         '<div class="card" id="budgetBox">' + finBudgetCardHtml() + '</div>' +
       '</div>' +
       '<div class="sec"><div class="sh"><div><div class="sh-k">DUES · 회비 입금</div><div class="sh-t">회비 입금 현황 · 시트 연동</div></div><div class="sh-r">임원 전용 · DB 비공개</div></div>' +
@@ -4496,7 +4645,8 @@
       '<div class="auth-tabs"><button type="button" id="atSignin" class="' + (m === 'signin' ? 'on' : '') + '">로그인</button><button type="button" id="atSignup" class="' + (m === 'signup' ? 'on' : '') + '">회원가입</button></div>' +
       '<label class="field-lbl" for="authEmail">이메일</label><input class="sheet-inp" id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">' +
       '<div class="auth-signup" ' + (m === 'signup' ? '' : 'hidden') + '>' +
-        '<label class="field-lbl" for="authName">이름 (표시 이름)</label><input class="sheet-inp" id="authName" type="text" maxlength="20" placeholder="예: 이승연">' +
+        '<label class="field-lbl" for="authName">이름 (실명)</label><input class="sheet-inp" id="authName" type="text" maxlength="20" placeholder="실명 입력 (예: 홍길동)" autocomplete="name">' +
+        '<div class="auth-realnote" id="authRealNote">※ 꼭 <b>실명</b>으로 가입해 주세요! <span>(회비·승인 확인에 사용돼요)</span></div>' +
         '<label class="field-lbl" for="authPart">파트 (선택)</label><input class="sheet-inp" id="authPart" type="text" maxlength="20" placeholder="예: 보컬 · 건반 · 드럼">' +
       '</div>' +
       '<label class="field-lbl" for="authPw">비밀번호</label><input class="sheet-inp" id="authPw" type="password" autocomplete="current-password" placeholder="6자 이상">' +
@@ -4512,6 +4662,8 @@
         body.querySelector('#atSignup').classList.toggle('on', cur === 'signup');
         body.querySelector('.auth-signup').hidden = cur !== 'signup';
         body.querySelector('#authGo').textContent = cur === 'signup' ? '가입하기' : '로그인';
+        var atSheetTitle = document.getElementById('sheetTitle');
+        if (atSheetTitle) atSheetTitle.textContent = cur === 'signup' ? '회원가입' : '로그인';
         body.querySelector('#authMsg').textContent = '';
       }
       body.querySelector('#atSignin').addEventListener('click', function () { setMode('signin'); });
@@ -4574,13 +4726,52 @@
       /* ── v4.2 회계 탭 · 지출 장부 + 영수증 ── */
       case 'fin-budget-edit': {
         if (!cloudOn() || !isExec()) break;
-        var curB = finBudget();
-        fieldSheet({ title: '연 예산 수정', label: '2027 연 예산 (원)', type: 'text', value: String(curB), placeholder: '예: 3600000', required: true, saveLabel: '저장',
+        var bWhich = el.dataset.b === 'ops' ? 'ops' : 'food';
+        var curB = bWhich === 'ops' ? finOpsBudget() : finBudget();
+        fieldSheet({ title: bWhich === 'ops' ? '중앙예산 수정' : '식비 예산 수정',
+          label: (bWhich === 'ops' ? '2027 중앙예산 (원) · 목간이동 불가' : '2027 식비 예산 (원) · 목간이동 불가'),
+          type: 'text', value: String(curB), placeholder: bWhich === 'ops' ? '예: 1300000' : '예: 3600000', required: true, saveLabel: '저장',
           save: function (v) {
-            var nv = Number(String(v).replace(/[^0-9]/g, ''));
-            if (!nv) { toast('예산을 숫자로 넣어 주세요'); return; }
-            c.setAnnualBudget(nv).then(function (ok) { cloudErr(); if (ok) toast('예산을 ' + num(nv) + '원으로 바꿨어요'); });
+            var digits = String(v).replace(/[^0-9]/g, '');
+            if (!digits) { toast('예산을 숫자로 넣어 주세요'); return; }
+            var nv = Number(digits);
+            var pr = bWhich === 'ops' ? c.setOperatingBudget(nv) : c.setAnnualBudget(nv);
+            pr.then(function (ok) { cloudErr(); if (ok) toast((bWhich === 'ops' ? '중앙예산을 ' : '식비 예산을 ') + num(nv) + '원으로 바꿨어요'); });
           } });
+        break;
+      }
+      case 'fin-filter': {
+        var fsel = el.dataset.f || '';
+        UI.finFilter = fsel;
+        var fw = document.getElementById('finFilter');
+        if (fw) fw.querySelectorAll('.fin-fchip').forEach(function (b) {
+          var on = (b.dataset.f || '') === fsel;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        var fl = document.getElementById('finList');
+        if (fl) fl.innerHTML = finListHtml();
+        break;
+      }
+      case 'member-kick': {
+        if (!cloudOn() || !isLeader()) { toast('팀원 탈퇴 처리는 팀장만 할 수 있어요'); break; }
+        var mkUid = el.dataset.uid, mkName = el.dataset.name || '팀원';
+        var mkHtml = '<div class="kick-box">' +
+            '<div class="kick-ic">' + ICON.trash + '</div>' +
+            '<p class="kick-msg"><b>' + esc(mkName) + '</b>님을 팀에서 탈퇴 처리할까요?<br><span>다시 쓰려면 새로 가입·승인이 필요해요.</span></p>' +
+            '<div class="sheet-acts"><button class="btn ghost" type="button" id="kickCancel">취소</button><button class="btn kick-go" type="button" id="kickGo">탈퇴 처리</button></div>' +
+          '</div>';
+        openSheet('팀원 탈퇴 처리', mkHtml, function (body) {
+          body.querySelector('#kickCancel').addEventListener('click', closeSheet);
+          body.querySelector('#kickGo').addEventListener('click', function () {
+            var kb = body.querySelector('#kickGo'); kb.disabled = true;
+            c.removeTeamMember(mkUid).then(function (ok) {
+              cloudErr(); kb.disabled = false;
+              if (ok) { closeSheet(); toast(mkName + ' 님을 팀에서 탈퇴 처리했어요'); }
+              else toast((c.S && c.S.error) || '탈퇴 처리에 실패했어요');
+            });
+          });
+        });
         break;
       }
       case 'bi-cat': {
@@ -4595,6 +4786,8 @@
             b.setAttribute('aria-pressed', String(on));
           });
         }
+        var cNote = document.getElementById('biCatNote');
+        if (cNote) cNote.textContent = finCatNoteText(bc);
         break;
       }
       case 'bi-receipt-clear': {
@@ -4700,14 +4893,18 @@
       }
       case 'budget-csv': {
         var csvRows = budgetRows();
-        downloadBlob(new Blob(['\uFEFF' + budgetCsvText()], { type: 'text/csv;charset=utf-8' }), '리조이스_식비지출장부_' + ymd(today0()) + '.csv');
-        toast(csvRows.length ? csvRows.length + '건을 CSV로 내려받았어요' : '빈 장부 CSV를 내려받았어요');
+        var ffCsv = String(UI.finFilter || '');
+        var csvTag = ffCsv === 'food' ? '식비' : (ffCsv === 'ops' ? '중앙예산' : '전체');
+        downloadBlob(new Blob(['\uFEFF' + budgetCsvText()], { type: 'text/csv;charset=utf-8' }), '리조이스_' + csvTag + '지출장부_' + ymd(today0()) + '.csv');
+        toast(csvRows.length ? (csvTag === '전체' ? '' : csvTag + ' ') + csvRows.length + '건을 CSV로 내려받았어요' : '빈 장부 CSV를 내려받았어요');
         break;
       }
       case 'budget-copy': {
         var tsvText = budgetTsvText();
         if (!tsvText) { toast('복사할 지출 내역이 없어요'); break; }
-        copyText(tsvText, '시트 「지출 내역」 A5 칸에 붙여넣기 하세요 (' + budgetRows().length + '건)');
+        var ffCopy = String(UI.finFilter || '');
+        var sheetTgt = ffCopy === 'food' ? '식비 시트' : (ffCopy === 'ops' ? '중앙예산 시트' : '각 시트(필터를 식비/중앙예산으로 고르면 해당 시트에만)');
+        copyText(tsvText, sheetTgt + ' 「지출 내역」 A5 칸에 붙여넣기 하세요 (' + budgetRows().length + '건)');
         break;
       }
 
@@ -4967,6 +5164,21 @@
         break;
       }
       case 'conti-back': UI.contiView = 'list'; renderConti(); window.scrollTo(0, 0); break;
+      case 'conti-month': {
+        UI.contiMonth = el.dataset.ym || ''; UI.contiDay = '';
+        renderConti();
+        break;
+      }
+      case 'conti-date-clear': {
+        UI.contiDay = '';
+        renderConti();
+        break;
+      }
+      case 'conti-filter-reset': {
+        UI.contiMonth = ''; UI.contiDay = ''; UI.contiQ = '';
+        renderConti(); window.scrollTo(0, 0);
+        break;
+      }
       case 'conti-new': openContiInfoSheet('new'); break;
       case 'conti-edit': openContiInfoSheet('edit'); break;
       case 'conti-dup': openContiDupSheet(); break;
@@ -5353,6 +5565,8 @@
       UI.contiQ = t.value;
       var cl = document.getElementById('contiList');
       if (cl) cl.innerHTML = contiListHtml();
+      var cm = document.getElementById('contiMeta');
+      if (cm) cm.innerHTML = contiMetaHtml();
       return;
     }
     if (t.id === 'sheetSearch') {
@@ -5397,6 +5611,13 @@
       if (li) li.textContent = PL.loop ? plLoopLabel() : '저장한 송폼 시간 사이를 반복해요';
       return;
     }
+    if (t.id === 'contiDatePick') {
+      var cpv = String(t.value || '');
+      UI.contiDay = cpv;
+      if (cpv) UI.contiMonth = '';
+      renderConti();
+      return;
+    }
     if (t.id === 'contiDate' && t.value) { UI.contiDate = t.value; UI.cardPage = 0; renderConti(); return; }
     if (t.id === 'sheetUrlInput') {
       LS.settings.sheetUrl = t.value.trim(); lsSet(K.settings, LS.settings);
@@ -5423,10 +5644,10 @@
   function applySetting(key, val) {
     if (val && !/^https?:\/\//i.test(val)) { toast('https://로 시작하는 주소를 넣어 주세요'); return; }
     if (key === 'sheet') LS.settings.sheetUrl = val;
-    if (key === 'budgetHook') {
-      LS.settings.budgetHook = val;
+    if (key === 'budgetHook' || key === 'budgetOpsHook') {
+      LS.settings[key] = val;
       var he = document.querySelector('.budget-hook summary em');
-      if (he) he.textContent = val ? '연결됨 · 지출 등록 시 시트에 자동 추가' : 'Apps Script 웹 앱 주소';
+      if (he) he.textContent = budgetHookSummaryTxt();
     }
     if (key === 'duesHook') {
       LS.settings.duesHook = val;

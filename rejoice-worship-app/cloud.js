@@ -43,7 +43,7 @@
     profiles: [],          /* exec: 전체 / member: 본인만 */
     execDocs: [],          /* exec_notes (exec only) */
     budget: [],            /* budget_items (exec only) — v4.2: receipt_path 포함 */
-    finance: { annual_budget: 3600000, updated_at: null }, /* v4.2: finance_settings 싱글턴 (연 예산) */
+    finance: { annual_budget: 3600000, operating_budget: 1300000, updated_at: null }, /* v4.2: finance_settings 싱글턴 (연 예산) · v4.3.1: 식비/운영비 주머니 분리 */
     prayers: [],           /* 현재 prayerMonth 공개 기도제목 */
     prayerAmens: [],       /* [{prayer_id,user_id}] 현재 prayerMonth */
     execPrayers: [],       /* prayer_exec_notes: exec는 전체 / member는 본인 것만 */
@@ -343,7 +343,7 @@
   /* ───────────── data loading ───────────── */
   function clearData() {
     D.contis = {}; D.songs = {}; D.comments = {};
-    D.profiles = []; D.execDocs = []; D.budget = []; D.finance = { annual_budget: 3600000, updated_at: null };
+    D.profiles = []; D.execDocs = []; D.budget = []; D.finance = { annual_budget: 3600000, operating_budget: 1300000, updated_at: null };
     D.prayers = []; D.prayerAmens = []; D.execPrayers = [];
     D.notices = []; D.events = []; D.sheets = [];
     D.dues = { members: [], checks: [] };
@@ -430,12 +430,12 @@
         ]);
         if (!ex[0].error) D.execDocs = ex[0].data || [];
         if (!ex[1].error) D.budget = ex[1].data || [];
-        if (!ex[2].error && ex[2].data) D.finance = { annual_budget: Number(ex[2].data.annual_budget) || 0, updated_at: ex[2].data.updated_at || null };
-        else if (ex[2].error) D.finance = { annual_budget: 3600000, updated_at: null };
+        if (!ex[2].error && ex[2].data) D.finance = { annual_budget: Number(ex[2].data.annual_budget) || 0, operating_budget: (ex[2].data.operating_budget == null ? 1300000 : (Number(ex[2].data.operating_budget) || 0)), updated_at: ex[2].data.updated_at || null };
+        else if (ex[2].error) D.finance = { annual_budget: 3600000, operating_budget: 1300000, updated_at: null };
       } else {
         D.execDocs = [];
         D.budget = [];
-        D.finance = { annual_budget: 3600000, updated_at: null };
+        D.finance = { annual_budget: 3600000, operating_budget: 1300000, updated_at: null };
       }
 
       await Promise.all([
@@ -850,6 +850,25 @@
     await refresh(true);
     return true;
   }
+
+  /* v4.3.1: 팀원 내보내기(탈퇴 처리) — 팀장 전용 RPC remove_team_member(target_uid)
+     서버(SECURITY DEFINER)에서 is_leader() · 본인/팀장 차단 후 push_subscriptions·profiles·auth.users 삭제 */
+  async function removeTeamMember(targetUid) {
+    if (!isLeader()) { setErr('팀원 탈퇴 처리는 팀장만 할 수 있어요'); return false; }
+    if (!targetUid) return false;
+    var r = await client.rpc('remove_team_member', { target_uid: targetUid });
+    if (r.error) {
+      var m = (r.error && r.error.message) ? r.error.message : String(r.error);
+      if (/팀장 본인|팀장은 탈퇴|팀장만/.test(m)) setErr(m);
+      else if (/row-level security|permission denied/i.test(m)) setErr('팀원 탈퇴 처리는 팀장만 할 수 있어요');
+      else if (/찾을 수 없어요/.test(m)) setErr('이미 탈퇴했거나 없는 팀원이에요');
+      else setErr('오류: ' + m);
+      return false;
+    }
+    await refresh(true);
+    return true;
+  }
+
   /* 승인 대기 중인 본인이 「승인 확인」을 누를 때 — 프로필 다시 읽고 승인되면 데이터 로드 시작 */
   async function checkApproval() {
     if (!client || !S.user) return false;
@@ -1094,14 +1113,25 @@
     delete receiptUrlMap[path];
     return true;
   }
-  function financeBudget() { return Number((D.finance && D.finance.annual_budget) || 0); }
+  function financeBudget() { return Number((D.finance && D.finance.annual_budget) || 0); }   /* 식비 예산 (annual_budget) */
+  function financeOpsBudget() { return Number((D.finance && D.finance.operating_budget) || 0); }   /* 운영비 예산 (operating_budget · v4.3.1) */
   async function setAnnualBudget(amount) {
     if (!isExec()) { setErr('예산 수정은 팀장·임원만 할 수 있어요'); return false; }
     var v = Math.round(Number(amount));
     if (!(v >= 0) || v > 999999999) { setErr('예산을 숫자로 넣어 주세요'); return false; }
     var r = await client.from('finance_settings').upsert({ id: 1, annual_budget: v, updated_at: new Date().toISOString(), updated_by: S.user.id }, { onConflict: 'id' });
     if (r.error) { setErr(financeErr(r.error)); return false; }
-    D.finance = { annual_budget: v, updated_at: new Date().toISOString() };
+    D.finance = Object.assign({}, D.finance || {}, { annual_budget: v, updated_at: new Date().toISOString() });
+    await refresh(true);
+    return true;
+  }
+  async function setOperatingBudget(amount) {   /* v4.3.1: 운영비 예산 (식비 예산과 목간이동 불가) */
+    if (!isExec()) { setErr('예산 수정은 팀장·임원만 할 수 있어요'); return false; }
+    var v = Math.round(Number(amount));
+    if (!(v >= 0) || v > 999999999) { setErr('예산을 숫자로 넣어 주세요'); return false; }
+    var r = await client.from('finance_settings').upsert({ id: 1, operating_budget: v, updated_at: new Date().toISOString(), updated_by: S.user.id }, { onConflict: 'id' });
+    if (r.error) { setErr(financeErr(r.error)); return false; }
+    D.finance = Object.assign({}, D.finance || {}, { operating_budget: v, updated_at: new Date().toISOString() });
     await refresh(true);
     return true;
   }
@@ -1572,12 +1602,13 @@
     uploadSheet: uploadSheet, addSheetLink: addSheetLink, deleteSheet: deleteSheet,
     upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections, updateSongKey: updateSongKey,
     setCheck: function () { return false; }, addComment: addComment, deleteComment: deleteComment,
-    setRole: setRole, setUserApproval: setUserApproval, updateMyProfile: updateMyProfile,
+    setRole: setRole, setUserApproval: setUserApproval, removeTeamMember: removeTeamMember, updateMyProfile: updateMyProfile,
     addNotice: addNotice, updateNotice: updateNotice, toggleNoticePin: toggleNoticePin, deleteNotice: deleteNotice,
     addCalendarEvent: addCalendarEvent, updateCalendarEvent: updateCalendarEvent, deleteCalendarEvent: deleteCalendarEvent,
     saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,
     addBudgetItem: addBudgetItem, deleteBudgetItem: deleteBudgetItem,
     setAnnualBudget: setAnnualBudget, financeBudget: financeBudget,
+    setOperatingBudget: setOperatingBudget, financeOpsBudget: financeOpsBudget,
     uploadReceipt: uploadReceipt, deleteReceipt: deleteReceipt, receiptUrl: receiptUrl, prepareReceiptUrl: prepareReceiptUrl,
     loadDues: loadDues, loadMyDues: loadMyDues, setDuesCheck: setDuesCheck, setDuesBulk: setDuesBulk,
     loadMyPush: loadMyPush, savePushSubscription: savePushSubscription, updatePushPrefs: updatePushPrefs,
