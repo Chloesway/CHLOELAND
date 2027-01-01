@@ -2447,3 +2447,36 @@ html.player-open .cs-subtabs{display:none;}
 .dues-acc + .card{margin-top:9px;}
 .dues-acc-edit + .card{margin-top:9px;}
 #duesAccWrap + .card{margin-top:9px;}
+
+/* ══════════════════════════════════════════════════════════════
+   v4.3.12 · 내 이름 직접 수정 — MY · 내 정보 카드 안 「이름 수정」 버튼 + 인라인 폼
+   딥 네이비 #0A2C59 · 골드 #B59457/#C9A76A · 웜 크림 #FAF6F0 · 웜 보더 #E7E0D4
+   ══════════════════════════════════════════════════════════════ */
+.my-prof-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;}
+.my-prof-acts .btn{white-space:nowrap;}
+.my-name-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;min-width:0;}
+.my-name-btn{display:inline-flex;align-items:center;gap:5px;border-color:#E4D3AE;background:#FAF6F0;color:#0A2C59;font-weight:800;min-height:38px;white-space:nowrap;flex:none;}
+.my-name-btn svg{width:14px;height:14px;fill:none;stroke:#B59457;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;}
+.my-name-btn[aria-expanded="true"]{background:#0A2C59;border-color:#0A2C59;color:#FAF6F0;}
+.my-name-btn[aria-expanded="true"] svg{stroke:#C9A76A;}
+.my-name-btn:focus-visible{outline:2px solid #B59457;outline-offset:2px;}
+.my-name-note{flex:1 1 120px;min-width:0;line-height:1.45;font-weight:600;color:#6E7E93;word-break:keep-all;overflow-wrap:anywhere;}
+.mn-edit{margin-top:10px;padding:12px 12px 11px;border-radius:14px;border:1px solid #E7E0D4;background:#FAF6F0;min-width:0;max-width:100%;}
+.mn-edit .field-lbl{margin-top:0;color:#0A2C59;font-weight:800;}
+.mn-edit input.sheet-inp{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;border-radius:12px;border:1px solid #E7E0D4;background:#fff;font-weight:700;color:#16223A;padding:10px 12px;-webkit-appearance:none;appearance:none;}
+.mn-edit input.sheet-inp:focus{border-color:#B59457;box-shadow:0 0 0 3px rgba(181,148,87,.18);}
+.mn-edit input.sheet-inp:disabled{opacity:.6;}
+.mn-hint{margin-top:7px;padding:7px 10px 7px 11px;border-radius:10px;background:#F4ECD9;border:1px solid #E4D3AE;border-left:3px solid #0A2C59;color:#0A2C59;font-size:12px;font-weight:800;line-height:1.45;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;}
+.mn-sub{margin-top:5px;font-size:11px;font-weight:600;line-height:1.5;color:#8A6A22;word-break:keep-all;overflow-wrap:anywhere;}
+.mn-err{margin-top:7px;padding:7px 10px;border-radius:10px;background:#F7E8E1;border:1px solid #E9CFC5;color:#A95C43;font-size:12px;font-weight:800;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;}
+.mn-acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px;}
+.mn-acts .btn{min-width:0;justify-content:center;min-height:42px;padding:8px 10px;font-size:13px;font-weight:800;border-radius:12px;white-space:nowrap;}
+.mn-acts .btn.gold{background:#B59457;color:#fff;border-color:#B59457;}
+.mn-acts .btn.gold:disabled{opacity:.55;}
+.mn-acts .btn.ghost{background:#fff;border-color:#E7E0D4;color:#0A2C59;}
+.mn-acts .btn:focus-visible{outline:2px solid #B59457;outline-offset:2px;}
+@media(max-width:345px){
+  .my-prof-acts .btn{flex:1 1 auto;}
+  .my-name-row{gap:6px;}
+  .my-name-btn{min-height:40px;}
+}

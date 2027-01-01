@@ -13,7 +13,9 @@
          회계 탭 — finance_settings(연 예산) · budget_items.receipt_path + 비공개 Storage 버킷 receipts(서명 URL 3600s · exec만) · 영수증 업로드/삭제
          practice_checks 호출 제거
    v4.3.10: 회비 입금 계좌 — 전용 테이블 dues_account_info (SELECT is_approved() · CUD is_exec())
-         finance_settings(임원 전용 웹훅 URL)와 분리 · 공개 JS에 계좌번호를 쓰지 않는다 · loadDuesAccount/setDuesAccount */
+         finance_settings(임원 전용 웹훅 URL)와 분리 · 공개 JS에 계좌번호를 쓰지 않는다 · loadDuesAccount/setDuesAccount
+   v4.3.12: 내 이름 직접 수정 — public.update_my_display_name(new_name) SECURITY DEFINER RPC (본인 display_name 만 · 20자/공백/제어문자 검증)
+         updateMyDisplayName — 성공 시 S.profile·D.profiles 즉시 갱신 + notify() · 내 회비(get_my_dues) 이름 매칭 재조회 */
 (function () {
   'use strict';
 
@@ -899,6 +901,39 @@
     return true;
   }
 
+  /* ── v4.3.12: 내 이름(display_name) 직접 수정 — 승인된 팀원 누구나 · 본인 이름만 ──
+     서버 RPC public.update_my_display_name(new_name) 가 auth.uid() 본인 행의 display_name 만 바꾼다
+     (role · approval_status · part · email · 타인 프로필은 절대 바뀌지 않음 · anon 실행 불가). */
+  var MY_NAME_MAX = 20;
+  function myNameErrText(e) {
+    var m = (e && e.message) ? String(e.message) : String(e || '');
+    if (/로그인이 필요해요|가입 승인이 필요해요|이름을 입력해 주세요|이름은 20자|사용할 수 없는 문자|프로필을 찾을 수 없어요/.test(m)) return m;
+    if (/Failed to fetch|NetworkError/i.test(m)) return '인터넷 연결을 확인해 주세요';
+    return '이름을 저장하지 못했어요: ' + m;
+  }
+  async function updateMyDisplayName(newName) {
+    if (!S.user) return { ok: false, error: '로그인이 필요해요' };
+    var name = String(newName == null ? '' : newName).trim();
+    if (!name) return { ok: false, error: '이름을 입력해 주세요' };
+    if (name.length > MY_NAME_MAX) return { ok: false, error: '이름은 ' + MY_NAME_MAX + '자 이내로 입력해 주세요' };
+    if (/[\u0000-\u001f\u007f]/.test(name)) return { ok: false, error: '이름에 사용할 수 없는 문자가 있어요' };
+    try {
+      var r = await client.rpc('update_my_display_name', { new_name: name });
+      if (r.error) return { ok: false, error: myNameErrText(r.error) };
+      var j = r.data || {};
+      var dn = String(j.display_name || name);
+      if (S.profile) S.profile = Object.assign({}, S.profile, { display_name: dn });
+      for (var i = 0; i < D.profiles.length; i++) {
+        if (D.profiles[i].id === S.user.id) D.profiles[i] = Object.assign({}, D.profiles[i], { display_name: dn });
+      }
+      notify();
+      try { await loadMyDues(); notify(); } catch (e2) {}
+      return { ok: true, updated: j.updated !== false, display_name: dn, previous_name: j.previous_name || '' };
+    } catch (e) {
+      return { ok: false, error: myNameErrText(e) };
+    }
+  }
+
   /* ── 팀 공지 (team_notices · v3.3) ── */
   function noticeErr(e) {
     var m = (e && e.message) ? e.message : String(e);
@@ -1694,7 +1729,7 @@
     uploadSheet: uploadSheet, addSheetLink: addSheetLink, deleteSheet: deleteSheet,
     upsertSong: upsertSong, deleteSong: deleteSong, saveSections: saveSections, updateSongKey: updateSongKey,
     setCheck: function () { return false; }, addComment: addComment, deleteComment: deleteComment,
-    setRole: setRole, setUserApproval: setUserApproval, removeTeamMember: removeTeamMember, updateMyProfile: updateMyProfile,
+    setRole: setRole, setUserApproval: setUserApproval, removeTeamMember: removeTeamMember, updateMyProfile: updateMyProfile, updateMyDisplayName: updateMyDisplayName,
     addNotice: addNotice, updateNotice: updateNotice, toggleNoticePin: toggleNoticePin, deleteNotice: deleteNotice,
     addCalendarEvent: addCalendarEvent, updateCalendarEvent: updateCalendarEvent, deleteCalendarEvent: deleteCalendarEvent,
     saveExecDoc: saveExecDoc, deleteExecDoc: deleteExecDoc,

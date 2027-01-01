@@ -1,4 +1,4 @@
-# REJOICE 찬양팀 2027 — v4.3.11
+# REJOICE 찬양팀 2027 — v4.3.12
 
 REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. GitHub Pages에서 HTTPS로 열리고, 안드로이드 Chrome·아이폰 Safari에서 **홈 화면에 추가**하면 주소창 없는 **앱**으로 열립니다(아이콘·스플래시·상태바까지 앱 설정).
 
@@ -11,6 +11,21 @@ REJOICE 찬양팀 2027을 위한 홈 화면 앱(PWA · standalone)입니다. Git
     - `다음 일정` 카드의 **`전체 일정 보기`** → 홈의 달력 섹션으로 부드럽게 스크롤.
     - 달력 날짜를 누르면 바로 아래 상세에 **그날 일정(팀원 / 임원 전용) · 「리조이스 순서정리표(2027)」 순서 · 생일자**가 즉시 표시.
     - `바로 꺼내 쓰기` 없음.
+
+## v4.3.12 변경 (✏️ 내 이름 직접 수정 — 팀원 「더보기」 · 임원·팀장 「운영」의 「MY · 내 정보」 → 「이름 수정」)
+- **요청**: 본인이 자기 이름을 직접 수정할 수 있게 — 팀원은 지금까지 「이름·파트 수정은 팀장·임원만」 안내만 보고 이름을 바꿀 수 없었음
+- **UI**: 「MY · 내 정보」 카드(팀원 「더보기」 · 임원·팀장 「운영」 · 팀원 화면 미리보기)에 **`✏️ 이름 수정` 버튼** 추가
+  - 누르면 카드 안에 **인라인 폼**(딥 네이비 `#0A2C59` · 골드 `#B59457/#C9A76A` · 웜 크림 `#FAF6F0` · 웜 보더 `#E7E0D4`) — `새 이름 (표시 이름)` 입력칸 · 안내 `실명 입력 (교역자님은 ○○○ 전도사 / ○○○ 목사)` · 회비 명단 이름 안내 · `취소` / `저장`
+  - 검증: 앞뒤 공백 **trim** · 빈 값 불가 · **20자 초과** 불가(입력칸 `maxlength=20` + JS + DB 3중) · 제어문자 불가 → 오류는 폼 안 빨간 박스 + 토스트
+  - 저장 중: 버튼 `저장 중…` + 입력칸 잠금(중복 저장 방지) → 성공 시 완료 토스트 `이름을 저장했어요` · 폼 닫힘 · **헤더(역할 배지 옆 이름) · 내 정보 카드 · 팀원 관리 목록(`D.profiles`) 즉시 반영**
+  - 기존 임원·팀장 「내 정보 저장」(이름+파트 직접 수정) 그대로 유지 · 기존 레이아웃 변경 없음
+- **DB / 보안 (Supabase `rejoice-worship-2027` · `v4_3_12_my_display_name.sql`)**
+  - **`public.update_my_display_name(new_name text)`** SECURITY DEFINER RPC — `auth.uid()` **본인 행의 `display_name` 만** UPDATE(대상 uid 인자를 받지 않음) · `is_approved()` 필수(승인 대기·거절 불가) · 로그인 필수 · `anon`/`public` 실행 권한 회수 · `authenticated` 에만 grant
+  - `role` · `approval_status` · `part` · `email` · `created_at` 은 절대 변경하지 않음 · 타인 프로필 접근 경로 없음 (`profiles` UPDATE RLS `profiles_update_exec` 는 그대로 — 팀원 직접 UPDATE 는 0행)
+  - `guard_profile_role()` 트리거 함수 교체 — `update_my_display_name` 이 트랜잭션 로컬 `app.self_name_update='1'` 을 세운 동안 **본인 행의 display_name 만** 바뀌고 나머지 컬럼이 그대로일 때만 통과 · 그 외 팀원 profiles 수정은 기존처럼 전부 차단 · **트리거 17개 `tgenabled='O'` 그대로**
+  - **이름 연결 점검**: 헤더·내 정보·팀원 목록은 `profiles.display_name` 실시간 참조 · 회비 `get_my_dues()` 는 `profiles.display_name` = `dues_members.display_name` 이름 매칭(이름을 바꾸면 「내 회비」 연결이 달라질 수 있어 폼에 안내 + 저장 후 `get_my_dues()` 재조회) · `team_notices`·`prayer_requests`·`prayer_exec_notes`·`conti_comments`·`sheet_music` 의 `author_name` 은 작성 시점 스냅샷(기존 기록 그대로 보존 · 새 글부터 새 이름) · 계정·회비·콘티·악보·공지·일정 데이터 변경 0
+- **버전/캐시**: `APP_VERSION = '4.3.12'` · `?v=4.3.12` · `sw.js CACHE = 'rejoice-v4.3.12'` · `version.json` — v4.3.11 콘티 연도 2027년 상한 · v4.3.10 회비 입금 계좌 카드 · v4.3.7 iOS 상단 설정 유지
+- **검증**: `verify_v4312_live.py` (로컬·실배포 · 팀원/임원/팀장 390×844 · 320×568 · 이름 수정 열기/취소/빈 값/공백 trim/20자 초과/저장 로딩·토스트/헤더·카드·팀원 목록 즉시 반영 · 겹침·잘림 0) · DB `supabase/v4312/test_rpc_rollback.py` (롤백 트랜잭션 · 실제 계정 생성 0 · 팀원 RPC 성공/검증 6종/직접 UPDATE 0행/타인 0행/pending·anon 차단/exec·leader RPC 성공/RPC 후 다른 컬럼 불변) · DB 스냅샷 전후 동일(프로필 10 · 콘티 29 · 곡 159 · 악보 79 · 일정 92 · 회비 21/252 · 트리거 17개 O)
 
 ## v4.3.11 변경 (📅 콘티 연도 2027년 상한 — 해가 바뀌어도 `2028년` 탭·월·날짜 칩 없음)
 - **요청**: 「2028년 콘티는 아직이잖아 / 27까지만 보이게해」

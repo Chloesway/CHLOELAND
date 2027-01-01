@@ -1,8 +1,9 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.11 (v4.3.11: 📅 콘티 연도 2027년 상한 — 해가 바뀌어(2027-01-01~)도 콘티 연도 탭·접이식 날짜 드로어·목록 빈 연도 그룹·새 콘티 금요일 선택기에 2028년 같은 빈 미래 연도가 나오지 않음(올해/내년 기본 연도는 2027년까지만 · DB에 실제 있는 연도만 예외) / v4.3.10: 💳 회비 입금 계좌 카드 + 1탭 복사 — 팀원 「더보기 → 내 회비」·임원 「회계 → 회비 입금」·팀원 화면 미리보기에 「회비 입금 계좌」 카드(은행 칩 · 큰 계좌번호 · 예금주·안내 · 「계좌 복사」→ 은행+계좌번호 / 「번호만 복사」→ 계좌번호만 · 2초 「복사됨 ✓」 + 토스트) · 계좌 정보는 공개 JS에 없이 Supabase 전용 테이블 dues_account_info(승인 팀원 SELECT · 임원·팀장 CUD)에서만 로드 · 임원·팀장 「계좌 수정」 접이식 폼(저장 시 DB 반영) / v4.3.9: 🧹 운영/더보기 정리 — 「운영」(임원·팀장)과 「더보기」(팀원) 모두에서 「악보 자료실」 섹션·버튼 제거(악보는 콘티 탭 [콘티 목록 | 악보]에서만) · 팀원·팀원 화면 미리보기 「더보기」에서 「일정 한눈에 보기 · 2027 전체 일정 열기」 제거(임원·팀장 「운영」에는 유지 · 홈 월간 달력은 전원 유지) / v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.12 (v4.3.12: ✏️ 내 이름 직접 수정 — 팀원 「더보기」·임원·팀장 「운영」의 「MY · 내 정보」 카드에 「이름 수정」 버튼 → 인라인 폼(실명 입력 안내 · 공백 trim · 빈 값/20자 초과/제어문자 검증 · 저장 중… 로딩 · 완료 토스트) → Supabase RPC update_my_display_name(본인 이름만) · 저장 즉시 헤더·내 정보 카드·팀원 목록 반영 · 기존 「내 정보 저장」 그대로 / v4.3.11: 📅 콘티 연도 2027년 상한 — 해가 바뀌어(2027-01-01~)도 콘티 연도 탭·접이식 날짜 드로어·목록 빈 연도 그룹·새 콘티 금요일 선택기에 2028년 같은 빈 미래 연도가 나오지 않음(올해/내년 기본 연도는 2027년까지만 · DB에 실제 있는 연도만 예외) / v4.3.10: 💳 회비 입금 계좌 카드 + 1탭 복사 — 팀원 「더보기 → 내 회비」·임원 「회계 → 회비 입금」·팀원 화면 미리보기에 「회비 입금 계좌」 카드(은행 칩 · 큰 계좌번호 · 예금주·안내 · 「계좌 복사」→ 은행+계좌번호 / 「번호만 복사」→ 계좌번호만 · 2초 「복사됨 ✓」 + 토스트) · 계좌 정보는 공개 JS에 없이 Supabase 전용 테이블 dues_account_info(승인 팀원 SELECT · 임원·팀장 CUD)에서만 로드 · 임원·팀장 「계좌 수정」 접이식 폼(저장 시 DB 반영) / v4.3.9: 🧹 운영/더보기 정리 — 「운영」(임원·팀장)과 「더보기」(팀원) 모두에서 「악보 자료실」 섹션·버튼 제거(악보는 콘티 탭 [콘티 목록 | 악보]에서만) · 팀원·팀원 화면 미리보기 「더보기」에서 「일정 한눈에 보기 · 2027 전체 일정 열기」 제거(임원·팀장 「운영」에는 유지 · 홈 월간 달력은 전원 유지) / v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.11';
+  var APP_VERSION = '4.3.12';
+  var MY_NAME_MAX = 20;   /* v4.3.12: 내 이름(display_name) 최대 글자 수 — 가입·내 정보 이름 칸과 동일 · DB RPC 도 같은 20자 검증 */
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
   var BUDGET_SHEET_URL = 'https://docs.google.com/spreadsheets/d/18oBHFSBczGsJ6g0OhJDHvq9dWIYFGEx0y4uJOVnRInE/edit';
@@ -4596,6 +4597,72 @@
       groupHtml('member', '팀원', members, '아직 팀원이 없어요') + note;
   }
 
+  /* ── v4.3.12: 내 이름 직접 수정 — 본인 이름만 (공통 인라인 폼) ── */
+  function myNameEditPanelHtml(p) {
+    var cur = (p && p.display_name) || '';
+    return '<div class="mn-edit" id="myNameEdit" hidden>' +
+        '<label class="field-lbl" for="myNameEditInput">새 이름 (표시 이름)</label>' +
+        '<input class="sheet-inp" id="myNameEditInput" type="text" maxlength="' + MY_NAME_MAX + '" value="' + esc(cur) + '" placeholder="실명 입력" autocomplete="off" spellcheck="false" enterkeyhint="done">' +
+        '<div class="mn-hint">실명 입력 (교역자님은 ○○○ 전도사 / ○○○ 목사)</div>' +
+        '<div class="mn-sub">회비 명단의 이름과 똑같이 맞추면 「내 회비」 납부 현황이 연결돼요.</div>' +
+        '<div class="mn-err" id="myNameEditErr" role="alert" hidden></div>' +
+        '<div class="mn-acts">' +
+          '<button class="btn ghost sm" type="button" data-act="myname-cancel">취소</button>' +
+          '<button class="btn gold sm" type="button" id="myNameSaveBtn" data-act="myname-save">저장</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function myNameOpenBtnHtml() {
+    return '<button class="btn ghost sm my-name-btn" type="button" id="myNameOpenBtn" data-act="myname-open" aria-expanded="false" aria-controls="myNameEdit">' + ICON.edit + '이름 수정</button>';
+  }
+
+  function myNamePanelOpen(on) {
+    var pan = document.getElementById('myNameEdit');
+    if (!pan) return false;
+    pan.hidden = !on;
+    var ob = document.getElementById('myNameOpenBtn');
+    if (ob) ob.setAttribute('aria-expanded', on ? 'true' : 'false');
+    return true;
+  }
+
+  /* v4.3.12: 내 이름 저장 — 공백 trim · 빈 값/20자 초과/제어문자 검증 → RPC → 즉시 반영 */
+  function saveMyDisplayName(btn) {
+    if (!cloudOn()) { toast('지금은 로그인 서버에 연결할 수 없어요'); return; }
+    var inp = document.getElementById('myNameEditInput');
+    if (!inp || !btn || btn.disabled) return;
+    var errEl = document.getElementById('myNameEditErr');
+    function showErr(msg) {
+      if (errEl) { errEl.textContent = msg; errEl.hidden = false; }
+      toast(msg);
+      try { inp.focus(); } catch (e) {}
+    }
+    var name = String(inp.value || '').trim();
+    if (!name) { showErr('이름을 입력해 주세요'); return; }
+    if (name.length > MY_NAME_MAX) { showErr('이름은 ' + MY_NAME_MAX + '자 이내로 입력해 주세요'); return; }
+    if (/[\u0000-\u001f\u007f]/.test(name)) { showErr('이름에 사용할 수 없는 문자가 있어요'); return; }
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    var label = btn.textContent;
+    btn.disabled = true; btn.textContent = '저장 중…';
+    inp.disabled = true;
+    try { inp.blur(); } catch (e) {}
+    RC().updateMyDisplayName(name).then(function (res) {
+      inp.disabled = false;
+      if (res && res.ok) {
+        UI.nameEdit = false;
+        toast('이름을 저장했어요');
+        /* cloud 변경 알림으로 다시 그려지지만, 입력 중 가드에 걸렸을 때도 바로 반영되게 한 번 더 */
+        renderAuthBar(); renderOps();
+      } else {
+        btn.disabled = false; btn.textContent = label;
+        showErr((res && res.error) || '이름을 저장하지 못했어요');
+      }
+    }).catch(function (e) {
+      inp.disabled = false; btn.disabled = false; btn.textContent = label;
+      showErr('이름을 저장하지 못했어요: ' + ((e && e.message) || e));
+    });
+  }
+
   /* ── 내 정보 (로그인 사용자) ── */
   function myProfileHtml() {
     var p = RC().profile() || {};
@@ -4607,13 +4674,20 @@
           '<div><div class="field-lbl">파트</div><div class="small" style="font-weight:600;color:var(--navy)">' + esc(p.part || '—') + '</div></div>' +
         '</div>' +
         '<div class="tiny muted" style="margin-top:8px">이메일: ' + email + ' · 역할: ' + roleTxt + '</div>' +
-        '<div class="tiny muted" style="margin-top:4px">이름·파트 수정은 팀장·임원만 할 수 있어요</div>';
+        '<div class="my-name-row">' + myNameOpenBtnHtml() +
+          '<span class="tiny muted my-name-note">내 이름은 직접 바꿀 수 있어요 · 파트 수정은 팀장·임원만</span>' +
+        '</div>' +
+        myNameEditPanelHtml(p);
     }
     return '<div class="two-col">' +
         '<div><label class="field-lbl" for="myName">이름 (표시 이름)</label><input class="sheet-inp" id="myName" type="text" maxlength="20" value="' + esc(p.display_name || '') + '"></div>' +
         '<div><label class="field-lbl" for="myPart">파트</label><input class="sheet-inp" id="myPart" type="text" maxlength="20" value="' + esc(p.part || '') + '" placeholder="예: 보컬 · 건반"></div>' +
       '</div>' +
-      '<button class="btn sm" type="button" data-act="myprofile-save" style="margin-top:8px">내 정보 저장</button>' +
+      '<div class="my-prof-acts">' +
+        '<button class="btn sm" type="button" data-act="myprofile-save">내 정보 저장</button>' +
+        myNameOpenBtnHtml() +
+      '</div>' +
+      myNameEditPanelHtml(p) +
       '<div class="tiny muted" style="margin-top:8px">이메일: ' + email + ' · 역할: ' + roleTxt + '</div>';
   }
 
@@ -5927,6 +6001,33 @@
         c.updateMyProfile({ display_name: nn.trim(), part: pp.trim() }).then(function (ok) { cloudErr(); if (ok) toast('내 정보를 저장했어요'); });
         break;
       }
+      /* ── v4.3.12 내 이름 직접 수정 (팀원·임원·팀장 공통 · 본인 이름만) ── */
+      case 'myname-open': {
+        var openPan = document.getElementById('myNameEdit');
+        if (!openPan) break;
+        var willOpen = openPan.hidden;
+        myNamePanelOpen(willOpen);
+        if (willOpen) {
+          var nInp = document.getElementById('myNameEditInput');
+          var curNm = (RC().profile() || {}).display_name || '';
+          var nErr = document.getElementById('myNameEditErr');
+          if (nErr) { nErr.hidden = true; nErr.textContent = ''; }
+          if (nInp) {
+            nInp.disabled = false; nInp.value = curNm;
+            try { nInp.focus(); nInp.setSelectionRange(curNm.length, curNm.length); } catch (e) {}
+          }
+        }
+        break;
+      }
+      case 'myname-cancel': {
+        myNamePanelOpen(false);
+        var cInp = document.getElementById('myNameEditInput');
+        if (cInp) { cInp.disabled = false; cInp.value = (RC().profile() || {}).display_name || ''; }
+        var cErr = document.getElementById('myNameEditErr');
+        if (cErr) { cErr.hidden = true; cErr.textContent = ''; }
+        break;
+      }
+      case 'myname-save': saveMyDisplayName(el); break;
 
       /* ── 기도제목 ── */
       case 'prayer-prev': PRAYER_MONTH = shiftMonth(prayerMonth(), -1); renderPrayer(); break;
@@ -5978,6 +6079,8 @@
     }
     if (e.key === 'Enter' && e.target && e.target.id === 'noticeInput') { e.preventDefault(); addNotice(); }
     if (e.key === 'Enter' && e.target && e.target.id === 'contiInput') { e.preventDefault(); addConti(); }
+    if (e.key === 'Enter' && e.target && e.target.id === 'myNameEditInput') { e.preventDefault(); saveMyDisplayName(document.getElementById('myNameSaveBtn')); }
+    if (e.key === 'Escape' && e.target && e.target.id === 'myNameEditInput') { myNamePanelOpen(false); }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target && e.target.id === 'memoInput') { e.preventDefault(); addMemo(); }
   });
   document.addEventListener('toggle', function (e) {
