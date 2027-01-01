@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.13';
+  var APP_VERSION = '4.3.14';
   var MY_NAME_MAX = 20;   /* v4.3.12: 내 이름(display_name) 최대 글자 수 — 가입·내 정보 이름 칸과 동일 · DB RPC 도 같은 20자 검증 */
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
@@ -654,11 +654,11 @@
     return { name: name, harmony: harmony, label: label };
   }
 
+  /* v4.3.14: 별도 배지 없이 이름 칩 자체에 화음 색을 입힌다 — 알토 .ord-name-a · 테너 .ord-name-t */
   function calOrderMemberHtml(raw) {
     var m = parseOrderMember(raw);
     if (!m.harmony || !m.name) return '<span class="ord-name">' + esc(m.name || raw || '') + '</span>';
-    return '<span class="ord-person"><span class="ord-name">' + esc(m.name) + '</span>' +
-      '<span class="ord-h ord-h-' + (m.harmony === 'A' ? 'a' : 't') + '">' + esc(m.label) + '</span></span>';
+    return '<span class="ord-name ord-name-' + (m.harmony === 'A' ? 'a' : 't') + '" title="' + esc(m.label) + '" aria-label="' + esc(m.name + ' (' + m.label + ')') + '">' + esc(m.name) + '</span>';
   }
 
   function calOrderBlockHtml(ds) {
@@ -673,12 +673,27 @@
       var extra = String(o.note || '').replace(/예배 없음/g, '').replace(/^[\s·\-()]+|[\s·\-()]+$/g, '');
       return '<div class="ord-none"><b>예배 없음</b>' + (extra ? '<span>' + esc(extra) + '</span>' : '') + '</div>';
     }
+    var hasA = false, hasT = false;
+    (o.roles || []).forEach(function (r) {
+      (r.names || []).forEach(function (raw) {
+        var hm = parseOrderMember(raw).harmony;
+        if (hm === 'A') hasA = true; else if (hm === 'T') hasT = true;
+      });
+    });
     var rows = (o.roles || []).map(function (r) {
       return '<div class="ord-row"><span class="ord-role">' + esc(r.role) + '</span>' +
         '<span class="ord-names">' + r.names.map(calOrderMemberHtml).join('') + '</span></div>';
     }).join('');
     if (!rows) rows = '<div class="ord-empty">' + (o.note ? '아직 순서가 등록되지 않았어요 — ' + esc(o.note) : '아직 이 날 순서가 등록되지 않았어요.') + '</div>';
-    return (o.note ? '<div class="ord-memo">' + esc(o.note) + '</div>' : '') + rows;
+    /* v4.3.14: 그날 알토·테너가 1명 이상일 때만 작은 색 범례 1줄 */
+    var legend = '';
+    if (rows && (hasA || hasT)) {
+      legend = '<div class="ord-legend" aria-label="이름 색상 안내">' +
+        (hasA ? '<span><i class="lg-dot d-alto"></i>알토</span>' : '') +
+        (hasT ? '<span><i class="lg-dot d-tenor"></i>테너</span>' : '') +
+      '</div>';
+    }
+    return (o.note ? '<div class="ord-memo">' + esc(o.note) + '</div>' : '') + rows + legend;
   }
 
   function calDetailHtml() {
