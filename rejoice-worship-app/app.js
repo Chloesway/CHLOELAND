@@ -1,8 +1,8 @@
-/* REJOICE 찬양팀 2027 — app.js v4.3.12 (v4.3.12: ✏️ 내 이름 직접 수정 — 팀원 「더보기」·임원·팀장 「운영」의 「MY · 내 정보」 카드에 「이름 수정」 버튼 → 인라인 폼(실명 입력 안내 · 공백 trim · 빈 값/20자 초과/제어문자 검증 · 저장 중… 로딩 · 완료 토스트) → Supabase RPC update_my_display_name(본인 이름만) · 저장 즉시 헤더·내 정보 카드·팀원 목록 반영 · 기존 「내 정보 저장」 그대로 / v4.3.11: 📅 콘티 연도 2027년 상한 — 해가 바뀌어(2027-01-01~)도 콘티 연도 탭·접이식 날짜 드로어·목록 빈 연도 그룹·새 콘티 금요일 선택기에 2028년 같은 빈 미래 연도가 나오지 않음(올해/내년 기본 연도는 2027년까지만 · DB에 실제 있는 연도만 예외) / v4.3.10: 💳 회비 입금 계좌 카드 + 1탭 복사 — 팀원 「더보기 → 내 회비」·임원 「회계 → 회비 입금」·팀원 화면 미리보기에 「회비 입금 계좌」 카드(은행 칩 · 큰 계좌번호 · 예금주·안내 · 「계좌 복사」→ 은행+계좌번호 / 「번호만 복사」→ 계좌번호만 · 2초 「복사됨 ✓」 + 토스트) · 계좌 정보는 공개 JS에 없이 Supabase 전용 테이블 dues_account_info(승인 팀원 SELECT · 임원·팀장 CUD)에서만 로드 · 임원·팀장 「계좌 수정」 접이식 폼(저장 시 DB 반영) / v4.3.9: 🧹 운영/더보기 정리 — 「운영」(임원·팀장)과 「더보기」(팀원) 모두에서 「악보 자료실」 섹션·버튼 제거(악보는 콘티 탭 [콘티 목록 | 악보]에서만) · 팀원·팀원 화면 미리보기 「더보기」에서 「일정 한눈에 보기 · 2027 전체 일정 열기」 제거(임원·팀장 「운영」에는 유지 · 홈 월간 달력은 전원 유지) / v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
+/* REJOICE 찬양팀 2027 — app.js v4.3.13 (v4.3.13: 🎼 순서표 알토·테너 화음 배지 — 구글 시트 「월별 순서」 이름 끝의 알토/테너 · (A)/(T) · 공백·붙여쓴 한 글자 a/t(대소문자 무관)를 달력 날짜 상세 「찬양팀 순서」에서 순수 이름 + 둥근 알약 배지(알토 로즈·테너 슬레이트 블루)로 표시 · 렌더 단계에서 파싱해 기존 localStorage 캐시(raw 이름)도 즉시 배지 표시 / v4.3.12: ✏️ 내 이름 직접 수정 — 팀원 「더보기」·임원·팀장 「운영」의 「MY · 내 정보」 카드에 「이름 수정」 버튼 → 인라인 폼(실명 입력 안내 · 공백 trim · 빈 값/20자 초과/제어문자 검증 · 저장 중… 로딩 · 완료 토스트) → Supabase RPC update_my_display_name(본인 이름만) · 저장 즉시 헤더·내 정보 카드·팀원 목록 반영 · 기존 「내 정보 저장」 그대로 / v4.3.11: 📅 콘티 연도 2027년 상한 — 해가 바뀌어(2027-01-01~)도 콘티 연도 탭·접이식 날짜 드로어·목록 빈 연도 그룹·새 콘티 금요일 선택기에 2028년 같은 빈 미래 연도가 나오지 않음(올해/내년 기본 연도는 2027년까지만 · DB에 실제 있는 연도만 예외) / v4.3.10: 💳 회비 입금 계좌 카드 + 1탭 복사 — 팀원 「더보기 → 내 회비」·임원 「회계 → 회비 입금」·팀원 화면 미리보기에 「회비 입금 계좌」 카드(은행 칩 · 큰 계좌번호 · 예금주·안내 · 「계좌 복사」→ 은행+계좌번호 / 「번호만 복사」→ 계좌번호만 · 2초 「복사됨 ✓」 + 토스트) · 계좌 정보는 공개 JS에 없이 Supabase 전용 테이블 dues_account_info(승인 팀원 SELECT · 임원·팀장 CUD)에서만 로드 · 임원·팀장 「계좌 수정」 접이식 폼(저장 시 DB 반영) / v4.3.9: 🧹 운영/더보기 정리 — 「운영」(임원·팀장)과 「더보기」(팀원) 모두에서 「악보 자료실」 섹션·버튼 제거(악보는 콘티 탭 [콘티 목록 | 악보]에서만) · 팀원·팀원 화면 미리보기 「더보기」에서 「일정 한눈에 보기 · 2027 전체 일정 열기」 제거(임원·팀장 「운영」에는 유지 · 홈 월간 달력은 전원 유지) / v4.3.8: 📑 콘티 탭 상단 전환 탭 [콘티 목록 | 악보] — 기본 콘티 목록 · 「악보」 누르면 악보 자료실(검색·같은 곡 묶음 카드·버전 탭 뷰어·📥 저장·임원 + 악보 올리기/삭제) 인라인 표시 · 콘티 상세/연속재생 화면에선 숨김 · 운영/더보기 「악보 자료실 열기」 → 콘티 → 악보 / v4.3.7: 🎨 iOS 26/27 홈 화면 앱 상단 Rejoice 로고·2027·팀장 배지 윗부분 점진 블러 완전 수정 — apple-mobile-web-app-status-bar-style black-translucent → black · .topbar padding-top calc(safe-area-inset-top + 12px) · --topbar-h 첫 페인트값 +61px / v4.3.6: 🗓 운영 → 전체 일정 열기 = 월별 연대기(전체·1월~12월 탭 + 건수 배지 · 월 헤더 · 날짜/요일·시각·제목·장소·공개범위 배지 · 날짜 안 눌러도 쭉) + 맨 아래 「월간 달력으로 보기」 접힘 유지 / 💰 회비 입금 현황 월 칩 ↔ 완납·면제·미납 요약 간격 0px → 14px · 칩 간격 5→8px / 💬 회비 문의 「회계(백승준)」로 변경 / 🔍 320~390px 전 화면 겹침 전수조사 수정 / v4.3.5: 🎚 재생속도 슬라이더 1x 눈금을 손잡이(thumb) 중심에 정확히 정렬(0.5x 0% · 1x 33.333% · 1.5x 66.667% · 2x 100%) + 원터치 속도 칩(0.75x·1x·1.25x·1.5x·2x · 현재 속도 .on) / 🎨 송폼 구간 탭·행 색 구분(Intro·Verse·Pre-Chorus·Chorus·Bridge·Ending · fm-* 팔레트) + 시간(0:42)·미설정 표시 / ⏱ 임원 [지금 찍기]·[직접]·[×] 1탭 구간 시간 저장(plMarkSection · saveSections) · 재생 위치가 속한 구간 「재생 중」 하이라이트 · 구간반복 미설정 한 줄 안내 / v4.3.4: 📅 콘티 연도 분리 — 드로어 맨 윗줄 연도 선택 탭(전체 · 2027년 · 2026년 · DB 연도+올해/내년 기본 · 최신순) → 월 선택 탭이 그 연도 월만 · 콘티 목록 연도별 그룹 헤더(2027년 / 2026년 · 29개) · 날짜 배지 26.12.11(금) × · 검색어+연도+날짜 AND / 🎨 iOS 상단 fixed · 단색 매트 #0A2C59 · backdrop-filter:none · box-shadow:none · 컨텐츠 --topbar-h 보정 · v4.3.3: 콘티 목록 검색창 1개+날짜 드로어 · 구글 시트 3종 웹훅 임원 DB 자동 연결 · iOS 상단 상태바 #0A2C59) */
 (function () {
   'use strict';
 
-  var APP_VERSION = '4.3.12';
+  var APP_VERSION = '4.3.13';
   var MY_NAME_MAX = 20;   /* v4.3.12: 내 이름(display_name) 최대 글자 수 — 가입·내 정보 이름 칸과 동일 · DB RPC 도 같은 20자 검증 */
   var APP_URL = 'https://chloesway.github.io/CHLOELAND/rejoice-worship-app/';
   /* v3.8: 구글 드라이브 「예산·회비」 폴더의 리조이스 식비 지출 장부(2027) */
@@ -634,6 +634,33 @@
   var CAL_CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>';
   var CAL_CHEV_R = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>';
 
+  /* ── v4.3.13: 순서표 이름의 화음(알토/테너) 표기 파싱 ──
+     '김주영 알토' · '주호빈 테너' · '송예은(A)' · '송예은 (a)' · '김주영 A' · '김주영t' 같은 표기를
+     순수 이름 + 화음 배지로 나눈다. 알토·테너 / (A)·(T) / 한글 이름 뒤 한 글자 a·t(대소문자 무관) 모두 인식.
+     한글 이름 속 글자는 떼지 않는다 — 기존 localStorage 캐시(raw 이름)에도 렌더 단계에서 그대로 적용된다. */
+  function parseOrderMember(raw) {
+    var s = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ').replace(/\r/g, '').trim();
+    if (!s) return { name: '', harmony: null, label: null };
+    var m, name = s, harmony = null, label = null;
+    m = s.match(/^(.*?)\s*(알토|테너)$/);
+    if (m && m[1].trim()) {
+      name = m[1].trim(); harmony = m[2] === '알토' ? 'A' : 'T'; label = m[2];
+    } else if ((m = s.match(/^(.*?)\s*\(\s*([AaTt])\s*\)$/)) && m[1].trim()) {
+      name = m[1].trim(); harmony = m[2].toUpperCase(); label = harmony === 'A' ? '알토' : '테너';
+    } else if ((m = s.match(/^(.*[가-힣])\s*([AaTt])$/))) {
+      name = m[1].trim(); harmony = m[2].toUpperCase(); label = harmony === 'A' ? '알토' : '테너';
+    }
+    if (!harmony) return { name: s, harmony: null, label: null };
+    return { name: name, harmony: harmony, label: label };
+  }
+
+  function calOrderMemberHtml(raw) {
+    var m = parseOrderMember(raw);
+    if (!m.harmony || !m.name) return '<span class="ord-name">' + esc(m.name || raw || '') + '</span>';
+    return '<span class="ord-person"><span class="ord-name">' + esc(m.name) + '</span>' +
+      '<span class="ord-h ord-h-' + (m.harmony === 'A' ? 'a' : 't') + '">' + esc(m.label) + '</span></span>';
+  }
+
   function calOrderBlockHtml(ds) {
     var s = RS();
     if (!s || !s.hasOrder()) {
@@ -648,7 +675,7 @@
     }
     var rows = (o.roles || []).map(function (r) {
       return '<div class="ord-row"><span class="ord-role">' + esc(r.role) + '</span>' +
-        '<span class="ord-names">' + r.names.map(function (n) { return '<span class="ord-name">' + esc(n) + '</span>'; }).join('') + '</span></div>';
+        '<span class="ord-names">' + r.names.map(calOrderMemberHtml).join('') + '</span></div>';
     }).join('');
     if (!rows) rows = '<div class="ord-empty">' + (o.note ? '아직 순서가 등록되지 않았어요 — ' + esc(o.note) : '아직 이 날 순서가 등록되지 않았어요.') + '</div>';
     return (o.note ? '<div class="ord-memo">' + esc(o.note) + '</div>' : '') + rows;
@@ -7047,6 +7074,7 @@
     parseKakaoConti: parseKakaoConti, fridayDates: fridayDates, contiExportJson: contiExportJson,
     toast: toast, copyText: copyText, openSheet: openSheet, closeSheet: closeSheet, fieldSheet: fieldSheet,
     esc: esc, lsGet: lsGet, lsSet: lsSet, K: K, ytId: ytId, fmtSec: fmtSec, fmtMD: fmtMD, nextFridayStr: nextFridayStr,
+    parseOrderMember: parseOrderMember, calOrderBlockHtml: calOrderBlockHtml,
     getContiDate: getDateKey,
     renderCodeHtml: orderCodeHtml,
     getMood: function () { return UI.mood; },
